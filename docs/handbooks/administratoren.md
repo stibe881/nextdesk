@@ -2,7 +2,7 @@
 title: Handbuch für Administratoren
 description: Mandant einrichten – Design, Funktionen, SLA, Abteilungen, Personen, Rollen, Datenschutz und Protokoll.
 audienceLabel: Administratoren
-updated: 2026-11-23
+updated: 2026-11-30
 ---
 
 # Handbuch für Administratoren
@@ -733,7 +733,7 @@ Wichtige Funktionen und ihre Konfiguration:
 | E-Mail-Kanal (Exchange Online)                                        | Support-Postfächer, Phishing-Meldungen und Massnahmen je Urteil für Phishing-/Junk-Fälle (siehe Installationsanleitung) |
 | Push-Benachrichtigungen                                               | Inhaltsstufe («Nur Ticketnummer» empfohlen); eigene **Push-Mitteilung senden** an iPhone und Android (siehe unten)      |
 | KI-Assistenz                                                          | Freigabe für Wissensentwürfe mit Claude und Selbstbedienungs-Assistent im Portal                                        |
-| Asset-Management                                                      | Geräte und Microsoft Intune; Monitoring liegt im Register «Monitoring»                                                  |
+| Asset-Management                                                      | Geräte und Microsoft Intune mit Zustimmungslink für den Microsoft-Admin; Monitoring liegt im Register «Monitoring» |
 | IP-Adressverwaltung                                                   | Subnetze, VLANs, IP-Adressen und Funde unter «IP-Adressen»; je Abteilung abschaltbar                                    |
 | Service-Reporting                                                     | Berichte und Auswertungen                                                                                               |
 | Anlässe, Eintritte, Bestandsverwaltung, Verträge, Serviceaufgaben | Zusatzmodule für einzelne Abteilungen                                                                                   |

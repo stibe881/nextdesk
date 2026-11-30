@@ -853,7 +853,34 @@ async function intuneManualSyncConfiguration(
       "Die Intune-Konfiguration konnte nicht sicher gelesen werden.",
     );
   }
-  return response(request, { data: { configuration } });
+  return response(request, {
+    data: {
+      configuration,
+      consentUrl: await intuneConsentUrl(admin, action.tenantId),
+    },
+  });
+}
+
+/**
+ * Admin-consent link of the central Intune/Graph app for the tenant's Entra
+ * directory. Opened by a Global Administrator of that directory, it grants
+ * every application permission configured on the app registration (also
+ * permissions added later, e.g. PrivilegedOperations.All for device actions).
+ */
+async function intuneConsentUrl(
+  admin: AdminClient,
+  tenantId: string,
+): Promise<string | null> {
+  const clientId = Deno.env.get("INTUNE_MANAGED_DEVICES_CLIENT_ID")?.trim();
+  if (!clientId || !/^[0-9a-f-]{36}$/i.test(clientId)) return null;
+  const { data, error } = await admin.rpc(
+    "trusted_entra_tenant_id_for_tenant",
+    { p_tenant_id: tenantId },
+  );
+  if (error || typeof data !== "string" || !/^[0-9a-f-]{36}$/i.test(data)) {
+    return null;
+  }
+  return `https://login.microsoftonline.com/${data}/adminconsent?client_id=${clientId}`;
 }
 
 async function listIntuneRuns(

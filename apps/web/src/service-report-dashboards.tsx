@@ -1,4 +1,4 @@
-import { Frown, Meh, Smile } from "lucide-react";
+import { Frown, Meh, Smile, X } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -40,6 +40,35 @@ function withScope(
     ...drilldown,
     label: drilldownLabel(drilldown.label, drill.scopeLabel),
   };
+}
+
+type Mood = "happy" | "neutral" | "unhappy";
+/** Figure of the satisfaction report whose tickets are listed. */
+export type SatisfactionSubset = {
+  kind: "resolved" | "rated";
+  mood?: Mood;
+  weekStart?: string;
+  /** Team id or «none» (without team). */
+  teamId?: string;
+};
+type SatisfactionDrill = {
+  open: (subset: SatisfactionSubset, title: string) => void;
+};
+const SatisfactionDrillContext = createContext<SatisfactionDrill | null>(null);
+
+const MOOD_META: Record<
+  Mood,
+  { label: string; Icon: typeof Smile; color: string }
+> = {
+  happy: { label: "Zufrieden", Icon: Smile, color: "var(--chart-3)" },
+  neutral: { label: "Neutral", Icon: Meh, color: "var(--chart-4)" },
+  unhappy: { label: "Unzufrieden", Icon: Frown, color: "var(--chart-6)" },
+};
+
+function moodOf(score: number): Mood {
+  if (score >= 4) return "happy";
+  if (score === 3) return "neutral";
+  return "unhappy";
 }
 
 export type PredefinedReportKey =
@@ -311,10 +340,13 @@ function LineChart({
   labels,
   series,
   yLabel,
+  onSelect,
 }: {
   labels: string[];
   series: Series[];
   yLabel?: string;
+  /** Click on a data point (index of label and series). */
+  onSelect?: ((index: number, seriesIndex: number) => void) | undefined;
 }) {
   const width = 900;
   const height = 260;
@@ -381,7 +413,7 @@ function LineChart({
             </text>
           ) : null,
         )}
-        {series.map((entry) => (
+        {series.map((entry, seriesIndex) => (
           <g key={entry.label}>
             <polyline
               fill="none"
@@ -402,6 +434,26 @@ function LineChart({
                 >
                   <title>{`${labels[index]} · ${entry.label}: ${value}`}</title>
                 </circle>
+                {onSelect && value > 0 ? (
+                  <circle
+                    aria-label={`${labels[index]} · ${entry.label}: ${value} – Tickets anzeigen`}
+                    className="predefined-report__hit"
+                    cx={x(index)}
+                    cy={y(value)}
+                    onClick={() => onSelect(index, seriesIndex)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        onSelect(index, seriesIndex);
+                      }
+                    }}
+                    r={9}
+                    role="button"
+                    tabIndex={0}
+                  >
+                    <title>{`${labels[index]} · ${entry.label}: ${value} – Tickets anzeigen`}</title>
+                  </circle>
+                ) : null}
                 {showValues && value > 0 ? (
                   <text
                     className="predefined-report__point-label"
@@ -425,9 +477,12 @@ function LineChart({
 function StackedBars({
   labels,
   series,
+  onSelect,
 }: {
   labels: string[];
   series: Series[];
+  /** Click on a bar segment (series index) or the label (null). */
+  onSelect?: ((index: number, seriesIndex: number | null) => void) | undefined;
 }) {
   const width = 900;
   const height = 240;
@@ -475,15 +530,39 @@ function StackedBars({
           const xPos = pad.left + slot * index + (slot - barW) / 2;
           return (
             <g key={label}>
-              {series.map((entry) => {
+              {series.map((entry, seriesIndex) => {
                 const value = entry.values[index] ?? 0;
                 const barH = (value / max) * innerH;
                 offset += barH;
+                const select = onSelect
+                  ? () => onSelect(index, seriesIndex)
+                  : undefined;
                 return value > 0 ? (
                   <rect
+                    aria-label={
+                      select
+                        ? `${label} · ${entry.label}: ${value} – Tickets anzeigen`
+                        : undefined
+                    }
+                    className={
+                      select ? "predefined-report__hit-bar" : undefined
+                    }
                     style={{ fill: entry.color }}
                     height={barH}
                     key={entry.label}
+                    onClick={select}
+                    onKeyDown={
+                      select
+                        ? (event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              select();
+                            }
+                          }
+                        : undefined
+                    }
+                    role={select ? "button" : undefined}
+                    tabIndex={select ? 0 : undefined}
                     width={barW}
                     x={xPos}
                     y={pad.top + innerH - offset}
@@ -493,7 +572,23 @@ function StackedBars({
                 ) : null;
               })}
               <text
-                className="predefined-report__axis"
+                aria-label={
+                  onSelect ? `${label}: alle Tickets anzeigen` : undefined
+                }
+                className={`predefined-report__axis${onSelect ? " predefined-report__hit-label" : ""}`}
+                onClick={onSelect ? () => onSelect(index, null) : undefined}
+                onKeyDown={
+                  onSelect
+                    ? (event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          onSelect(index, null);
+                        }
+                      }
+                    : undefined
+                }
+                role={onSelect ? "button" : undefined}
+                tabIndex={onSelect ? 0 : undefined}
                 textAnchor="middle"
                 x={xPos + barW / 2}
                 y={height - pad.bottom + 18}
@@ -539,6 +634,7 @@ function Kpi({
   kind = "relative",
   higherIsBetter = true,
   drilldown,
+  onSelect,
 }: {
   label: string;
   value: string;
@@ -547,16 +643,23 @@ function Kpi({
   kind?: "relative" | "points";
   higherIsBetter?: boolean;
   drilldown?: TicketDrilldown | undefined;
+  /** Own click action instead of the ticket list drilldown. */
+  onSelect?: (() => void) | undefined;
 }) {
   const drill = useReportDrill();
+  const select =
+    onSelect ??
+    (drill && drilldown
+      ? () => drill.open(withScope(drill, drilldown))
+      : undefined);
   return (
     <article className="predefined-report__kpi">
       <p>{label}</p>
-      {drill && drilldown ? (
+      {select ? (
         <button
           aria-label={`${label}: ${value} – Tickets anzeigen`}
           className="predefined-report__drill"
-          onClick={() => drill.open(withScope(drill, drilldown))}
+          onClick={select}
           type="button"
         >
           <strong>{value}</strong>
@@ -717,43 +820,54 @@ function OverviewReport({ insights }: { insights: Insights }) {
 
 function SatisfactionReport({ insights }: { insights: Insights }) {
   const satisfaction = insights.satisfaction;
+  const drill = useContext(SatisfactionDrillContext);
   const moods = [
-    {
-      key: "happy",
-      label: "Zufrieden",
-      Icon: Smile,
-      value: satisfaction.happyPercent,
-    },
-    {
-      key: "neutral",
-      label: "Neutral",
-      Icon: Meh,
-      value: satisfaction.neutralPercent,
-    },
-    {
-      key: "unhappy",
-      label: "Unzufrieden",
-      Icon: Frown,
-      value: satisfaction.unhappyPercent,
-    },
+    { key: "happy", value: satisfaction.happyPercent },
+    { key: "neutral", value: satisfaction.neutralPercent },
+    { key: "unhappy", value: satisfaction.unhappyPercent },
   ] as const;
+  const weeklyMoods: Mood[] = ["happy", "neutral", "unhappy"];
+  const teamMoods: Mood[] = ["unhappy", "neutral", "happy"];
   return (
     <>
       <div className="predefined-report__grid">
         <Panel title="Mitarbeiterzufriedenheit">
           <div className="predefined-report__moods">
-            {moods.map((entry) => (
-              <div key={entry.key}>
-                <span
-                  aria-hidden="true"
-                  className="predefined-report__mood-icon"
+            {moods.map((entry) => {
+              const meta = MOOD_META[entry.key];
+              const content = (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="predefined-report__mood-icon"
+                  >
+                    <meta.Icon aria-hidden="true" size={28} />
+                  </span>
+                  <strong>{formatPercent(entry.value)}</strong>
+                  <small>{meta.label}</small>
+                </>
+              );
+              return drill && satisfaction[entry.key] > 0 ? (
+                <button
+                  aria-label={`${meta.label}: ${formatPercent(entry.value)} – Tickets anzeigen`}
+                  className="predefined-report__mood predefined-report__drill"
+                  key={entry.key}
+                  onClick={() =>
+                    drill.open(
+                      { kind: "rated", mood: entry.key },
+                      `Bewertung «${meta.label}»`,
+                    )
+                  }
+                  type="button"
                 >
-                  <entry.Icon aria-hidden="true" size={28} />
-                </span>
-                <strong>{formatPercent(entry.value)}</strong>
-                <small>{entry.label}</small>
-              </div>
-            ))}
+                  {content}
+                </button>
+              ) : (
+                <div className="predefined-report__mood" key={entry.key}>
+                  {content}
+                </div>
+              );
+            })}
           </div>
           <p className="predefined-report__note">
             {numberFormat.format(satisfaction.responses)} erhaltene Antworten
@@ -766,12 +880,26 @@ function SatisfactionReport({ insights }: { insights: Insights }) {
               value={numberFormat.format(satisfaction.surveysSent)}
               current={satisfaction.surveysSent}
               previous={satisfaction.previousSurveysSent}
+              onSelect={
+                drill && satisfaction.surveysSent > 0
+                  ? () =>
+                      drill.open(
+                        { kind: "resolved" },
+                        "Gelöste Tickets (Bewertung möglich)",
+                      )
+                  : undefined
+              }
             />
             <Kpi
               label="Erhaltene Bewertungen"
               value={numberFormat.format(satisfaction.responses)}
               current={satisfaction.responses}
               previous={satisfaction.previousResponses}
+              onSelect={
+                drill && satisfaction.responses > 0
+                  ? () => drill.open({ kind: "rated" }, "Erhaltene Bewertungen")
+                  : undefined
+              }
             />
           </div>
         </Panel>
@@ -784,23 +912,24 @@ function SatisfactionReport({ insights }: { insights: Insights }) {
             labels={satisfaction.weekly.map((week) =>
               formatDay(week.weekStart),
             )}
-            series={[
-              {
-                label: "Zufrieden",
-                color: COLORS.happy,
-                values: satisfaction.weekly.map((week) => week.happy),
-              },
-              {
-                label: "Neutral",
-                color: COLORS.neutral,
-                values: satisfaction.weekly.map((week) => week.neutral),
-              },
-              {
-                label: "Unzufrieden",
-                color: COLORS.unhappy,
-                values: satisfaction.weekly.map((week) => week.unhappy),
-              },
-            ]}
+            onSelect={
+              drill
+                ? (index, seriesIndex) => {
+                    const week = satisfaction.weekly[index];
+                    const mood = weeklyMoods[seriesIndex];
+                    if (!week || !mood) return;
+                    drill.open(
+                      { kind: "rated", mood, weekStart: week.weekStart },
+                      `«${MOOD_META[mood].label}» in der Woche ab ${formatDay(week.weekStart)}`,
+                    );
+                  }
+                : undefined
+            }
+            series={weeklyMoods.map((mood) => ({
+              label: MOOD_META[mood].label,
+              color: COLORS[mood],
+              values: satisfaction.weekly.map((week) => week[mood]),
+            }))}
           />
         )}
       </Panel>
@@ -810,27 +939,282 @@ function SatisfactionReport({ insights }: { insights: Insights }) {
         ) : (
           <StackedBars
             labels={satisfaction.byTeam.map((team) => team.name ?? "Ohne Team")}
-            series={[
-              {
-                label: "Unzufrieden",
-                color: COLORS.unhappy,
-                values: satisfaction.byTeam.map((team) => team.unhappy),
-              },
-              {
-                label: "Neutral",
-                color: COLORS.neutral,
-                values: satisfaction.byTeam.map((team) => team.neutral),
-              },
-              {
-                label: "Zufrieden",
-                color: COLORS.happy,
-                values: satisfaction.byTeam.map((team) => team.happy),
-              },
-            ]}
+            onSelect={
+              drill
+                ? (index, seriesIndex) => {
+                    const team = satisfaction.byTeam[index];
+                    if (!team) return;
+                    const name = team.name ?? "Ohne Team";
+                    const mood =
+                      seriesIndex === null ? undefined : teamMoods[seriesIndex];
+                    drill.open(
+                      {
+                        kind: "rated",
+                        teamId: team.id ?? "none",
+                        ...(mood ? { mood } : {}),
+                      },
+                      mood
+                        ? `«${MOOD_META[mood].label}» – ${name}`
+                        : `Bewertungen – ${name}`,
+                    );
+                  }
+                : undefined
+            }
+            series={teamMoods.map((mood) => ({
+              label: MOOD_META[mood].label,
+              color: COLORS[mood],
+              values: satisfaction.byTeam.map((team) => team[mood]),
+            }))}
           />
         )}
       </Panel>
     </>
+  );
+}
+
+type SatisfactionTicket = {
+  id: string;
+  ticketNumber: string | null;
+  subject: string | null;
+  teamName: string | null;
+  agentName: string | null;
+  resolvedAt: string | null;
+  rating: {
+    score: number;
+    comment: string | null;
+    submittedAt: string;
+  } | null;
+};
+
+const dateTime = new Intl.DateTimeFormat("de-CH", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Europe/Zurich",
+});
+
+function parseSatisfactionTickets(value: unknown): {
+  total: number;
+  tickets: SatisfactionTicket[];
+} {
+  const data = isRecord(value) && isRecord(value.data) ? value.data : null;
+  if (!data || !Array.isArray(data.tickets) || typeof data.total !== "number") {
+    throw new Error("Die Ticketliste ist unvollständig.");
+  }
+  return {
+    total: data.total,
+    tickets: data.tickets.filter(
+      (entry): entry is SatisfactionTicket =>
+        isRecord(entry) && typeof entry.id === "string",
+    ),
+  };
+}
+
+/**
+ * Tickets behind a figure of the satisfaction report, each with its rating
+ * (mood, score and comment). A click opens the ticket.
+ */
+function SatisfactionTicketsDialog({
+  tenantId,
+  period,
+  startsOn,
+  endsOn,
+  teamId,
+  agentId,
+  subset,
+  title,
+  scopeLabel,
+  onClose,
+  onOpenTicket,
+}: {
+  tenantId: string;
+  period: Period;
+  startsOn: string;
+  endsOn: string;
+  teamId: string;
+  agentId: string;
+  subset: SatisfactionSubset;
+  title: string;
+  scopeLabel: string;
+  onClose: () => void;
+  onOpenTicket?: ((ticketId: string) => void) | undefined;
+}) {
+  const [state, setState] = useState<
+    | { status: "loading" }
+    | { status: "error"; message: string }
+    | { status: "ready"; total: number; tickets: SatisfactionTicket[] }
+  >({ status: "loading" });
+
+  useEffect(() => {
+    let active = true;
+    setState({ status: "loading" });
+    void (async () => {
+      try {
+        if (!supabase)
+          throw new Error("Die Verbindung zu Supabase ist nicht konfiguriert.");
+        const { data, error } = await supabase.functions.invoke<unknown>(
+          "service-reporting",
+          {
+            body: {
+              type: "getSatisfactionTickets",
+              tenantId,
+              period,
+              ...(period === "custom" ? { startsOn, endsOn } : {}),
+              ...(teamId ? { teamId } : {}),
+              ...(agentId ? { agentId } : {}),
+              subset,
+            },
+          },
+        );
+        if (error) {
+          throw new Error(
+            await functionErrorMessage(
+              error,
+              "Die Tickets konnten nicht geladen werden.",
+            ),
+          );
+        }
+        const parsed = parseSatisfactionTickets(data);
+        if (active) setState({ status: "ready", ...parsed });
+      } catch (nextError) {
+        if (!active) return;
+        setState({
+          status: "error",
+          message:
+            nextError instanceof Error
+              ? nextError.message
+              : "Die Tickets konnten nicht geladen werden.",
+        });
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [agentId, endsOn, period, startsOn, subset, teamId, tenantId]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      // Escape schliesst zuerst ein geöffnetes Ticket, danach die Liste.
+      if (event.key === "Escape" && !document.querySelector(".ticket-detail"))
+        onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      className="predefined-report__backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      role="presentation"
+    >
+      <section
+        aria-labelledby="satisfaction-tickets-title"
+        aria-modal="true"
+        className="predefined-report__dialog"
+        role="dialog"
+      >
+        <header className="predefined-report__dialog-head">
+          <div>
+            <p>
+              Mitarbeiterzufriedenheit{scopeLabel ? ` · ${scopeLabel}` : ""}
+            </p>
+            <h3 id="satisfaction-tickets-title">{title}</h3>
+          </div>
+          <button
+            aria-label="Schliessen"
+            className="predefined-report__close"
+            onClick={onClose}
+            type="button"
+          >
+            <X aria-hidden="true" size={18} />
+          </button>
+        </header>
+        {state.status === "loading" ? (
+          <p className="predefined-report__empty">Tickets werden geladen …</p>
+        ) : state.status === "error" ? (
+          <p
+            className="predefined-report__state predefined-report__state--error"
+            role="alert"
+          >
+            {state.message}
+          </p>
+        ) : state.tickets.length === 0 ? (
+          <p className="predefined-report__empty">Keine Tickets gefunden.</p>
+        ) : (
+          <>
+            <p className="predefined-report__note">
+              {state.total > state.tickets.length
+                ? `Die neuesten ${numberFormat.format(state.tickets.length)} von ${numberFormat.format(state.total)} Tickets`
+                : `${numberFormat.format(state.total)} ${state.total === 1 ? "Ticket" : "Tickets"}`}
+            </p>
+            <ul className="predefined-report__rated-list">
+              {state.tickets.map((ticket) => {
+                const mood = ticket.rating ? moodOf(ticket.rating.score) : null;
+                const meta = mood ? MOOD_META[mood] : null;
+                return (
+                  <li key={ticket.id}>
+                    <div className="predefined-report__rated-head">
+                      {onOpenTicket ? (
+                        <button
+                          className="predefined-report__rated-open"
+                          onClick={() => onOpenTicket(ticket.id)}
+                          type="button"
+                        >
+                          {ticket.ticketNumber ? (
+                            <span>{ticket.ticketNumber}</span>
+                          ) : null}
+                          <strong>{ticket.subject || "Ohne Betreff"}</strong>
+                        </button>
+                      ) : (
+                        <span className="predefined-report__rated-open">
+                          {ticket.ticketNumber ? (
+                            <span>{ticket.ticketNumber}</span>
+                          ) : null}
+                          <strong>{ticket.subject || "Ohne Betreff"}</strong>
+                        </span>
+                      )}
+                      {meta && ticket.rating ? (
+                        <span
+                          className={`predefined-report__rating predefined-report__rating--${mood}`}
+                        >
+                          <meta.Icon aria-hidden="true" size={16} />
+                          {meta.label} · {ticket.rating.score} von 5
+                        </span>
+                      ) : (
+                        <span className="predefined-report__rating">
+                          Keine Bewertung
+                        </span>
+                      )}
+                    </div>
+                    <p className="predefined-report__rated-meta">
+                      {[
+                        ticket.teamName ?? "Ohne Team",
+                        ticket.agentName ?? "Nicht zugewiesen",
+                        ticket.resolvedAt
+                          ? `Gelöst ${dateTime.format(new Date(ticket.resolvedAt))}`
+                          : null,
+                        ticket.rating
+                          ? `Bewertet ${dateTime.format(new Date(ticket.rating.submittedAt))}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    {ticket.rating?.comment ? (
+                      <blockquote className="predefined-report__rated-comment">
+                        {ticket.rating.comment}
+                      </blockquote>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -1195,6 +1579,8 @@ export function ReportBody({
 export type PredefinedReportsProps = {
   /** Drilldown into the filtered ticket list. */
   onOpenTicketList?: ((drilldown: TicketDrilldown) => void) | undefined;
+  /** Opens one ticket (satisfaction drilldown). */
+  onOpenTicket?: ((ticketId: string) => void) | undefined;
   tenantId: string;
   report: PredefinedReportKey;
   period: Period;
@@ -1206,6 +1592,7 @@ export type PredefinedReportsProps = {
 
 export function PredefinedReports({
   onOpenTicketList,
+  onOpenTicket,
   tenantId,
   report,
   period,
@@ -1230,6 +1617,11 @@ export function PredefinedReports({
     themes: false,
     requesters: false,
   });
+  const [ratedList, setRatedList] = useState<{
+    subset: SatisfactionSubset;
+    title: string;
+  } | null>(null);
+  const closeRatedList = useCallback(() => setRatedList(null), []);
   const [printReports, setPrintReports] = useState<
     PredefinedReportKey[] | null
   >(null);
@@ -1481,15 +1873,41 @@ export function PredefinedReports({
                     : null
                 }
               >
-                <ReportBody
-                  insights={insights}
-                  printing={printReports !== null}
-                  report={key}
-                />
+                <SatisfactionDrillContext.Provider
+                  value={
+                    printReports === null
+                      ? {
+                          open: (subset, title) =>
+                            setRatedList({ subset, title }),
+                        }
+                      : null
+                  }
+                >
+                  <ReportBody
+                    insights={insights}
+                    printing={printReports !== null}
+                    report={key}
+                  />
+                </SatisfactionDrillContext.Provider>
               </ReportDrillContext.Provider>
             </section>
           ))
         : null}
+      {ratedList && printReports === null ? (
+        <SatisfactionTicketsDialog
+          agentId={agentId}
+          endsOn={endsOn}
+          onClose={closeRatedList}
+          onOpenTicket={onOpenTicket}
+          period={period}
+          scopeLabel={filterText}
+          startsOn={startsOn}
+          subset={ratedList.subset}
+          teamId={teamId}
+          tenantId={tenantId}
+          title={ratedList.title}
+        />
+      ) : null}
     </div>
   );
 }
@@ -1527,9 +1945,9 @@ export const predefinedReportStyles = `
   .predefined-report__kpis { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .predefined-report__kpis--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .predefined-report__kpi { display: grid; align-content: center; justify-items: center; gap: 6px; min-height: 130px; padding: 16px; text-align: center; }
-  .predefined-report__kpi p { margin: 0; color: var(--muted); font-size: 12px; }
+  .predefined-report__kpi p { margin: 0; color: var(--muted); font-size: 12px; overflow-wrap: normal; word-break: normal; }
   .predefined-report__kpi strong { color: var(--ink); font-size: 26px; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
-  .predefined-report__delta { font-size: 12px; font-weight: 700; }
+  .predefined-report__delta { font-size: 12px; font-weight: 700; white-space: nowrap; }
   .predefined-report__delta--good { color: #16a34a; }
   .predefined-report__delta--bad { color: #dc2626; }
   .predefined-report__delta--flat { color: var(--muted); }
@@ -1542,7 +1960,37 @@ export const predefinedReportStyles = `
   .predefined-report__legend span { display: inline-flex; align-items: center; gap: 6px; }
   .predefined-report__legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
   .predefined-report__moods { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; padding: 18px 0 6px; }
-  .predefined-report__moods div { display: grid; justify-items: center; gap: 3px; }
+  .predefined-report__mood { display: grid; justify-items: center; gap: 3px; }
+  button.predefined-report__mood { text-align: center; padding: 6px 10px; border-radius: 10px; }
+  button.predefined-report__mood:hover { background: color-mix(in srgb, var(--primary) 7%, transparent); }
+  .predefined-report__hit { fill: transparent; cursor: pointer; }
+  .predefined-report__hit:hover, .predefined-report__hit:focus-visible { fill: color-mix(in srgb, var(--primary) 18%, transparent); outline: none; }
+  .predefined-report__hit-bar { cursor: pointer; }
+  .predefined-report__hit-bar:hover, .predefined-report__hit-bar:focus-visible { opacity: .8; outline: none; }
+  .predefined-report__hit-label { cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
+  .predefined-report__hit-label:hover, .predefined-report__hit-label:focus-visible { fill: var(--primary); outline: none; }
+  .predefined-report__backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: rgb(15 23 42 / 40%); }
+  .predefined-report__dialog { display: grid; grid-template-rows: auto auto 1fr; gap: 10px; width: min(760px, 100%); max-height: calc(100dvh - 48px); overflow: hidden; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-card, 12px); background: var(--surface); box-shadow: 0 24px 60px rgb(15 23 42 / 22%); }
+  .predefined-report__dialog-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+  .predefined-report__dialog .predefined-report__note { text-align: left; margin: 0; }
+  .predefined-report__dialog-head p { margin: 0 0 2px; color: var(--muted); font-size: 12px; }
+  .predefined-report__dialog-head h3 { margin: 0; color: var(--ink); font-size: 17px; }
+  .predefined-report__close { appearance: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+  .predefined-report__close:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+  .predefined-report__rated-list { display: grid; gap: 8px; margin: 0; padding: 0 2px 2px 0; overflow-y: auto; list-style: none; }
+  .predefined-report__rated-list li { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+  .predefined-report__rated-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+  .predefined-report__rated-open { appearance: none; display: flex; align-items: baseline; gap: 8px; min-width: 0; border: 0; padding: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; }
+  button.predefined-report__rated-open { cursor: pointer; }
+  button.predefined-report__rated-open:hover strong { color: var(--primary); text-decoration: underline; }
+  .predefined-report__rated-open span { flex: none; color: var(--muted); font-size: 12px; font-weight: 700; }
+  .predefined-report__rating { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 12%, transparent); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .predefined-report__rating--happy { background: color-mix(in srgb, var(--chart-3) 16%, transparent); color: color-mix(in srgb, var(--chart-3) 70%, var(--ink)); }
+  .predefined-report__rating--neutral { background: color-mix(in srgb, var(--chart-4) 18%, transparent); color: color-mix(in srgb, var(--chart-4) 60%, var(--ink)); }
+  .predefined-report__rating--unhappy { background: color-mix(in srgb, var(--chart-6) 16%, transparent); color: color-mix(in srgb, var(--chart-6) 70%, var(--ink)); }
+  .predefined-report__rated-meta { margin: 0; color: var(--muted); font-size: 12px; }
+  .predefined-report__rated-comment { margin: 2px 0 0; padding: 6px 10px; border-left: 3px solid var(--border); color: var(--ink); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (max-width: 640px) { .predefined-report__backdrop { padding: 12px; } .predefined-report__dialog { max-height: calc(100dvh - 24px); padding: 16px; } }
   .predefined-report__mood-icon { font-size: 30px; line-height: 1; }
   .predefined-report__moods strong { color: var(--ink); font-size: 22px; }
   .predefined-report__moods small, .predefined-report__note { color: var(--muted); font-size: 12px; }
@@ -1569,6 +2017,7 @@ export const predefinedReportStyles = `
     body.predefined-report--printing .predefined-report__page--break { break-before: page; }
     body.predefined-report--printing .predefined-report__panel, body.predefined-report--printing .predefined-report__kpi, body.predefined-report--printing .predefined-report__masthead { break-inside: avoid; box-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     body.predefined-report--printing .predefined-report__kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    body.predefined-report--printing .predefined-report__kpis--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     body.predefined-report--printing .predefined-report__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 `;

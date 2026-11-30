@@ -7530,6 +7530,7 @@ function AuthenticatedApp() {
           />
         ) : section === "Berichte" && activeTenant && reportsAvailable ? (
           <ServiceReporting
+            onOpenTicket={(ticketId) => setSelectedTicketId(ticketId)}
             onOpenTicketList={openReportDrilldown}
             branding={{
               accentColor: activeWorkspaceBranding?.accentColor ?? "#075985",

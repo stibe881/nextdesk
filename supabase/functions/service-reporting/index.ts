@@ -8,12 +8,14 @@ import {
   type InsightComment,
   type InsightRating,
   type InsightTicket,
+  type SatisfactionSubset,
+  selectSatisfactionTickets,
   type ThemeTicket,
 } from "./insights.ts";
 
 type Period = "7d" | "30d" | "90d" | "custom";
 type Action = {
-  type: "getReport" | "getInsights";
+  type: "getReport" | "getInsights" | "getSatisfactionTickets";
   tenantId: string;
   period: Period;
   startsOn?: string;
@@ -21,6 +23,8 @@ type Action = {
   /** Only for getInsights: narrow to one agent group (team) or agent. */
   teamId?: string;
   agentId?: string;
+  /** Only for getSatisfactionTickets: the figure that was clicked. */
+  subset?: SatisfactionSubset;
 };
 type PeriodRange = {
   key: Period;
@@ -33,7 +37,11 @@ type DatabaseError = {
   details?: unknown;
 } | null;
 type QueryResult<T> =
-  { data: T[]; error: null } | { data: null; error: DatabaseError };
+  | { data: T[]; error: null }
+  | {
+      data: null;
+      error: DatabaseError;
+    };
 
 type TicketRow = {
   id: string;
@@ -308,18 +316,28 @@ function parseAction(value: unknown): Action | null {
       "endsOn",
       "teamId",
       "agentId",
+      "subset",
     ]) ||
-    (value.type !== "getReport" && value.type !== "getInsights") ||
+    (value.type !== "getReport" &&
+      value.type !== "getInsights" &&
+      value.type !== "getSatisfactionTickets") ||
     !isUuid(value.tenantId) ||
     !isPeriod(value.period)
   ) {
     return null;
   }
-  const filters: Pick<Action, "teamId" | "agentId"> = {};
+  const filters: Pick<Action, "teamId" | "agentId" | "subset"> = {};
   for (const key of ["teamId", "agentId"] as const) {
     if (value[key] === undefined) continue;
-    if (value.type !== "getInsights" || !isUuid(value[key])) return null;
+    if (value.type === "getReport" || !isUuid(value[key])) return null;
     filters[key] = (value[key] as string).toLowerCase();
+  }
+  if (value.type === "getSatisfactionTickets") {
+    const subset = parseSatisfactionSubset(value.subset);
+    if (!subset) return null;
+    filters.subset = subset;
+  } else if (value.subset !== undefined) {
+    return null;
   }
 
   if (value.period === "custom") {
@@ -340,6 +358,37 @@ function parseAction(value: unknown): Action | null {
     period: value.period,
     ...filters,
   };
+}
+
+function parseSatisfactionSubset(value: unknown): SatisfactionSubset | null {
+  if (
+    !isRecord(value) ||
+    !hasOnlyKeys(value, ["kind", "mood", "weekStart", "teamId"]) ||
+    (value.kind !== "resolved" && value.kind !== "rated")
+  ) {
+    return null;
+  }
+  const subset: SatisfactionSubset = { kind: value.kind };
+  if (value.mood !== undefined) {
+    if (
+      value.kind !== "rated" ||
+      (value.mood !== "happy" &&
+        value.mood !== "neutral" &&
+        value.mood !== "unhappy")
+    ) {
+      return null;
+    }
+    subset.mood = value.mood;
+  }
+  if (value.weekStart !== undefined) {
+    if (value.kind !== "rated" || !isDateInput(value.weekStart)) return null;
+    subset.weekStart = value.weekStart;
+  }
+  if (value.teamId !== undefined) {
+    if (value.teamId !== "none" && !isUuid(value.teamId)) return null;
+    subset.teamId = (value.teamId as string).toLowerCase();
+  }
+  return subset;
 }
 
 function one<T>(value: unknown): T | null {
@@ -550,7 +599,7 @@ async function insightsResponse(
       admin
         .from("tickets")
         .select(
-          "id, assigned_team_id, assigned_agent_id, requester_id, requester_contact_id, category_id, subject, source, created_at, first_responded_at, resolved_at, response_due_at, resolution_due_at",
+          "id, ticket_number, assigned_team_id, assigned_agent_id, requester_id, requester_contact_id, category_id, subject, source, created_at, first_responded_at, resolved_at, response_due_at, resolution_due_at",
         )
         .is("deleted_at", null)
         .eq("tenant_id", action.tenantId)
@@ -601,6 +650,18 @@ async function insightsResponse(
       (!action.teamId || ticket.assignedTeamId === action.teamId) &&
       (!action.agentId || ticket.assignedAgentId === action.agentId),
   );
+
+  if (action.type === "getSatisfactionTickets" && action.subset) {
+    return satisfactionTicketsResponse(
+      request,
+      admin,
+      action.tenantId,
+      action.subset,
+      ranges.current,
+      tickets,
+      ticketsResult.data ?? [],
+    );
+  }
 
   const ids = tickets.map((ticket) => ticket.id);
   // Agent filter: every member of the readable teams (or of the chosen
@@ -753,10 +814,13 @@ async function insightsResponse(
     (categoryRows.data ?? []).map((row: any) => [row.id, row.name]),
   );
   const departmentByContact = new Map<string, string>();
-  for (const page of profilePages as any[])
-    for (const row of page.data ?? [])
-      if (typeof row.department === "string" && row.department.trim())
+  for (const page of profilePages as any[]) {
+    for (const row of page.data ?? []) {
+      if (typeof row.department === "string" && row.department.trim()) {
         departmentByContact.set(row.requester_id, row.department.trim());
+      }
+    }
+  }
   const themeTickets: ThemeTicket[] = visibleRows.map((row: any) => ({
     id: row.id,
     createdAt: row.created_at,
@@ -807,6 +871,129 @@ async function insightsResponse(
         current: ranges.current,
         previous: ranges.previous,
         tickets: themeTickets,
+      }),
+    },
+  });
+}
+
+const SATISFACTION_TICKET_LIMIT = 500;
+
+/** Tickets behind a figure of the satisfaction report, with their rating. */
+async function satisfactionTicketsResponse(
+  request: Request,
+  admin: any,
+  tenantId: string,
+  subset: SatisfactionSubset,
+  current: PeriodRange,
+  tickets: InsightTicket[],
+  rows: any[],
+): Promise<Response> {
+  const ids = tickets.map((ticket) => ticket.id);
+  const ratingPages = await Promise.all(
+    chunks(ids, ID_CHUNK).map((part) =>
+      admin
+        .from("ticket_satisfaction")
+        .select("ticket_id, score, comment, submitted_at")
+        .in("ticket_id", part)
+        .lte("submitted_at", current.endsAt),
+    ),
+  );
+  const failed = ratingPages.find((page: any) => page.error);
+  if (failed) return reportingError(request, (failed as any).error);
+  const comments = new Map<string, string>();
+  const ratings: InsightRating[] = ratingPages.flatMap((page: any) =>
+    (page.data ?? []).flatMap((row: any) => {
+      if (
+        typeof row.score !== "number" ||
+        typeof row.submitted_at !== "string"
+      ) {
+        return [];
+      }
+      if (typeof row.comment === "string" && row.comment.trim()) {
+        comments.set(row.ticket_id, row.comment.trim());
+      }
+      return [
+        {
+          ticketId: row.ticket_id,
+          score: row.score,
+          submittedAt: row.submitted_at,
+        },
+      ];
+    }),
+  );
+  const selected = selectSatisfactionTickets({
+    current,
+    tickets,
+    ratings,
+    subset,
+  });
+  const shown = selected.slice(0, SATISFACTION_TICKET_LIMIT);
+  const rowById = new Map(rows.map((row: any) => [row.id, row]));
+  const teamIds = [
+    ...new Set(
+      shown.flatMap(({ ticket }) =>
+        ticket.assignedTeamId ? [ticket.assignedTeamId] : [],
+      ),
+    ),
+  ];
+  const agentIds = [
+    ...new Set(
+      shown.flatMap(({ ticket }) =>
+        ticket.assignedAgentId ? [ticket.assignedAgentId] : [],
+      ),
+    ),
+  ];
+  const [teams, profiles] = await Promise.all([
+    teamIds.length
+      ? admin
+          .from("teams")
+          .select("id, name")
+          .eq("tenant_id", tenantId)
+          .in("id", teamIds)
+      : Promise.resolve({ data: [], error: null }),
+    agentIds.length
+      ? admin
+          .from("user_profiles")
+          .select("id, display_name")
+          .in("id", agentIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (teams.error) return reportingError(request, teams.error);
+  if (profiles.error) return reportingError(request, profiles.error);
+  const teamNames = new Map<string, string>(
+    (teams.data ?? []).map((team: any) => [team.id, team.name]),
+  );
+  const agentNames = new Map<string, string>(
+    (profiles.data ?? []).map((profile: any) => [
+      profile.id,
+      profile.display_name || "Unbekannter Agent",
+    ]),
+  );
+  return response(request, {
+    data: {
+      total: selected.length,
+      tickets: shown.map(({ ticket, rating }) => {
+        const row = rowById.get(ticket.id) ?? {};
+        return {
+          id: ticket.id,
+          ticketNumber:
+            typeof row.ticket_number === "string" ? row.ticket_number : null,
+          subject: typeof row.subject === "string" ? row.subject : null,
+          teamName: ticket.assignedTeamId
+            ? (teamNames.get(ticket.assignedTeamId) ?? "Unbekanntes Team")
+            : null,
+          agentName: ticket.assignedAgentId
+            ? (agentNames.get(ticket.assignedAgentId) ?? "Unbekannter Agent")
+            : null,
+          resolvedAt: ticket.resolvedAt,
+          rating: rating
+            ? {
+                score: rating.score,
+                comment: comments.get(ticket.id) ?? null,
+                submittedAt: rating.submittedAt,
+              }
+            : null,
+        };
       }),
     },
   });
@@ -891,7 +1078,10 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
   const since = ranges.previous.startsAt;
   const until = ranges.current.endsAt;
 
-  if (action.type === "getInsights") {
+  if (
+    action.type === "getInsights" ||
+    action.type === "getSatisfactionTickets"
+  ) {
     return insightsResponse(request, context.supabaseAdmin, actorId, action, {
       current: ranges.current,
       previous: ranges.previous,
@@ -1103,7 +1293,9 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
         typeof department?.id === "string" ? department.id : null;
       const departmentName =
         typeof department?.name === "string" ? department.name : null;
-      const departmentGroup = `${departmentId ?? ""}\u0000${departmentName ?? ""}`;
+      const departmentGroup = `${departmentId ?? ""}\u0000${
+        departmentName ?? ""
+      }`;
       const departmentMetric = byDepartment.get(departmentGroup) ?? {
         id: departmentId,
         name: departmentName,
@@ -1130,8 +1322,9 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
         typeof entry.billing_kind !== "string" ||
         typeof entry.minutes !== "number" ||
         !Number.isFinite(entry.minutes)
-      )
+      ) {
         continue;
+      }
       const metric = timeByBillingKind.get(entry.billing_kind) ?? {
         billingKind: entry.billing_kind,
         entryCount: 0,
@@ -1302,7 +1495,7 @@ async function readServiceAvailability(
         p_tenant_id: tenantId,
         p_service_ids: ids,
         p_since: new Date(now - days * 86_400_000).toISOString(),
-      })
+      }),
     ),
   );
   if (days30.error || days90.error) return null;
@@ -1314,9 +1507,10 @@ async function readServiceAvailability(
   };
   const byId = (data: unknown) =>
     new Map(
-      ((data ?? []) as Array<Record<string, unknown>>).map((
+      ((data ?? []) as Array<Record<string, unknown>>).map((row) => [
+        String(row.service_id),
         row,
-      ) => [String(row.service_id), row]),
+      ]),
     );
   const thirty = byId(days30.data);
   const ninety = byId(days90.data);
@@ -1331,9 +1525,10 @@ async function readServiceAvailability(
       status: String(row.status ?? "operational"),
       days30: number(thirty.get(id)?.availability_percent),
       days90: number(long?.availability_percent),
-      maintenance90Percent: observed && maintenance !== null
-        ? Math.round((100_000 * maintenance) / observed) / 1000
-        : null,
+      maintenance90Percent:
+        observed && maintenance !== null
+          ? Math.round((100_000 * maintenance) / observed) / 1000
+          : null,
     };
   });
 }

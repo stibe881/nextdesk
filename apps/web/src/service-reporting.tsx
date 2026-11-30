@@ -37,6 +37,8 @@ export type ServiceReportingProps = {
   branding: ServiceReportingBranding;
   /** Drilldown: opens the ticket list filtered to a figure of the report. */
   onOpenTicketList?: ((drilldown: TicketDrilldown) => void) | undefined;
+  /** Opens one ticket, e.g. from the satisfaction drilldown. */
+  onOpenTicket?: ((ticketId: string) => void) | undefined;
   tenantId: string;
 };
 
@@ -647,6 +649,7 @@ const serviceReportingStyles = `
 export function ServiceReporting({
   branding,
   onOpenTicketList,
+  onOpenTicket,
   tenantId,
 }: ServiceReportingProps) {
   const headingId = useId();
@@ -905,6 +908,7 @@ export function ServiceReporting({
 
       {view !== "metrics" && view !== "feedback" && view !== "spam" ? (
         <PredefinedReports
+          onOpenTicket={onOpenTicket}
           onOpenTicketList={onOpenTicketList}
           branding={{ logoUrl: branding.logoUrl, name: branding.name }}
           endsOn={endsOn}

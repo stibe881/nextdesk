@@ -26,7 +26,7 @@ export const INTUNE_PRIVILEGED_OPERATIONS_PERMISSION =
   "DeviceManagementManagedDevices.PrivilegedOperations.All";
 
 export const INTUNE_MISSING_PERMISSION_MESSAGE =
-  "In Entra fehlt die Berechtigung DeviceManagementManagedDevices.PrivilegedOperations.All.";
+  "In Entra fehlt die Berechtigung DeviceManagementManagedDevices.PrivilegedOperations.All. Den Zustimmungslink für den Microsoft-Admin findet die Mandantenadministration unter Einstellungen → Funktionen → Asset-Management → Konfigurieren.";
 
 const GRAPH_ORIGIN = "https://graph.microsoft.com";
 const TOKEN_SCOPE = "https://graph.microsoft.com/.default";
