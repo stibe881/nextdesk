@@ -282,6 +282,50 @@ async function removeSourceTicket(
 }
 
 /**
+ * Eine Bestellung ohne ICT-Bedarf (keine Technik, kein Internet, keine
+ * Raumreservation) gehört nicht in die Anlassplanung der ICT. Das Ticket kommt
+ * in den Papierkorb (90 Tage wiederherstellbar). Ein Fehler lässt es sichtbar.
+ */
+async function trashSourceTicket(
+  admin: Admin,
+  input: OutboxInput,
+): Promise<void> {
+  try {
+    await admin
+      .from("tickets")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", input.ticketId)
+      .eq("tenant_id", input.tenantId)
+      .is("deleted_at", null);
+  } catch {
+    // Never turn optional cleanup into a failed e-mail delivery.
+  }
+}
+
+/** True, wenn die Bestellung etwas für die ICT enthält (oder unklar ist). */
+export function eventOrderNeedsIct(
+  order: Pick<EventOrder, "roomRent" | "ict">,
+  request: EventSpaceEmailIntake | null,
+): boolean {
+  // Nicht lesbare Angaben bleiben ein Klärungsfall.
+  if (!request) return true;
+  const requirements = request.requirements;
+  return (
+    order.roomRent ||
+    requirements.roomReservation ||
+    requirements.ictMaterial ||
+    requirements.internetAccess ||
+    requirements.sobeNetworkAccess ||
+    requirements.receptionLaptop ||
+    requirements.projector ||
+    requirements.screen ||
+    requirements.microphone ||
+    request.equipmentKeys.length > 0 ||
+    /^ja$/iu.test(order.ict.presenter.trim())
+  );
+}
+
+/**
  * Runs synchronously after a new email ticket has committed. All failures are
  * isolated from ticket delivery and retained in the private outbox for an
  * explicit later retry; this helper never introduces a scheduler or logs mail
@@ -477,6 +521,14 @@ async function processEventOrder(
     }
     await markOutbox(admin, input, "ignored", null);
     await removeSourceTicket(admin, input);
+    return "processed";
+  }
+
+  // Die zweite Mail zur selben Bestellung legt den Anlass an, falls erst sie
+  // Technik enthält; ohne ICT-Bedarf entsteht kein Anlass.
+  if (!eventOrderNeedsIct(order, request)) {
+    await markOutbox(admin, input, "ignored", null);
+    await trashSourceTicket(admin, input);
     return "processed";
   }
 

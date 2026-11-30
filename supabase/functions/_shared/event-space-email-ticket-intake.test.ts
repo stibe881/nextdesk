@@ -1,4 +1,7 @@
-import { eventSpaceEmailIntakeMatchingRoomId } from "./event-space-email-ticket-intake.ts";
+import {
+  eventOrderNeedsIct,
+  eventSpaceEmailIntakeMatchingRoomId,
+} from "./event-space-email-ticket-intake.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -42,5 +45,68 @@ Deno.test("bevorzugt einen exakten Raumtreffer vor einer längeren Raumbezeichnu
     eventSpaceEmailIntakeMatchingRoomId("Aula", overlappingRooms) ===
       overlappingRooms[0].id,
     "Eine exakte Ortsangabe muss nicht wegen eines längeren Raumnamens in Klärung fallen.",
+  );
+});
+
+const NO_ICT = {
+  ictMaterial: "",
+  projector: "",
+  screen: "",
+  microphone: "",
+  receptionLaptop: "",
+  presenter: "",
+  internetAccess: "",
+} as const;
+const NO_REQUIREMENTS = {
+  roomReservation: false,
+  ictMaterial: false,
+  internetAccess: false,
+  sobeNetworkAccess: false,
+  projector: false,
+  screen: false,
+  microphone: false,
+  receptionLaptop: false,
+};
+// deno-lint-ignore no-explicit-any
+const requestWith = (requirements: any, equipmentKeys: string[] = []): any => ({
+  requirements,
+  equipmentKeys,
+});
+
+Deno.test("Bestellung ohne ICT-Bedarf kommt nicht in die Anlassplanung", () => {
+  assert(
+    !eventOrderNeedsIct(
+      { roomRent: false, ict: NO_ICT },
+      requestWith(NO_REQUIREMENTS),
+    ),
+    "Ohne Technik, Internet und Raumreservation entsteht kein Anlass.",
+  );
+});
+
+Deno.test("Technik, Internet, Raum oder Presenter bleiben ICT-relevant", () => {
+  assert(
+    eventOrderNeedsIct(
+      { roomRent: false, ict: NO_ICT },
+      requestWith({ ...NO_REQUIREMENTS, projector: true }),
+    ),
+    "Beamer ist ICT-relevant.",
+  );
+  assert(
+    eventOrderNeedsIct(
+      { roomRent: true, ict: NO_ICT },
+      requestWith(NO_REQUIREMENTS),
+    ),
+    "Raumreservation ist relevant.",
+  );
+  assert(
+    eventOrderNeedsIct(
+      { roomRent: false, ict: { ...NO_ICT, presenter: "Ja" } },
+      requestWith(NO_REQUIREMENTS),
+    ),
+    "Presenter ist relevant.",
+  );
+  assert(
+    eventOrderNeedsIct({ roomRent: false, ict: NO_ICT }, null),
+    "Unklare Angaben bleiben ein Klärungsfall.",
   );
 });
