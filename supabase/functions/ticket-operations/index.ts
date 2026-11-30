@@ -1282,7 +1282,7 @@ const SOLUTION_TEXT_LENGTH = 10_000;
 function solutionText(body: unknown): string {
   if (typeof body !== "string") return "";
   return body
-    .replace(/\[\[nextdesk-inline-image:[0-9a-f-]{36}\]\]/giu, "")
+    .replace(/\[\[nextdesk-inline-image:[0-9a-f-]{36}(?:\|\d{1,4})?\]\]/giu, "")
     .replace(
       /\s*(?:\[\s*cid:[^\]\r\n]{1,255}\s*\]|<\s*cid:[^<>\r\n]{1,255}\s*>|\bcid:[^\s<>"'\]\[\r\n]{1,255})/giu,
       "",

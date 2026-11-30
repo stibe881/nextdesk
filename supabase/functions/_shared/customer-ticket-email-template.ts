@@ -312,7 +312,7 @@ function tint(hex: string, share: number): string {
 }
 
 const INLINE_IMAGE_MARKER =
-  /\[\[nextdesk-inline-image:([0-9a-f-]{36})\]\]/giu;
+  /\[\[nextdesk-inline-image:([0-9a-f-]{36})(?:\|(\d{2,4}))?\]\]/giu;
 
 function messageHtml(
   value: string,
@@ -328,13 +328,19 @@ function messageHtml(
     (paragraph) =>
       `<p style="margin:0 0 16px;color:${secondaryColor};font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:25px;mso-line-height-rule:exactly;">${escapeHtml(paragraph)
         .replace(/\n/g, "<br>")
-        .replace(INLINE_IMAGE_MARKER, (_marker, id: string) => {
-          const contentId = inlineImages[id.toLowerCase()];
-          // Content-IDs stammen aus nextDesk (nd-<uuid>), nie aus Eingaben.
-          return contentId && /^nd-[0-9a-f-]{36}$/u.test(contentId)
-            ? `<img src="cid:${contentId}" alt="" width="560" style="display:block;width:100%;max-width:560px;height:auto;margin:8px 0;border:0;">`
-            : "";
-        })}</p>`,
+        .replace(
+          INLINE_IMAGE_MARKER,
+          (_marker, id: string, rawWidth: string | undefined) => {
+            const contentId = inlineImages[id.toLowerCase()];
+            // Content-IDs stammen aus nextDesk (nd-<uuid>), nie aus Eingaben.
+            if (!contentId || !/^nd-[0-9a-f-]{36}$/u.test(contentId)) return "";
+            // Beim Einfügen gewählte Breite, höchstens die Breite der Mail.
+            const chosen = rawWidth ? Number(rawWidth) : NaN;
+            const width =
+              chosen >= 40 && chosen <= 2000 ? Math.min(chosen, 560) : 560;
+            return `<img src="cid:${contentId}" alt="" width="${width}" style="display:block;width:${width}px;max-width:100%;height:auto;margin:8px 0;border:0;">`;
+          },
+        )}</p>`,
   );
   return (
     rendered.join("") ||

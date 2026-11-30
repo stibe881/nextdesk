@@ -1,7 +1,7 @@
 /** Eingebettete Bilder stehen als Anhänge in der Akte, nicht im Text. */
 function withoutInlineImageMarkers(value: unknown): string {
   return String(value ?? "")
-    .replace(/\[\[nextdesk-(?:inline|pending)-image:[0-9a-z-]{1,64}\]\]/giu, "")
+    .replace(/\[\[nextdesk-(?:inline|pending)-image:[0-9a-z-]{1,64}(?:\|\d{1,4})?\]\]/giu, "")
     .replace(/\n{3,}/gu, "\n\n");
 }
 

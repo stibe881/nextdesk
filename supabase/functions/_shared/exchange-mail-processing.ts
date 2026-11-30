@@ -2256,7 +2256,7 @@ async function outboundAttachments(
 /** IDs der im Text eingefügten Bilder ([[nextdesk-inline-image:<id>]]). */
 function inlineImageIdsOf(text: string): Set<string> {
   return new Set(
-    [...text.matchAll(/\[\[nextdesk-inline-image:([0-9a-f-]{36})\]\]/giu)].map(
+    [...text.matchAll(/\[\[nextdesk-inline-image:([0-9a-f-]{36})(?:\|\d{1,4})?\]\]/giu)].map(
       (match) => String(match[1]).toLowerCase(),
     ),
   );
@@ -3273,7 +3273,7 @@ export async function dispatchOutboundMessage(
           : null;
     const html = internalDepartmentNotice
       ? internalNoticeHtmlTemplate({
-          text: bodyText.replace(/\[\[nextdesk-inline-image:[0-9a-f-]{36}\]\]/giu, ""),
+          text: bodyText.replace(/\[\[nextdesk-inline-image:[0-9a-f-]{36}(?:\|\d{1,4})?\]\]/giu, ""),
           ticketNumber,
           subject: ticketSubject,
           portalName,

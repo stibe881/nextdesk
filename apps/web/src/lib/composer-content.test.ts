@@ -39,3 +39,21 @@ describe("Nachrichtenfeld mit Bildern", () => {
     );
   });
 });
+
+describe("Bildgrösse", () => {
+  it("behält die gezogene Breite bis in die gesendete Nachricht", () => {
+    const id = "6f1c2b8e-1d2a-4b3c-9d4e-5f6a7b8c9d0e";
+    const value = `Text ${pendingImageMarker("a1", 320.4)}`;
+    expect(composerParts(value)[1]).toEqual({
+      kind: "image",
+      key: "a1",
+      width: 320,
+    });
+    expect(finalizeComposerBody(value, new Map([["a1", id]]))).toBe(
+      `Text [[nextdesk-inline-image:${id}|320]]`,
+    );
+  });
+  it("ignoriert unsinnige Breiten", () => {
+    expect(pendingImageMarker("a1", 5)).toBe("[[nextdesk-pending-image:a1]]");
+  });
+});

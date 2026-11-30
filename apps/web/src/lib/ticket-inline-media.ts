@@ -1,10 +1,12 @@
 const INLINE_IMAGE_MARKER =
-  /\[\[nextdesk-inline-image:([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\]\]/giu;
+  /\[\[nextdesk-inline-image:([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(?:\|(\d{2,4}))?\]\]/giu;
 const LEGACY_CID_REFERENCE =
   /\s*(?:\[\s*cid:[^\]\r\n]{1,255}\s*\]|<\s*cid:[^<>\r\n]{1,255}\s*>|\bcid:[^\s<>"'\]\[\r\n]{1,255})/giu;
 
 export type TicketInlineMediaSegment =
-  { kind: "text"; value: string } | { attachmentId: string; kind: "image" };
+  | { kind: "text"; value: string }
+  /** «width»: beim Einfügen gewählte Breite in Pixel (optional). */
+  | { attachmentId: string; kind: "image"; width?: number };
 
 /**
  * The ticket body remains plain text. Only the exact internal marker produced
@@ -26,7 +28,12 @@ export function ticketInlineMediaSegments(
     if (index > cursor) {
       segments.push({ kind: "text", value: cleaned.slice(cursor, index) });
     }
-    segments.push({ attachmentId: attachmentId.toLowerCase(), kind: "image" });
+    const width = match[2] ? Number(match[2]) : NaN;
+    segments.push({
+      attachmentId: attachmentId.toLowerCase(),
+      kind: "image",
+      ...(width >= 40 && width <= 2000 ? { width } : {}),
+    });
     cursor = index + marker.length;
   }
 
