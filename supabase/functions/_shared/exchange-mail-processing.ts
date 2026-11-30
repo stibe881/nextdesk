@@ -1305,17 +1305,21 @@ async function storeInboundAttachments(
 async function updateInlineMediaStatus(
   admin: Admin,
   message: Message,
-  status: "pending" | "completed" | "failed" | "conflict",
+  status: "pending" | "completed" | "failed" | "conflict" | "not_required",
   errorCode: string | null = null,
 ): Promise<void> {
   const attempts = Number(message.inline_media_attempt_count ?? 0);
-  const nextAttempt = status === "failed" ? attempts + 1 : attempts;
+  const nextAttempt = status === "failed" ? Math.min(attempts + 1, 6) : attempts;
+  // «failed» braucht laut Tabellenregel immer einen Termin. Nach dem letzten
+  // Versuch bleibt er stehen, wird aber wegen attempt_count = 6 nicht mehr
+  // abgeholt. Bisher war er dann leer: Die Aktualisierung scheiterte, und die
+  // Mail blieb auf «processing» hängen.
   const retryAt =
     status === "pending"
       ? new Date().toISOString()
-      : status === "failed" && nextAttempt < 6
+      : status === "failed"
         ? new Date(
-            Date.now() + retryDelaySeconds(nextAttempt) * 1000,
+            Date.now() + retryDelaySeconds(Math.max(nextAttempt, 1)) * 1000,
           ).toISOString()
         : null;
   const updated = await admin
@@ -2032,7 +2036,11 @@ async function recoverProcessedInlineMedia(
     const attachments = (
       await readInboundAttachments(admin, channel, message.graph_message_id)
     ).filter((attachment) => attachment.contentId !== null);
-    if (!attachments.length) throw new Error("inline_media_source_unavailable");
+    // Die Mail hat gar keine eingebetteten Bilder: nichts nachzuladen.
+    if (!attachments.length) {
+      await updateInlineMediaStatus(admin, message, "not_required");
+      return;
+    }
     const body = normalizeInboundEmailText(
       inboundBodyContent(graph, message.kind === "reply"),
       undefined,
