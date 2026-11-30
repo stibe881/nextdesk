@@ -21224,6 +21224,12 @@ html:has(.embed-status-badge) body {
   background: var(--surface);
 }
 
+/* Die Übersicht ist kein Grid: Abstand zum Feldraster darunter wie zwischen
+   den Feldern selbst. */
+.ticket-satisfaction:not(:last-child) {
+  margin-bottom: 10px;
+}
+
 .ticket-satisfaction h3 {
   margin: 0;
   color: var(--ink);
