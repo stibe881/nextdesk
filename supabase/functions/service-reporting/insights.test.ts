@@ -1,9 +1,10 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import {
   buildInsights,
+  type InsightTicket,
   mood,
   rangeDays,
-  type InsightTicket,
+  selectSatisfactionTickets,
 } from "./insights.ts";
 
 const current = {
@@ -146,23 +147,132 @@ Deno.test(
   },
 );
 
-Deno.test("themes count categories and subject words against the previous period", async () => {
-  const { buildThemes, buildRequesterDepartments } = await import("./insights.ts");
-  const current = { startsAt: "2026-10-01T00:00:00Z", endsAt: "2026-10-31T23:59:59Z" };
-  const previous = { startsAt: "2026-09-01T00:00:00Z", endsAt: "2026-09-30T23:59:59Z" };
-  const tickets = [
-    { id: "1", createdAt: "2026-10-02T08:00:00Z", resolvedAt: "2026-10-02T10:00:00Z", subject: "Drucker druckt nicht", categoryName: "Drucker", requesterDepartment: "Pflege" },
-    { id: "2", createdAt: "2026-10-03T08:00:00Z", resolvedAt: null, subject: "Drucker Papierstau", categoryName: "Drucker", requesterDepartment: "Pflege" },
-    { id: "3", createdAt: "2026-10-04T08:00:00Z", resolvedAt: null, subject: "Passwort vergessen", categoryName: null, requesterDepartment: null },
-    { id: "4", createdAt: "2026-09-04T08:00:00Z", resolvedAt: "2026-09-05T08:00:00Z", subject: "Drucker kaputt", categoryName: "Drucker", requesterDepartment: "Pflege" },
+Deno.test(
+  "themes count categories and subject words against the previous period",
+  async () => {
+    const { buildThemes, buildRequesterDepartments } =
+      await import("./insights.ts");
+    const current = {
+      startsAt: "2026-10-01T00:00:00Z",
+      endsAt: "2026-10-31T23:59:59Z",
+    };
+    const previous = {
+      startsAt: "2026-09-01T00:00:00Z",
+      endsAt: "2026-09-30T23:59:59Z",
+    };
+    const tickets = [
+      {
+        id: "1",
+        createdAt: "2026-10-02T08:00:00Z",
+        resolvedAt: "2026-10-02T10:00:00Z",
+        subject: "Drucker druckt nicht",
+        categoryName: "Drucker",
+        requesterDepartment: "Pflege",
+      },
+      {
+        id: "2",
+        createdAt: "2026-10-03T08:00:00Z",
+        resolvedAt: null,
+        subject: "Drucker Papierstau",
+        categoryName: "Drucker",
+        requesterDepartment: "Pflege",
+      },
+      {
+        id: "3",
+        createdAt: "2026-10-04T08:00:00Z",
+        resolvedAt: null,
+        subject: "Passwort vergessen",
+        categoryName: null,
+        requesterDepartment: null,
+      },
+      {
+        id: "4",
+        createdAt: "2026-09-04T08:00:00Z",
+        resolvedAt: "2026-09-05T08:00:00Z",
+        subject: "Drucker kaputt",
+        categoryName: "Drucker",
+        requesterDepartment: "Pflege",
+      },
+    ];
+    const themes = buildThemes({ current, previous, tickets });
+    if (
+      themes.total !== 3 ||
+      themes.categories[0].name !== "Drucker" ||
+      themes.categories[0].count !== 2 ||
+      themes.categories[0].previous !== 1
+    ) {
+      throw new Error(JSON.stringify(themes.categories));
+    }
+    if (
+      themes.keywords[0]?.name !== "drucker" ||
+      themes.keywords[0].count !== 2
+    ) {
+      throw new Error(JSON.stringify(themes.keywords));
+    }
+    const departments = buildRequesterDepartments({
+      current,
+      previous,
+      tickets,
+    });
+    const pflege = departments.find((entry) => entry.name === "Pflege");
+    if (
+      !pflege ||
+      pflege.received !== 2 ||
+      pflege.previous !== 1 ||
+      pflege.resolved !== 1 ||
+      pflege.open !== 1
+    ) {
+      throw new Error(JSON.stringify(departments));
+    }
+  },
+);
+
+Deno.test("selectSatisfactionTickets lists the tickets behind a figure", () => {
+  const happyA = ticket({
+    assignedTeamId: "team-a",
+    resolvedAt: "2026-10-01T09:00:00.000Z",
+  });
+  const unhappyNoTeam = ticket({ resolvedAt: "2026-10-02T09:00:00.000Z" });
+  const unrated = ticket({
+    assignedTeamId: "team-a",
+    resolvedAt: "2026-10-03T09:00:00.000Z",
+  });
+  const oldRating = ticket({ resolvedAt: "2026-09-29T09:00:00.000Z" });
+  const tickets = [happyA, unhappyNoTeam, unrated, oldRating];
+  const ratings = [
+    { ticketId: happyA.id, score: 5, submittedAt: "2026-10-01T10:00:00.000Z" },
+    {
+      ticketId: unhappyNoTeam.id,
+      score: 1,
+      submittedAt: "2026-10-02T10:00:00.000Z",
+    },
+    {
+      ticketId: oldRating.id,
+      score: 4,
+      submittedAt: "2026-09-29T10:00:00.000Z",
+    },
   ];
-  const themes = buildThemes({ current, previous, tickets });
-  if (themes.total !== 3 || themes.categories[0].name !== "Drucker" || themes.categories[0].count !== 2 || themes.categories[0].previous !== 1)
-    throw new Error(JSON.stringify(themes.categories));
-  if (themes.keywords[0]?.name !== "drucker" || themes.keywords[0].count !== 2)
-    throw new Error(JSON.stringify(themes.keywords));
-  const departments = buildRequesterDepartments({ current, previous, tickets });
-  const pflege = departments.find((entry) => entry.name === "Pflege");
-  if (!pflege || pflege.received !== 2 || pflege.previous !== 1 || pflege.resolved !== 1 || pflege.open !== 1)
-    throw new Error(JSON.stringify(departments));
+  const ids = (
+    subset: Parameters<typeof selectSatisfactionTickets>[0]["subset"],
+  ) =>
+    selectSatisfactionTickets({ current, tickets, ratings, subset }).map(
+      (row) => row.ticket.id,
+    );
+  assertEquals(ids({ kind: "rated" }), [unhappyNoTeam.id, happyA.id]);
+  assertEquals(ids({ kind: "rated", mood: "happy" }), [happyA.id]);
+  assertEquals(ids({ kind: "rated", teamId: "none" }), [unhappyNoTeam.id]);
+  assertEquals(ids({ kind: "rated", weekStart: "2026-09-28" }), [
+    unhappyNoTeam.id,
+    happyA.id,
+  ]);
+  assertEquals(ids({ kind: "rated", weekStart: "2026-10-05" }), []);
+  assertEquals(ids({ kind: "resolved" }), [
+    unrated.id,
+    unhappyNoTeam.id,
+    happyA.id,
+  ]);
+  assertEquals(ids({ kind: "resolved", teamId: "team-a" }), [
+    unrated.id,
+    happyA.id,
+  ]);
 });

@@ -33,7 +33,7 @@ export type InsightRating = {
 
 export type InsightRange = { startsAt: string; endsAt: string };
 
-type Mood = "happy" | "neutral" | "unhappy";
+export type Mood = "happy" | "neutral" | "unhappy";
 
 const SOURCES = ["email", "portal", "phone", "api", "automation"] as const;
 const DAY_MS = 24 * 60 * 60 * 1_000;
@@ -446,6 +446,61 @@ export function buildInsights(input: {
   };
 }
 
+/**
+ * Drilldown of the satisfaction report: which tickets stand behind a figure.
+ * «resolved»: tickets resolved in the period (rating possible), «rated»:
+ * ratings submitted in the period, optionally narrowed to a mood, a week
+ * (Monday, Swiss date) or the assigned team («none»: without team).
+ */
+export type SatisfactionSubset = {
+  kind: "resolved" | "rated";
+  mood?: Mood;
+  weekStart?: string;
+  teamId?: string;
+};
+
+export function selectSatisfactionTickets(input: {
+  current: InsightRange;
+  tickets: InsightTicket[];
+  ratings: InsightRating[];
+  subset: SatisfactionSubset;
+}): { ticket: InsightTicket; rating: InsightRating | null }[] {
+  const ratingByTicket = new Map(
+    input.ratings.map((rating) => [rating.ticketId, rating]),
+  );
+  const { subset } = input;
+  const teamMatches = (ticket: InsightTicket) =>
+    subset.teamId === undefined ||
+    (subset.teamId === "none"
+      ? ticket.assignedTeamId === null
+      : ticket.assignedTeamId === subset.teamId);
+  const rows: { ticket: InsightTicket; rating: InsightRating | null }[] = [];
+  for (const ticket of input.tickets) {
+    if (!teamMatches(ticket)) continue;
+    const rating = ratingByTicket.get(ticket.id) ?? null;
+    if (subset.kind === "resolved") {
+      if (within(ticket.resolvedAt, input.current)) {
+        rows.push({ ticket, rating });
+      }
+      continue;
+    }
+    if (!rating || !within(rating.submittedAt, input.current)) continue;
+    if (subset.mood && mood(rating.score) !== subset.mood) continue;
+    if (subset.weekStart) {
+      const at = time(rating.submittedAt);
+      if (at === null || weekStart(zurich(at).date) !== subset.weekStart) {
+        continue;
+      }
+    }
+    rows.push({ ticket, rating });
+  }
+  const sortKey = (row: {
+    ticket: InsightTicket;
+    rating: InsightRating | null;
+  }) => time(row.rating?.submittedAt ?? row.ticket.resolvedAt) ?? 0;
+  return rows.sort((a, b) => sortKey(b) - sortKey(a));
+}
+
 /** Ticket attributes used only by the theme and requester reports. */
 export type ThemeTicket = {
   id: string;
@@ -486,8 +541,11 @@ function words(subject: string | null): string[] {
 
 function countBy<T>(items: T[], key: (item: T) => string[]) {
   const counts = new Map<string, number>();
-  for (const item of items)
-    for (const value of key(item)) counts.set(value, (counts.get(value) ?? 0) + 1);
+  for (const item of items) {
+    for (const value of key(item)) {
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
+  }
   return counts;
 }
 
@@ -588,8 +646,9 @@ export function buildRequesterDepartments(input: {
       created !== null &&
       created <= end &&
       (resolvedAt === null || resolvedAt > end)
-    )
+    ) {
       group(name).open += 1;
+    }
   }
   return [...groups.values()]
     .filter((entry) => entry.received + entry.resolved + entry.open > 0)

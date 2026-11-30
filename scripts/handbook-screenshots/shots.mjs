@@ -484,12 +484,18 @@ export const SHOTS = [
       await h.page.keyboard.press("Enter");
       // Screenshot wie mit Ctrl+V an der Cursor-Position eingefügt.
       await editor.evaluate((element, base64) => {
-        const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+        const bytes = Uint8Array.from(atob(base64), (char) =>
+          char.charCodeAt(0),
+        );
         const file = new File([bytes], "image.png", { type: "image/png" });
         const data = new DataTransfer();
         data.items.add(file);
         element.dispatchEvent(
-          new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+          new ClipboardEvent("paste", {
+            clipboardData: data,
+            bubbles: true,
+            cancelable: true,
+          }),
         );
       }, "iVBORw0KGgoAAAANSUhEUgAAAlgAAAEECAIAAAB7oN2aAAAFVElEQVR4nO3csa2VVxBG0deMe6EP9+SYIoiJqIA2cAEWInALc6U7mh/2klYBJ/g0Ozsff/39AwCyPs5fAACHhBCANCEEIE0IAUgTQgDShBCANCEEIE0IAUgTQgDShBCANCEEIE0IAUgTQgDShBCANCEEIE0IAUgTQgDShBCANCEEIE0IAUgTQgDShBCANCEEIE0IAUgTQgDShBCANCEEIE0IAUgTQgDShBCANCEEIE0IAUgTQgDShBCANCEEIO3jv5+/ACBLCAFIE0IA0oQQgDQhBCBNCAFIE0IA0oQQgDQhBCBNCAFIE0IA0oQQgDQhBCBNCAFIE0IA0oQQgDQhBCBNCAFIE0IA0oQQgDQhBCBNCAFIE0IA0oQQgDQhBCBtN4T/fP4C8ATn15bHEkIg4fza8lhCCCScX1seSwiBhPNry2MJIZBwfm15LCEEEs6vLY8lhEDC+bXlsYQQSDi/tjyWEAIJ59eWx/KzDABpQghAmhACkCaEAKQJIQBpQghAmhACkCaEAKQJIQBpQghAmhACkCaEAKQJIQBpQghAmhACkCaEAKQJIQBpQghAmhACkCaEAKQJIQBpuyH8+u07AL+X8zIJIQCXzsskhABcOi+TEAJw6bxMQgjApfMyCSEAl87LJIQAXDovkxACcOm8TEIIwKXzMv1RIQSAhxNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSBNCANKEEIA0IQQgTQgBSNsN4ddv34E/z/nlgjcSQuBl55cL3kgIgZedXy54IyEEXnZ+ueCNhBB42fnlgjcSQuBl55cL3kgIgZedXy54IyEEXnZ+ueCNhBB42fnlgjfyswwAaUIIQJoQApAmhACkCSEAaUIIQJoQApAmhACkCSEAaUIIQJoQApAmhACkCSEAaUIIQJoQApAmhACkCSEAaUIIQJoQApAmhACkCSEAaUIIQJoQApAmhACkCSEAaUIIQJoQApAmhACkCSEAaUIIQJoQApAmhACkCSEAaUIIQJoQApAmhACkCSEAaUIIQJoQApAmhACkCSEAabsh/PfTJ5rOlw0wJISsOF82wJAQsuJ82QBDQsiK82UDDAkhK86XDTAkhKw4XzbAkBCy4nzZAENCyIrzZQMMCSErzpcNMCSErDhfNsCQELLifNkAQ0LIivNlAwwJISvOlw0wJISsOF82wJAQsuJ82QBDQsiK82UDDAkhK86XDTAkhKw4XzbAkBCy4nzZAENCyIrzZQMMCSErzpcNMCSErDhfNsCQELLifNkAQ0LIivNlAwwJISvOlw0wJISsOF82wJAQsuJ82QBDQsiK82UDDAkhK86XDTAkhKw4XzbAkBCy4nzZAENCyIrzZQMMCSErzpcNMCSErDhfNsCQELLifNkAQ0LIivNlAwwJISvOlw0wJISsOF82wJAQsuJ82QBDQsiK82UDDAkhK86XDTAkhKw4XzbAkBCy4nzZAENCyIrzZQMMCSErzpcNMCSErDhfNsCQELLifNkAQ0LIivNlAwwJISvOlw0wJISsOF82wJAQsuJ82QBDQsiK82UDDAkhK86XDTAkhKw4XzbAkBCy4nzZAENCyIrzZQMMCSErzpcNMCSErDhfNsCQELLifNkAQ7shBICHE0IA0oQQgDQhBCBNCAFIE0IA0oQQgDQhBCBNCAFIE0IA0oQQgDQhBCBNCAFIE0IA0oQQgDQhBCBNCAFIE0IA0oQQgDQhBCBNCAFIE0IA0oQQgDQhBCBNCAFIE0IA0oQQgDQhBCBNCAFIE0IA0v4HuGg9rv1F9qMAAAAASUVORK5CYII=");
       await h.page.keyboard.type("Bitte starte deinen Laptop heute Abend neu.");
@@ -499,7 +505,11 @@ export const SHOTS = [
       if (box) {
         await h.page.mouse.move(box.x + box.width - 3, box.y + box.height - 3);
         await h.page.mouse.down();
-        await h.page.mouse.move(box.x + box.width * 0.6, box.y + box.height - 3, { steps: 8 });
+        await h.page.mouse.move(
+          box.x + box.width * 0.6,
+          box.y + box.height - 3,
+          { steps: 8 },
+        );
         await h.page.mouse.up();
       }
       await h.settle(500);
@@ -563,6 +573,18 @@ export const SHOTS = [
         .catch(() => undefined);
       await h.settle(800);
       await h.scrollModalToTop();
+    },
+  },
+  {
+    name: "ag-zufriedenheit",
+    persona: "agent",
+    async run(h) {
+      await h.open();
+      await h.nav("Berichte");
+      await h.click("Mitarbeiterzufriedenheit", { role: "tab", exact: true });
+      await h.waitText("Gelöste Tickets vs. erhaltene Bewertungen");
+      await h.click("Erhaltene Bewertungen: 23 – Tickets anzeigen");
+      await h.waitText("Sehr schnelle Hilfe");
     },
   },
   {

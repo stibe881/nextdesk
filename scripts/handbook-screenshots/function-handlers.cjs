@@ -2567,6 +2567,88 @@ const HANDLERS = {
     });
   },
   // Satisfaction rating: the requester may rate resolved or closed tickets.
+  "service-reporting": (body) => {
+    const shares = (happy, neutral, unhappy) => {
+      const total = happy + neutral + unhappy;
+      const pct = (n) => (total ? Math.round((n / total) * 10000) / 100 : null);
+      return {
+        responses: total,
+        happy,
+        neutral,
+        unhappy,
+        happyPercent: pct(happy),
+        neutralPercent: pct(neutral),
+        unhappyPercent: pct(unhappy),
+      };
+    };
+    const team = (index) => D.TEAMS[index];
+    if (body.type === "getSatisfactionTickets") {
+      const comments = [
+        [5, "Sehr schnelle Hilfe, vielen Dank!"],
+        [4, null],
+        [5, "Freundlich und kompetent."],
+        [3, "Hat etwas gedauert, aber jetzt funktioniert es."],
+        [2, "Ich musste mehrmals nachfragen."],
+      ];
+      const tickets = D.TICKETS.slice(0, comments.length).map((ticket, i) => ({
+        id: ticket.id,
+        ticketNumber: ticket.ticket_number,
+        subject: ticket.subject,
+        teamName: team(i % 2).name,
+        agentName: D.AGENTS[i % D.AGENTS.length].name,
+        resolvedAt: D.ago((i + 1) * D.DAY),
+        rating: {
+          score: comments[i][0],
+          comment: comments[i][1],
+          submittedAt: D.ago((i + 1) * D.DAY - 3 * D.HOUR),
+        },
+      }));
+      return ok({ total: tickets.length, tickets });
+    }
+    const aggregate = {
+      received: 48,
+      resolved: 41,
+      unresolved: 12,
+      firstContactResolutionRate: 62.5,
+      resolutionSlaCompliance: 91.2,
+      averageResolutionMinutes: 610,
+      firstResponseSlaCompliance: 95.4,
+      averageFirstResponseMinutes: 38,
+      averageReactionMinutes: 52,
+    };
+    const weeks = [28, 21, 14, 7, 0].map((days, i) => ({
+      weekStart: D.dateOnly(-(days + 3) * D.DAY),
+      ...shares([3, 4, 2, 5, 4][i], [1, 0, 1, 1, 0][i], [0, 1, 0, 0, 1][i]),
+    }));
+    return ok({
+      period: { startsAt: D.ago(30 * D.DAY), endsAt: D.ago(0) },
+      comparisonPeriod: {
+        startsAt: D.ago(60 * D.DAY),
+        endsAt: D.ago(30 * D.DAY),
+      },
+      filters: {
+        teams: D.TEAMS.slice(0, 2).map(({ id, name }) => ({ id, name })),
+        agents: D.AGENTS.map((agent) => ({ id: agent.id, name: agent.name })),
+      },
+      trends: { daily: [], byHour: [] },
+      overview: { current: aggregate, previous: aggregate },
+      satisfaction: {
+        ...shares(18, 3, 2),
+        surveysSent: 41,
+        previousSurveysSent: 37,
+        previousResponses: 19,
+        weekly: weeks,
+        byTeam: [
+          { id: team(0).id, name: team(0).name, ...shares(11, 2, 1) },
+          { id: team(1).id, name: team(1).name, ...shares(7, 1, 1) },
+        ],
+      },
+      agents: {
+        rows: [],
+        total: { id: null, name: "Gesamtsumme", resolved: 0, responses: 0 },
+      },
+    });
+  },
   "ticket-feedback": (body, { persona }) => {
     const ticket = D.TICKETS.find((entry) => entry.id === body.ticketId);
     if (!ticket) return fail("ticket_access_denied", 403);
@@ -3410,9 +3492,24 @@ const HANDLERS = {
             newDepartment: "Internat",
           },
           tasks: [
-            task(11, "Benutzerkonto auf den neuen Namen umbenennen", 17, "open"),
-            task(12, "E-Mail-Adresse anpassen, bisherige Adresse als Alias behalten", 17, "open"),
-            task(13, "Gruppen und Berechtigungen der neuen Abteilung zuweisen", 17, "open"),
+            task(
+              11,
+              "Benutzerkonto auf den neuen Namen umbenennen",
+              17,
+              "open",
+            ),
+            task(
+              12,
+              "E-Mail-Adresse anpassen, bisherige Adresse als Alias behalten",
+              17,
+              "open",
+            ),
+            task(
+              13,
+              "Gruppen und Berechtigungen der neuen Abteilung zuweisen",
+              17,
+              "open",
+            ),
           ],
         },
       ],

@@ -607,6 +607,15 @@ Mehr dazu unter «SLA-Pause in wartenden Status».
 
 Mehr dazu unter «Bewertung der anfragenden Person».
 
+### Wie sehe ich, welche Tickets hinter der Zufriedenheit stehen?
+
+1. Öffne **Berichte → Mitarbeiterzufriedenheit** und wähle Zeitraum, Team oder Agent.
+2. Klicke auf einen Wert: **Zufrieden**, **Neutral** oder **Unzufrieden**, **Gelöste Tickets (Bewertung möglich)**, **Erhaltene Bewertungen**, einen Punkt im Wochenverlauf oder einen Balken bzw. Teamnamen unter «Zufriedenheit nach Team».
+3. Es öffnet sich die Liste der passenden Tickets mit Bewertung (Stimmung, Sterne von 5 und Kommentar), Team, Agent und Datum.
+4. Klicke auf ein Ticket, um es zu öffnen. Schliesst du das Ticket, bist du wieder in der Liste.
+
+Mehr dazu unter «Bewertung der anfragenden Person».
+
 ### Wie erfasse ich ein Ticket für jemanden?
 
 1. Klicke oben rechts auf **+** und wähle **Ticket erfassen**.
@@ -3443,6 +3452,16 @@ Sternen und einem Kommentar bewerten – im Web und in der iPhone-App. Eine
 abgegebene Bewertung siehst du im Ticket unter «Bewertung der anfragenden
 Person». Die Auswertung über alle Tickets findest du unter **Berichte →
 Feedback-Themen** (mit KI-Assistenz zusätzlich nach Themen gruppiert).
+
+Unter **Berichte → Mitarbeiterzufriedenheit** lässt sich jeder Wert
+anklicken – die Anteile Zufrieden/Neutral/Unzufrieden, die gelösten Tickets,
+die erhaltenen Bewertungen, die Punkte im Wochenverlauf und die Balken pro
+Team. Es öffnet sich eine Liste der zugehörigen Tickets mit Bewertung und
+Kommentar; ein Klick öffnet das Ticket. Bei den gelösten Tickets steht
+«Keine Bewertung», wenn (noch) keine abgegeben wurde. Angezeigt werden die
+neuesten 500 Tickets.
+
+![Tickets hinter «Erhaltene Bewertungen» mit Stimmung, Sternen und Kommentar](images/ag-zufriedenheit.jpg)
 
 ## Ticket für jemanden erfassen
 
