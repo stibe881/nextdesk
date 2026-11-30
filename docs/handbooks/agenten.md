@@ -611,7 +611,7 @@ Mehr dazu unter «Bewertung der anfragenden Person».
 
 1. Öffne **Berichte → Mitarbeiterzufriedenheit** und wähle Zeitraum, Team oder Agent.
 2. Klicke auf einen Wert: **Zufrieden**, **Neutral** oder **Unzufrieden**, **Gelöste Tickets (Bewertung möglich)**, **Erhaltene Bewertungen**, einen Punkt im Wochenverlauf oder einen Balken bzw. Teamnamen unter «Zufriedenheit nach Team».
-3. Es öffnet sich die Liste der passenden Tickets mit Bewertung (Stimmung, Sterne von 5 und Kommentar), Team, Agent und Datum.
+3. Es öffnet sich die Liste der passenden Tickets mit Bewertung (Stimmung, Sterne von 5), Team, Agent und Datum. Tickets mit Kommentar sind farbig umrandet, der Kommentar steht hervorgehoben darunter; oben siehst du, wie viele Tickets einen Kommentar haben.
 4. Klicke auf ein Ticket, um es zu öffnen. Schliesst du das Ticket, bist du wieder in der Liste.
 
 Mehr dazu unter «Bewertung der anfragenden Person».
@@ -3457,7 +3457,10 @@ Unter **Berichte → Mitarbeiterzufriedenheit** lässt sich jeder Wert
 anklicken – die Anteile Zufrieden/Neutral/Unzufrieden, die gelösten Tickets,
 die erhaltenen Bewertungen, die Punkte im Wochenverlauf und die Balken pro
 Team. Es öffnet sich eine Liste der zugehörigen Tickets mit Bewertung und
-Kommentar; ein Klick öffnet das Ticket. Bei den gelösten Tickets steht
+Kommentar; ein Klick öffnet das Ticket. Tickets mit Kommentar sind in der
+Farbe der Stimmung umrandet, der Kommentar steht in einem farbigen Feld
+«Kommentar» darunter, und über der Liste steht, wie viele Tickets einen
+Kommentar haben. Bei den gelösten Tickets steht
 «Keine Bewertung», wenn (noch) keine abgegeben wurde. Angezeigt werden die
 neuesten 500 Tickets.
 

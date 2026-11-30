@@ -1,4 +1,4 @@
-import { Frown, Meh, Smile, X } from "lucide-react";
+import { Frown, Meh, MessageSquareText, Smile, X } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -1101,6 +1101,11 @@ function SatisfactionTicketsDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const commentCount =
+    state.status === "ready"
+      ? state.tickets.filter((ticket) => ticket.rating?.comment?.trim()).length
+      : 0;
+
   return (
     <div
       className="predefined-report__backdrop"
@@ -1148,13 +1153,24 @@ function SatisfactionTicketsDialog({
               {state.total > state.tickets.length
                 ? `Die neuesten ${numberFormat.format(state.tickets.length)} von ${numberFormat.format(state.total)} Tickets`
                 : `${numberFormat.format(state.total)} ${state.total === 1 ? "Ticket" : "Tickets"}`}
+              {commentCount > 0
+                ? ` · ${numberFormat.format(commentCount)} mit Kommentar`
+                : ""}
             </p>
             <ul className="predefined-report__rated-list">
               {state.tickets.map((ticket) => {
                 const mood = ticket.rating ? moodOf(ticket.rating.score) : null;
                 const meta = mood ? MOOD_META[mood] : null;
+                const hasComment = Boolean(ticket.rating?.comment?.trim());
                 return (
-                  <li key={ticket.id}>
+                  <li
+                    className={
+                      hasComment && mood
+                        ? `predefined-report__rated-item--commented predefined-report__rated-item--${mood}`
+                        : undefined
+                    }
+                    key={ticket.id}
+                  >
                     <div className="predefined-report__rated-head">
                       {onOpenTicket ? (
                         <button
@@ -1202,10 +1218,14 @@ function SatisfactionTicketsDialog({
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
-                    {ticket.rating?.comment ? (
-                      <blockquote className="predefined-report__rated-comment">
-                        {ticket.rating.comment}
-                      </blockquote>
+                    {hasComment && ticket.rating?.comment ? (
+                      <figure className="predefined-report__rated-comment">
+                        <figcaption>
+                          <MessageSquareText aria-hidden="true" size={14} />
+                          Kommentar
+                        </figcaption>
+                        <blockquote>{ticket.rating.comment.trim()}</blockquote>
+                      </figure>
                     ) : null}
                   </li>
                 );
@@ -1989,7 +2009,13 @@ export const predefinedReportStyles = `
   .predefined-report__rating--neutral { background: color-mix(in srgb, var(--chart-4) 18%, transparent); color: color-mix(in srgb, var(--chart-4) 60%, var(--ink)); }
   .predefined-report__rating--unhappy { background: color-mix(in srgb, var(--chart-6) 16%, transparent); color: color-mix(in srgb, var(--chart-6) 70%, var(--ink)); }
   .predefined-report__rated-meta { margin: 0; color: var(--muted); font-size: 12px; }
-  .predefined-report__rated-comment { margin: 2px 0 0; padding: 6px 10px; border-left: 3px solid var(--border); color: var(--ink); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .predefined-report__rated-list li.predefined-report__rated-item--commented { --rated-mood: var(--muted); border-color: color-mix(in srgb, var(--rated-mood) 45%, var(--border)); }
+  .predefined-report__rated-list li.predefined-report__rated-item--happy { --rated-mood: var(--chart-3); }
+  .predefined-report__rated-list li.predefined-report__rated-item--neutral { --rated-mood: var(--chart-4); }
+  .predefined-report__rated-list li.predefined-report__rated-item--unhappy { --rated-mood: var(--chart-6); }
+  .predefined-report__rated-comment { margin: 6px 0 0; padding: 8px 12px 10px; border-left: 4px solid var(--rated-mood, var(--muted)); border-radius: 4px 8px 8px 4px; background: color-mix(in srgb, var(--rated-mood, var(--muted)) 10%, transparent); }
+  .predefined-report__rated-comment figcaption { display: flex; align-items: center; gap: 5px; margin: 0 0 3px; color: color-mix(in srgb, var(--rated-mood, var(--muted)) 70%, var(--ink)); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+  .predefined-report__rated-comment blockquote { margin: 0; color: var(--ink); font-size: 14px; font-weight: 500; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
   @media (max-width: 640px) { .predefined-report__backdrop { padding: 12px; } .predefined-report__dialog { max-height: calc(100dvh - 24px); padding: 16px; } }
   .predefined-report__mood-icon { font-size: 30px; line-height: 1; }
   .predefined-report__moods strong { color: var(--ink); font-size: 22px; }
