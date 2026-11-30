@@ -687,13 +687,15 @@ const handler = withSupabase(
           inline_content_id?: string | null;
           malware_status?: string | null;
         };
-        // Inline images from e-mails must be scanned clean. Images uploaded
-        // in nextDesk (messages and ticket attachments) are previews of the
-        // same files the person can already download, so they are shown
-        // while the scan is pending. Only PNG, JPEG and WebP qualify.
+        // Eingebettete Bilder aus Mails und in nextDesk hochgeladene Bilder
+        // sind Vorschauen derselben Dateien, die die Person ohnehin
+        // herunterladen kann. Sie werden gezeigt, solange der Scan aussteht
+        // (bisher markiert kein Scanner Dateien als «clean»); als befallen
+        // markierte Dateien nie. Nur PNG, JPEG und WebP.
         const isInlineMailImage =
           typeof typedAttachment.inline_content_id === "string" &&
-          typedAttachment.malware_status === "clean";
+          (typedAttachment.malware_status === "clean" ||
+            typedAttachment.malware_status === "pending");
         const isUploadedImage =
           (typedAttachment.inline_content_id === null ||
             typedAttachment.inline_content_id === undefined) &&
