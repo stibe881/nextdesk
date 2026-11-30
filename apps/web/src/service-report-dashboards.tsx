@@ -1,4 +1,4 @@
-import { Frown, Meh, MessageSquareText, Smile, X } from "lucide-react";
+import { Frown, Meh, MessageSquareText, Smile, UserRound, X } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -976,6 +976,7 @@ type SatisfactionTicket = {
   id: string;
   ticketNumber: string | null;
   subject: string | null;
+  requesterName?: string | null;
   teamName: string | null;
   agentName: string | null;
   resolvedAt: string | null;
@@ -1205,6 +1206,15 @@ function SatisfactionTicketsDialog({
                       )}
                     </div>
                     <p className="predefined-report__rated-meta">
+                      {ticket.requesterName ? (
+                        <>
+                          <span className="predefined-report__rated-requester">
+                            <UserRound aria-hidden="true" size={13} />
+                            {ticket.requesterName}
+                          </span>
+                          {" · "}
+                        </>
+                      ) : null}
                       {[
                         ticket.teamName ?? "Ohne Team",
                         ticket.agentName ?? "Nicht zugewiesen",
@@ -2009,6 +2019,7 @@ export const predefinedReportStyles = `
   .predefined-report__rating--neutral { background: color-mix(in srgb, var(--chart-4) 18%, transparent); color: color-mix(in srgb, var(--chart-4) 60%, var(--ink)); }
   .predefined-report__rating--unhappy { background: color-mix(in srgb, var(--chart-6) 16%, transparent); color: color-mix(in srgb, var(--chart-6) 70%, var(--ink)); }
   .predefined-report__rated-meta { margin: 0; color: var(--muted); font-size: 12px; }
+  .predefined-report__rated-requester { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font-weight: 600; vertical-align: bottom; }
   .predefined-report__rated-list li.predefined-report__rated-item--commented { --rated-mood: var(--muted); border-color: color-mix(in srgb, var(--rated-mood) 45%, var(--border)); }
   .predefined-report__rated-list li.predefined-report__rated-item--happy { --rated-mood: var(--chart-3); }
   .predefined-report__rated-list li.predefined-report__rated-item--neutral { --rated-mood: var(--chart-4); }

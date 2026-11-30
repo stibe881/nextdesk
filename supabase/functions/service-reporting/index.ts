@@ -943,7 +943,27 @@ async function satisfactionTicketsResponse(
       ),
     ),
   ];
-  const [teams, profiles] = await Promise.all([
+  const contactIds = [
+    ...new Set(
+      shown.flatMap(({ ticket }) => {
+        const contactId = rowById.get(ticket.id)?.requester_contact_id;
+        return typeof contactId === "string" ? [contactId] : [];
+      }),
+    ),
+  ];
+  // Konten ohne Kontakt (ältere Tickets): Name aus dem Benutzerprofil.
+  const requesterUserIds = [
+    ...new Set(
+      shown.flatMap(({ ticket }) => {
+        const row = rowById.get(ticket.id);
+        return typeof row?.requester_contact_id !== "string" &&
+          typeof row?.requester_id === "string"
+          ? [row.requester_id]
+          : [];
+      }),
+    ),
+  ];
+  const [teams, profiles, contactPages] = await Promise.all([
     teamIds.length
       ? admin
           .from("teams")
@@ -951,15 +971,41 @@ async function satisfactionTicketsResponse(
           .eq("tenant_id", tenantId)
           .in("id", teamIds)
       : Promise.resolve({ data: [], error: null }),
-    agentIds.length
+    agentIds.length || requesterUserIds.length
       ? admin
           .from("user_profiles")
           .select("id, display_name")
-          .in("id", agentIds)
+          .in("id", [...new Set([...agentIds, ...requesterUserIds])])
       : Promise.resolve({ data: [], error: null }),
+    Promise.all(
+      chunks(contactIds, ID_CHUNK).map((part) =>
+        admin
+          .from("ticket_requesters")
+          .select("id, display_name")
+          .eq("tenant_id", tenantId)
+          .in("id", part),
+      ),
+    ),
   ]);
   if (teams.error) return reportingError(request, teams.error);
   if (profiles.error) return reportingError(request, profiles.error);
+  const failedContacts = (contactPages as any[]).find((page) => page.error);
+  if (failedContacts) return reportingError(request, failedContacts.error);
+  const contactNames = new Map<string, string>();
+  for (const page of contactPages as any[]) {
+    for (const contact of page.data ?? []) {
+      if (typeof contact.display_name === "string" && contact.display_name.trim()) {
+        contactNames.set(contact.id, contact.display_name.trim());
+      }
+    }
+  }
+  const userNames = new Map<string, string>(
+    (profiles.data ?? []).flatMap((profile: any) =>
+      typeof profile.display_name === "string" && profile.display_name.trim()
+        ? [[profile.id, profile.display_name.trim()] as [string, string]]
+        : []
+    ),
+  );
   const teamNames = new Map<string, string>(
     (teams.data ?? []).map((team: any) => [team.id, team.name]),
   );
@@ -979,6 +1025,12 @@ async function satisfactionTicketsResponse(
           ticketNumber:
             typeof row.ticket_number === "string" ? row.ticket_number : null,
           subject: typeof row.subject === "string" ? row.subject : null,
+          requesterName:
+            typeof row.requester_contact_id === "string"
+              ? (contactNames.get(row.requester_contact_id) ?? null)
+              : typeof row.requester_id === "string"
+                ? (userNames.get(row.requester_id) ?? null)
+                : null,
           teamName: ticket.assignedTeamId
             ? (teamNames.get(ticket.assignedTeamId) ?? "Unbekanntes Team")
             : null,

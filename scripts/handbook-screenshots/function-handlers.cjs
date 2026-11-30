@@ -2594,6 +2594,7 @@ const HANDLERS = {
         id: ticket.id,
         ticketNumber: ticket.ticket_number,
         subject: ticket.subject,
+        requesterName: D.userById(ticket.requester_id)?.name ?? null,
         teamName: team(i % 2).name,
         agentName: D.AGENTS[i % D.AGENTS.length].name,
         resolvedAt: D.ago((i + 1) * D.DAY),
