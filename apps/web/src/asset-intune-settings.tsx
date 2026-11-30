@@ -9,6 +9,7 @@ import {
 import {
   AlertTriangle,
   CloudCog,
+  ExternalLink,
   PlayCircle,
   RefreshCw,
   RotateCcw,
@@ -102,6 +103,16 @@ function isConfiguration(value: unknown): value is IntuneConfiguration {
     isNullableText(value.last_preflight_result_code) &&
     typeof value.configuration_generation === "number"
   );
+}
+
+/** Only Microsoft admin-consent links are shown. */
+function consentLink(value: unknown): string | null {
+  return typeof value === "string" &&
+    /^https:\/\/login\.microsoftonline\.com\/[0-9a-f-]{36}\/adminconsent\?client_id=[0-9a-f-]{36}$/i.test(
+      value,
+    )
+    ? value
+    : null;
 }
 
 function isManualConfiguration(
@@ -281,6 +292,7 @@ export function AssetIntuneSettings({ tenantId }: { tenantId: string }) {
     useState<ManualSyncConfiguration | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [manualEnabled, setManualEnabled] = useState(false);
+  const [consentUrl, setConsentUrl] = useState<string | null>(null);
   const [runs, setRuns] = useState<LocalPreflightRun[]>([]);
   const [manualRuns, setManualRuns] = useState<ManualProviderRun[]>([]);
   const [showAllRuns, setShowAllRuns] = useState(false);
@@ -355,6 +367,9 @@ export function AssetIntuneSettings({ tenantId }: { tenantId: string }) {
       if (requestVersion.current !== version) return;
       setConfiguration(nextConfiguration);
       setManualConfiguration(nextManualConfiguration);
+      setConsentUrl(
+        consentLink(responseData(manualConfigurationResult.data).consentUrl),
+      );
       setEnabled(nextConfiguration.enabled);
       setManualEnabled(nextManualConfiguration.manual_sync_enabled);
       setRuns(parsedRuns as LocalPreflightRun[]);
@@ -716,6 +731,49 @@ export function AssetIntuneSettings({ tenantId }: { tenantId: string }) {
                 serverseitig. Mit der Freigabe läuft der Abgleich jede Nacht
                 (gegen 03:10 Uhr) automatisch.
               </p>
+              <div className="asset-intune-settings__consent">
+                <strong>Zustimmung in Microsoft Entra</strong>
+                <p className="asset-intune-settings__help">
+                  {tn(
+                    "Den Link öffnet ein Globaler Administrator deines Microsoft-Mandanten und bestätigt mit «Akzeptieren». Damit erhält die nextDesk-Intune-App alle Berechtigungen, die beim Betreiber für sie eingetragen sind – nur lesend für den Abgleich, mit DeviceManagementManagedDevices.PrivilegedOperations.All auch Geräteaktionen wie Neustart, Synchronisieren, Defender-Scan oder LAPS-Passwort drehen. Kommt beim Betreiber eine Berechtigung dazu, öffne den Link erneut.",
+                    "Den Link öffnet ein Globaler Administrator Ihres Microsoft-Mandanten und bestätigt mit «Akzeptieren». Damit erhält die nextDesk-Intune-App alle Berechtigungen, die beim Betreiber für sie eingetragen sind – nur lesend für den Abgleich, mit DeviceManagementManagedDevices.PrivilegedOperations.All auch Geräteaktionen wie Neustart, Synchronisieren, Defender-Scan oder LAPS-Passwort drehen. Kommt beim Betreiber eine Berechtigung dazu, öffnen Sie den Link erneut.",
+                  )}
+                </p>
+                {consentUrl ? (
+                  <div className="asset-intune-settings__consent-actions">
+                    <a
+                      className="secondary-button"
+                      href={consentUrl}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      <ExternalLink aria-hidden="true" size={16} />
+                      Zustimmungslink öffnen
+                    </a>
+                    <button
+                      className="secondary-button"
+                      onClick={() => {
+                        void navigator.clipboard
+                          ?.writeText(consentUrl)
+                          .then(() =>
+                            setMessage("Der Zustimmungslink wurde kopiert."),
+                          )
+                          .catch(() => undefined);
+                      }}
+                      type="button"
+                    >
+                      Link kopieren
+                    </button>
+                  </div>
+                ) : (
+                  <p className="asset-intune-settings__help">
+                    {tn(
+                      "Der Link erscheint, sobald die Azure-SSO-Bindung mit deiner Tenant-ID gespeichert ist und der Betreiber die Intune-App hinterlegt hat.",
+                      "Der Link erscheint, sobald die Azure-SSO-Bindung mit Ihrer Tenant-ID gespeichert ist und der Betreiber die Intune-App hinterlegt hat.",
+                    )}
+                  </p>
+                )}
+              </div>
               <div className="asset-intune-settings__status" role="status">
                 <ShieldCheck aria-hidden="true" size={17} />
                 <span>

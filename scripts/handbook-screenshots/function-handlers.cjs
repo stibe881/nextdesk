@@ -2790,6 +2790,7 @@ const HANDLERS = {
           last_manual_sync_status: "succeeded",
           last_manual_sync_result_code: "provider_sync_succeeded",
         },
+        consentUrl: `https://login.microsoftonline.com/${D.uid("31313131", 1)}/adminconsent?client_id=${D.uid("32323232", 1)}`,
       });
     }
     if (body.type === "listIntuneRuns") {

@@ -167,7 +167,7 @@ Deno.test("Graph failures map to clear error codes", () => {
   assertEquals(mapGraphActionFailure(503, null), "provider_unavailable");
   assertEquals(
     intuneActionErrorMessage("permission_missing"),
-    "In Entra fehlt die Berechtigung DeviceManagementManagedDevices.PrivilegedOperations.All.",
+    "In Entra fehlt die Berechtigung DeviceManagementManagedDevices.PrivilegedOperations.All. Den Zustimmungslink für den Microsoft-Admin findet die Mandantenadministration unter Einstellungen → Funktionen → Asset-Management → Konfigurieren.",
   );
   assertEquals(
     intuneActionErrorMessage("permission_missing"),

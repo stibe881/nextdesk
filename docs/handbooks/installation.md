@@ -2,7 +2,7 @@
 title: Installationsanleitung
 description: Inbetriebnahme eines Mandanten – Checkliste, Microsoft Entra SSO, Exchange Online, Verzeichnisabgleich, Intune, Push, PRTG und Mobile-App.
 audienceLabel: Administratoren
-updated: 2026-11-26
+updated: 2026-11-30
 ---
 
 # Installationsanleitung
@@ -139,12 +139,23 @@ Ausführlich: «Microsoft-Entra-Verzeichnisabgleich».
 
 ### Wie binde ich Microsoft Intune an?
 
-1. Lass die Zustimmung für die Intune-App mit _DeviceManagementManagedDevices.Read.All_ (nur lesend) erteilen (Aufgabe des Microsoft-Admins).
+1. Lass die Zustimmung für die Intune-App mit _DeviceManagementManagedDevices.Read.All_ (nur lesend) erteilen (Aufgabe des Microsoft-Admins). Den Zustimmungslink findest du unter **Einstellungen → Funktionen → Asset-Management → Konfigurieren** in der Karte «Zustimmung in Microsoft Entra».
 2. Aktiviere die Funktion **Asset-Management** und öffne **Konfigurieren**.
 3. Gib den _Microsoft-Graph-Abgleich für diesen Mandanten_ frei.
 4. Prüfe die Vorschau und wähle **Übernahme ausdrücklich bestätigen**.
 5. Wähle **Jetzt einmalig abgleichen**.
 6. Danach läuft der Abgleich zusätzlich jede Nacht automatisch. Geräte mit bereits vorhandener Seriennummer werden übersprungen, es wird nie etwas gelöscht.
+
+Ausführlich: «Microsoft Intune (Geräte)».
+
+### Wie schalte ich Intune-Geräteaktionen frei?
+
+1. Der Betreiber trägt bei der zentralen nextDesk-Intune-App unter _API-Berechtigungen → Microsoft Graph → Anwendungsberechtigungen_ die Berechtigung _DeviceManagementManagedDevices.PrivilegedOperations.All_ ein.
+2. Öffne **Einstellungen → Funktionen → Asset-Management → Konfigurieren**.
+3. Kopiere in der Karte «Zustimmung in Microsoft Entra» mit **Link kopieren** den Zustimmungslink oder öffne ihn mit **Zustimmungslink öffnen**.
+4. Ein Globaler Administrator deines Microsoft-Mandanten öffnet den Link, meldet sich an und bestätigt mit **Akzeptieren**.
+5. Warte einige Minuten und löse die Aktion am Gerät erneut aus.
+6. Aktionen auslösen darf nur, wer eine Rolle mit dem Recht _Intune-Geräteaktionen auslösen_ hat.
 
 Ausführlich: «Microsoft Intune (Geräte)».
 
@@ -562,6 +573,42 @@ Anwendungsberechtigungen mit Administratorzustimmung:
 Fehlt eine Berechtigung, zeigt nextDesk im Fall eine klare Meldung, und das
 Team erledigt den Schritt im Entra Admin Center. Ein Gerät isolieren geht nur
 in Microsoft Defender.
+
+**Zustimmungslink.** Unter **Einstellungen → Funktionen → Asset-Management →
+Konfigurieren** zeigt die Karte «Zustimmung in Microsoft Entra» den
+Admin-Consent-Link der nextDesk-Intune-App für deinen Microsoft-Mandanten
+(`https://login.microsoftonline.com/<Tenant-ID>/adminconsent?client_id=<App-ID>`).
+Er erscheint, sobald die Azure-SSO-Bindung mit deiner Tenant-ID gespeichert
+ist. Der Link erteilt immer **alle** Berechtigungen, die beim Betreiber für die
+App eingetragen sind. Kommt dort eine Berechtigung dazu, muss der Globale
+Administrator den Link **erneut** öffnen und akzeptieren – vorher meldet
+nextDesk «In Entra fehlt die Berechtigung …».
+
+**Intune-Geräteaktionen (optional).** In der Gerätekarte eines Assets stehen
+**Synchronisieren**, **Neu starten**, **Sperren**, **Passwort zurücksetzen**,
+**Lokales Admin-Passwort rotieren** (Windows LAPS) und
+**Defender-Schnellscan**. Alle brauchen die Anwendungsberechtigung
+_DeviceManagementManagedDevices.PrivilegedOperations.All_:
+
+1. **[Betreiber]** In der App-Registrierung der zentralen Intune-App unter
+   _API-Berechtigungen → Berechtigung hinzufügen → Microsoft Graph →
+   Anwendungsberechtigungen_ die Berechtigung
+   _DeviceManagementManagedDevices.PrivilegedOperations.All_ hinzufügen.
+   Eine Administratorzustimmung im Mandanten des Betreibers allein genügt
+   nicht.
+2. **[Microsoft-Admin]** Im eigenen Microsoft-Mandanten den Zustimmungslink
+   (siehe oben) öffnen und **Akzeptieren**. Danach steht die Berechtigung in
+   Entra unter _Unternehmensanwendungen → nextDesk-Intune-App →
+   Berechtigungen_.
+3. **[Admin]** In nextDesk erhalten nur Rollen mit dem Recht
+   _Intune-Geräteaktionen auslösen_ die Schaltflächen. Systemrollen mit
+   _Assets verwalten_ haben es standardmässig, eigene Rollen bekommen es unter
+   **Einstellungen → Rollen**.
+
+**Lokales Admin-Passwort rotieren** setzt zusätzlich voraus, dass Windows LAPS
+per Intune-Richtlinie auf dem Gerät aktiv ist. Ob ein **Neustart** ausgeführt
+wurde, siehst du in Intune beim Gerät unter _Übersicht → Geräteaktionsstatus_
+(Status «Abgeschlossen») und an der Zeit des letzten Eincheckens.
 
 ### Microsoft Teams im Shop
 

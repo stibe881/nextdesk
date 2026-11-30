@@ -331,7 +331,7 @@ Deno.test(
     assertEquals(result.code, "intune_permission_missing");
     assertEquals(
       result.message,
-      "In Entra fehlt die Berechtigung DeviceManagementManagedDevices.PrivilegedOperations.All.",
+      "In Entra fehlt die Berechtigung DeviceManagementManagedDevices.PrivilegedOperations.All. Den Zustimmungslink für den Microsoft-Admin findet die Mandantenadministration unter Einstellungen → Funktionen → Asset-Management → Konfigurieren.",
     );
     const finish = rpcCalls.find(
       (call) => call.name === "finish_intune_device_action",

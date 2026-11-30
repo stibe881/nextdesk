@@ -11056,6 +11056,28 @@ body:has(.ticket-list-filter-panel) {
   gap: 12px;
 }
 
+.asset-intune-settings__consent {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--primary) 4%, var(--surface));
+}
+
+.asset-intune-settings__consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.asset-intune-settings__consent-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
 .asset-intune-settings__help {
   max-width: 70ch;
   margin: 0;
