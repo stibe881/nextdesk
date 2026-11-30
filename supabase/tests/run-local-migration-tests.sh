@@ -17368,4 +17368,54 @@ $$;
 rollback;
 SQL
 
+# Entra-Abteilung auch für den ans Konto gebundenen Kontakt (Migration 0404).
+psql -v ON_ERROR_STOP=1 <<'SQL'
+begin;
+do $$
+declare
+  v_owner constant uuid := 'a7400000-0000-4000-8000-000000000001';
+  v_employee constant uuid := 'a7400000-0000-4000-8000-000000000002';
+  v_manual constant uuid := 'a7400000-0000-4000-8000-000000000003';
+  v_tenant uuid;
+  v_portal uuid;
+  v_manual_contact uuid;
+  v_email_contact uuid;
+begin
+  insert into auth.users (id) values (v_owner), (v_employee), (v_manual);
+  v_tenant := public.provision_personal_workspace(v_owner, 'entra-abteilung@example.ch', 'Entra Abteilung');
+  insert into public.user_profiles (id, display_name)
+  values (v_employee, 'Erika Portal'), (v_manual, 'Max Manuell')
+  on conflict (id) do nothing;
+  insert into public.tenant_memberships (tenant_id, user_id, status, joined_at)
+  values (v_tenant, v_employee, 'active', now()), (v_tenant, v_manual, 'active', now());
+  v_portal := public.ensure_ticket_user_requester(v_tenant, v_employee, 'portal');
+  v_manual_contact := public.ensure_ticket_user_requester(v_tenant, v_manual, 'portal');
+  insert into public.ticket_requester_profiles (requester_id, tenant_id, department)
+  values (v_manual_contact, v_tenant, 'Manuell gepflegt');
+
+  insert into public.tenant_entra_directory_people (
+    tenant_id, entra_object_id, email, display_name, source_department_name, local_user_id
+  ) values
+    (v_tenant, 'a7400000-0000-4000-8000-000000000011', 'erika@example.ch', 'Erika Portal', 'ZD_INFRA', v_employee),
+    (v_tenant, 'a7400000-0000-4000-8000-000000000012', 'max@example.ch', 'Max Manuell', 'ZD_ICT', v_manual);
+
+  perform public.sync_entra_directory_requesters(v_tenant);
+
+  if coalesce((select department from public.ticket_requester_profiles where requester_id = v_portal), '') <> 'ZD_INFRA' then
+    raise exception 'entra department: account-bound portal contact was not initialized';
+  end if;
+  select id into v_email_contact from public.ticket_requesters
+  where tenant_id = v_tenant and email = 'erika@example.ch';
+  if coalesce((select department from public.ticket_requester_profiles where requester_id = v_email_contact), '') <> 'ZD_INFRA' then
+    raise exception 'entra department: e-mail contact was not initialized';
+  end if;
+  if (select department from public.ticket_requester_profiles where requester_id = v_manual_contact) <> 'Manuell gepflegt' then
+    raise exception 'entra department: manual department was overwritten';
+  end if;
+  raise notice 'entra account-bound requester department checks ran';
+end;
+$$;
+rollback;
+SQL
+
 echo "PostgreSQL 16 migration and RLS integration checks passed."
