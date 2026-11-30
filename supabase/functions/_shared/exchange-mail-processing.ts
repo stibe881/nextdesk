@@ -1716,10 +1716,13 @@ export async function processInboundMessage(
     const contact = await requesterContact(admin, channel.tenant_id, sender, graph);
     stage = "service_identity";
     const serviceIdentityId = await ensureExchangeMailServiceIdentity(admin);
-    const inboundAttachments =
-      graph.hasAttachments === true
-        ? await readInboundAttachments(admin, channel, message.graph_message_id)
-        : [];
+    // Immer abfragen: Graph meldet «hasAttachments: false», wenn eine Mail nur
+    // eingebettete Bilder enthält (z. B. einen eingefügten Screenshot).
+    const inboundAttachments = await readInboundAttachments(
+      admin,
+      channel,
+      message.graph_message_id,
+    );
     const hasInlineMedia = inboundAttachments.some(
       (attachment) => attachment.contentId !== null,
     );
@@ -1970,7 +1973,7 @@ export async function processInboundMessage(
       message.id,
       {
         kind,
-        hasAttachments: graph.hasAttachments === true,
+        hasAttachments: inboundAttachments.length > 0,
       },
     );
   } catch (error) {
@@ -2024,8 +2027,8 @@ async function recoverProcessedInlineMedia(
       )
     ).data;
     const sender = emailFromPerson(graph.from) ?? emailFromPerson(graph.sender);
-    if (!sender || graph.hasAttachments !== true)
-      throw new Error("inline_media_source_unavailable");
+    // «hasAttachments» ist bei rein eingebetteten Bildern false: nicht prüfen.
+    if (!sender) throw new Error("inline_media_source_unavailable");
     const attachments = (
       await readInboundAttachments(admin, channel, message.graph_message_id)
     ).filter((attachment) => attachment.contentId !== null);
@@ -2253,7 +2256,7 @@ async function outboundAttachments(
 /** IDs der im Text eingefügten Bilder ([[nextdesk-inline-image:<id>]]). */
 function inlineImageIdsOf(text: string): Set<string> {
   return new Set(
-    [...text.matchAll(/\[\[nextdesk-inline-image:([0-9a-f-]{36})\]\]/giu)].map(
+    [...text.matchAll(/\[\[nextdesk-inline-image:([0-9a-f-]{36})(?:\|\d{1,4})?\]\]/giu)].map(
       (match) => String(match[1]).toLowerCase(),
     ),
   );
@@ -3270,7 +3273,7 @@ export async function dispatchOutboundMessage(
           : null;
     const html = internalDepartmentNotice
       ? internalNoticeHtmlTemplate({
-          text: bodyText.replace(/\[\[nextdesk-inline-image:[0-9a-f-]{36}\]\]/giu, ""),
+          text: bodyText.replace(/\[\[nextdesk-inline-image:[0-9a-f-]{36}(?:\|\d{1,4})?\]\]/giu, ""),
           ticketNumber,
           subject: ticketSubject,
           portalName,

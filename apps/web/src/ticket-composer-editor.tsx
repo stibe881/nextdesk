@@ -49,9 +49,15 @@ function serialize(root: HTMLElement): string {
       out += "\n";
       return;
     }
-    if (node.tagName === "IMG") {
-      const key = node.dataset.imageKey;
-      if (key) out += pendingImageMarker(key);
+    // Eingefügtes Bild (Rahmen mit Ziehgriff): Breite nur, wenn gezogen.
+    if (node.dataset.imageKey) {
+      const width = node.style.width
+        ? Number.parseFloat(node.style.width)
+        : NaN;
+      out += pendingImageMarker(
+        node.dataset.imageKey,
+        Number.isFinite(width) ? width : undefined,
+      );
       return;
     }
     // Browser packen neue Zeilen teils in <div>: als Zeilenumbruch lesen.
@@ -74,7 +80,7 @@ function render(
     if (part.kind === "image") {
       const url = imageUrls[part.key];
       if (!url) continue;
-      root.append(imageElement(part.key, url));
+      root.append(imageElement(part.key, url, part.width));
       continue;
     }
     part.value.split("\n").forEach((line, index) => {
@@ -91,14 +97,25 @@ function render(
   }
 }
 
-function imageElement(key: string, url: string): HTMLImageElement {
+/**
+ * Eingefügtes Bild in einem Rahmen, der sich unten rechts grösser und
+ * kleiner ziehen lässt (CSS «resize»). Der Rahmen ist nicht editierbar, damit
+ * der Cursor nicht ins Bild springt; mit der Rücktaste wird er gelöscht.
+ */
+function imageElement(key: string, url: string, width?: number): HTMLElement {
+  const frame = document.createElement("span");
+  frame.className = "ticket-composer-editor__figure";
+  frame.contentEditable = "false";
+  frame.dataset.imageKey = key;
+  frame.title = "Zum Vergrössern oder Verkleinern unten rechts ziehen";
+  if (width) frame.style.width = `${width}px`;
   const image = document.createElement("img");
   image.src = url;
   image.alt = "Eingefügtes Bild";
-  image.dataset.imageKey = key;
   image.className = "ticket-composer-editor__image";
   image.draggable = false;
-  return image;
+  frame.append(image);
+  return frame;
 }
 
 function placeCaretAtEnd(root: HTMLElement) {
@@ -303,6 +320,8 @@ export const TicketComposerEditor = forwardRef<ComposerEditorHandle, Props>(
         onDrop={handleDrop}
         onFocus={onFocus}
         onInput={emit}
+        // Nach dem Ziehen am Bildrahmen die neue Breite übernehmen.
+        onMouseUp={emit}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
         ref={rootRef}

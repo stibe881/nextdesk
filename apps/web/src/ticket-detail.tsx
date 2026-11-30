@@ -1658,8 +1658,13 @@ function TicketTextWithInlineImages({
         if (image) {
           return (
             <figure
-              className="ticket-inline-email-image"
+              className={`ticket-inline-email-image${segment.width ? " ticket-inline-email-image--sized" : ""}`}
               key={`image-${segment.attachmentId}-${index}`}
+              style={
+                segment.width
+                  ? { width: `${segment.width}px`, maxWidth: "100%" }
+                  : undefined
+              }
             >
               <img
                 alt={image.originalFilename}

@@ -5,7 +5,7 @@
  */
 export function withoutInlineMarkers(text: string): string {
   return text
-    .replace(/\[\[nextdesk-(?:inline|pending)-image:[0-9a-z-]{1,64}\]\]/giu, "")
+    .replace(/\[\[nextdesk-(?:inline|pending)-image:[0-9a-z-]{1,64}(?:\|\d{1,4})?\]\]/giu, "")
     .replace(/\n{3,}/gu, "\n\n")
     .trim();
 }

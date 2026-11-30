@@ -2,7 +2,7 @@
 title: Handbuch für Mitarbeitende
 description: Anmelden, Anliegen melden, eigene Tickets verfolgen, Wissensdatenbank, Shop und persönliche Einstellungen.
 audienceLabel: Mitarbeitende
-updated: 2026-11-25
+updated: 2026-11-30
 ---
 
 # Handbuch für Mitarbeitende
@@ -134,7 +134,7 @@ Sie können auch direkt auf die E-Mail des Supports antworten. Mehr dazu unter
 
 1. Öffnen Sie das Ticket und schreiben Sie Ihre Nachricht in **Ihre
    Nachricht**.
-2. Fügen Sie einen Screenshot oder ein kopiertes Bild mit Ctrl+V (Mac: Cmd+V) an der Stelle des Cursors in Ihren Text ein und schreiben Sie danach weiter. Andere Dateien ziehen Sie ins Feld oder wählen sie über die Büroklammer unten im Feld. Erlaubt sind unter anderem PDF, Office-Dokumente, TXT, CSV, PNG
+2. Fügen Sie einen Screenshot oder ein kopiertes Bild mit Ctrl+V (Mac: Cmd+V) an der Stelle des Cursors in Ihren Text ein und schreiben Sie danach weiter. Die Grösse eines Bildes ändern Sie, indem Sie es an der Ecke unten rechts ziehen. Andere Dateien ziehen Sie ins Feld oder wählen sie über die Büroklammer unten im Feld. Erlaubt sind unter anderem PDF, Office-Dokumente, TXT, CSV, PNG
    und JPG.
 3. Klicken Sie auf **Nachricht senden**.
 

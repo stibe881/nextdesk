@@ -4001,6 +4001,15 @@ body:has(.ticket-detail) {
   object-fit: contain;
 }
 
+/* Beim Einfügen auf eine Breite gezogenes Bild. */
+.ticket-inline-email-image--sized {
+  max-width: 100%;
+}
+.ticket-inline-email-image--sized img {
+  width: 100%;
+  max-height: none;
+}
+
 .ticket-inline-email-image__status {
   width: fit-content;
   max-width: 100%;
@@ -24303,14 +24312,27 @@ button.inventory__metric--link:focus-visible {
   opacity: 0.6;
   cursor: default;
 }
-.ticket-composer-editor__image {
+.ticket-composer-editor__figure {
   display: block;
+  position: relative;
+  width: fit-content;
+  min-width: 60px;
   max-width: 100%;
-  max-height: 480px;
-  height: auto;
   margin: 8px 0;
+  overflow: hidden;
+  resize: horizontal;
   border: 1px solid var(--border);
   border-radius: 8px;
+  cursor: default;
+}
+.ticket-composer-editor__figure:hover {
+  border-color: var(--primary);
+}
+.ticket-composer-editor__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
 }
 .ticket-composer-editor__image:focus,
 .ticket-composer-editor img::selection {

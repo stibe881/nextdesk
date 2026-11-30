@@ -2,7 +2,7 @@
 title: Handbuch für Agenten
 description: Tickets annehmen, bearbeiten und lösen – Übersicht, Arbeitsplatz, Personensuche, Ticketliste, Ticketdetail, Phishing-/Junk-Fälle, Störungen, Wissensdatenbank und Stellvertretung.
 audienceLabel: Agenten
-updated: 2026-11-25
+updated: 2026-11-30
 ---
 
 # Handbuch für Agenten
@@ -69,7 +69,7 @@ Mehr dazu unter «Ticketliste».
 1. Öffnen Sie in der Navigation **Tickets**.
 2. Öffnen Sie **Filter & Sortierung**.
 3. Geben Sie einen Suchbegriff ein oder wählen Sie Status (mehrere gleichzeitig möglich), Priorität, Agent (_Mir zugewiesen_, _Nicht zugewiesen_) oder Abteilung.
-4. Mit **Alle Arten**, **Eintritte**, **Austritte** und **Mutationen** neben **Offen / Erledigt / Alle** zeigen Sie nur eine Art. 
+4. Mit **Alle Arten**, **Eintritte**, **Austritte** und **Mutationen** neben **Offen / Erledigt / Alle** zeigen Sie nur eine Art.
 5. Mit **Filter zurücksetzen** stellen Sie alles zurück.
 
 Mehr dazu unter «Ticketliste».
@@ -367,7 +367,7 @@ Mehr dazu unter «Antworten und interne Notizen».
 ### Wie hänge ich Dateien an eine Nachricht an?
 
 1. Öffnen Sie das Ticket und den Antwortbereich.
-2. Schreiben Sie Ihren Text und fügen Sie einen Screenshot oder ein kopiertes Bild mit Ctrl+V (Mac: Cmd+V) genau an der Stelle des Cursors ein. Das Bild erscheint im Text, passend zur Feldbreite verkleinert; danach schreiben Sie einfach weiter und können weitere Bilder einfügen (wie in Outlook). Ein Bild entfernen Sie mit der Rücktaste.
+2. Schreiben Sie Ihren Text und fügen Sie einen Screenshot oder ein kopiertes Bild mit Ctrl+V (Mac: Cmd+V) genau an der Stelle des Cursors ein. Das Bild erscheint im Text, passend zur Feldbreite verkleinert; danach schreiben Sie einfach weiter und können weitere Bilder einfügen (wie in Outlook). Die Grösse eines Bildes ändern Sie, indem Sie es an der Ecke unten rechts ziehen; so erscheint es auch in der gesendeten Nachricht und in der Mail. Ein Bild entfernen Sie mit der Rücktaste.
 3. Andere Dateien (PDF, Word, Excel, TXT, CSV) ziehen Sie ins Feld oder wählen sie über die Büroklammer unten im Feld; sie erscheinen als Anhang mit × zum Entfernen. Pro Nachricht sind bis 10 Bilder und Dateien möglich.
 4. Senden Sie die Nachricht. Die Bilder stehen auch in der Mail an die anfragende Person an ihrer Stelle im Text.
 
