@@ -2,7 +2,7 @@
 title: Handbuch für Agenten
 description: Tickets annehmen, bearbeiten und lösen – Übersicht, Arbeitsplatz, Personensuche, Ticketliste, Ticketdetail, Phishing-/Junk-Fälle, Störungen, Wissensdatenbank und Stellvertretung.
 audienceLabel: Agenten
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Handbuch für Agenten
@@ -403,6 +403,15 @@ Mehr dazu unter «Spam-/Phishing-Verdacht der anfragenden Person».
 1. Öffne das Ticket. Hat die Person genau ein Gerät, ist es schon automatisch verknüpft.
 2. Bei mehreren Geräten öffne **Asset / Katalogeintrag verknüpfen**.
 3. Klicke unter **Geräte der anfragenden Person** auf das passende Gerät.
+
+Mehr dazu unter «Ein Ticket bearbeiten».
+
+### Wie löse ich eine Intune-Aktion für das Gerät eines Tickets aus?
+
+1. Öffne das Ticket. Das verknüpfte Gerät steht rechts unter **Intune-Aktionen**.
+2. Wähle **Intune-Aktionen** und die gewünschte Aktion, z. B. **Synchronisieren** oder **Defender-Schnellscan**.
+3. Bestätige Aktionen, die das Gerät verändern (z. B. **Neu starten**).
+4. Unter **Unterhaltung** erscheint eine interne Notiz in deinem Namen mit Aktion, Gerät und Ergebnis.
 
 Mehr dazu unter «Ein Ticket bearbeiten».
 
@@ -3278,6 +3287,13 @@ Hat die anfragende Person genau ein Gerät (zugewiesen oder als primäre Person
 in Intune), verknüpft nextDesk es beim Erstellen des Tickets automatisch. Bei
 mehreren Geräten erscheinen sie unter **Asset / Katalogeintrag verknüpfen**
 als **Geräte der anfragenden Person**; ein Klick verknüpft das passende Gerät.
+
+Ist das Gerät in Intune verwaltet und hast du das Recht _Intune-Geräteaktionen
+auslösen_, stehen darunter die **Intune-Aktionen** (z. B. Synchronisieren, Neu
+starten, Defender-Schnellscan). Jede ausgelöste Aktion hält nextDesk als
+interne Notiz im Namen der ausführenden Person fest, mit Aktion, Gerät und
+Ergebnis («ausgelöst» bzw. «fehlgeschlagen» mit Grund). So sieht das Team im
+Ticket, wer was am Gerät gemacht hat.
 
 ![Ticketdetail mit Verlauf und Infobereich](images/ag-ticket-detail.jpg)
 

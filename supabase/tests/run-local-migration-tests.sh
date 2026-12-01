@@ -17418,4 +17418,63 @@ $$;
 rollback;
 SQL
 
+# Kategorien in den Einstellungen verwalten (Migration 0405).
+psql -v ON_ERROR_STOP=1 <<'SQL'
+begin;
+do $$
+declare
+  v_owner constant uuid := 'a7500000-0000-4000-8000-000000000001';
+  v_tenant uuid;
+  v_department uuid;
+  v_category uuid;
+  v_sub uuid;
+  v_overview jsonb;
+begin
+  insert into auth.users (id) values (v_owner);
+  v_tenant := public.provision_personal_workspace(v_owner, 'kategorien@example.ch', 'Kategorien');
+  perform set_config('request.jwt.claim.sub', v_owner::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_owner)::text, true);
+  select id into v_department from public.departments where tenant_id = v_tenant and active limit 1;
+
+  v_category := public.admin_save_ticket_category(v_tenant, null, v_department, null, 'Hardware', true);
+  v_sub := public.admin_save_ticket_category(v_tenant, null, v_department, v_category, 'Laptop', true);
+  begin
+    perform public.admin_save_ticket_category(v_tenant, null, v_department, null, 'Hardware', true);
+    raise exception 'category admin: duplicate name accepted';
+  exception when unique_violation then null;
+  end;
+  begin
+    perform public.admin_delete_ticket_category(v_tenant, v_category);
+    raise exception 'category admin: parent with subcategory deleted';
+  exception when foreign_key_violation then null;
+  end;
+  perform public.admin_save_ticket_category(v_tenant, v_sub, null, null, 'Notebook', false);
+  if exists (select 1 from public.ticket_categories where id = v_sub and (name <> 'Notebook' or active)) then
+    raise exception 'category admin: rename or deactivation failed';
+  end if;
+
+  v_overview := public.admin_ticket_category_overview(v_tenant, now() - interval '30 days', now());
+  if jsonb_array_length(v_overview -> 'categories') <> 2 then
+    raise exception 'category admin: overview misses categories';
+  end if;
+  if (public.admin_ticket_category_tickets(v_tenant, v_category, now() - interval '30 days', now()) ->> 'total')::integer <> 0 then
+    raise exception 'category admin: unexpected tickets';
+  end if;
+
+  perform public.admin_delete_ticket_category(v_tenant, v_sub);
+  perform public.admin_delete_ticket_category(v_tenant, v_category);
+
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000ff', true);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000ff"}', true);
+  begin
+    perform public.admin_ticket_category_overview(v_tenant, now() - interval '30 days', now());
+    raise exception 'category admin: outsider read the overview';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ticket category admin checks ran';
+end;
+$$;
+rollback;
+SQL
+
 echo "PostgreSQL 16 migration and RLS integration checks passed."

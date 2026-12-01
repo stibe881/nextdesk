@@ -388,6 +388,53 @@ export type RunDependencies = {
   credentials: ReturnType<typeof readIntuneGraphCredentials>;
 };
 
+const ACTION_LABELS: Record<IntuneDeviceAction, string> = {
+  syncDevice: "Synchronisieren",
+  rebootNow: "Neu starten",
+  remoteLock: "Sperren",
+  resetPasscode: "Passwort zurücksetzen",
+  rotateLocalAdminPassword: "Lokales Admin-Passwort rotieren",
+  windowsDefenderScan: "Defender-Schnellscan",
+};
+
+/** Text der internen Notiz, die eine Intune-Aktion am Ticket festhält. */
+export function intuneActionNote(input: {
+  action: IntuneDeviceAction;
+  deviceName: string;
+  errorCode: IntuneActionErrorCode | null;
+}): string {
+  const label = ACTION_LABELS[input.action];
+  return input.errorCode === null
+    ? `Intune-Aktion «${label}» für das Gerät «${input.deviceName}» ausgelöst.`
+    : `Intune-Aktion «${label}» für das Gerät «${input.deviceName}» fehlgeschlagen: ${intuneActionErrorMessage(input.errorCode)}`;
+}
+
+/**
+ * Hält die Aktion als interne Notiz im Namen der ausführenden Person fest.
+ * Eine fehlgeschlagene Notiz verhindert die bereits ausgeführte Aktion nicht;
+ * der Ticketverlauf protokolliert sie zusätzlich.
+ */
+async function addActionNote(
+  admin: Client,
+  ticketId: string,
+  actorId: string,
+  input: Parameters<typeof intuneActionNote>[0],
+): Promise<void> {
+  try {
+    const { error } = await admin.from("ticket_comments").insert({
+      ticket_id: ticketId,
+      author_id: actorId,
+      visibility: "internal",
+      body: intuneActionNote(input),
+    });
+    if (error) {
+      console.error("intune_action_note_failed", { code: error.code });
+    }
+  } catch {
+    console.error("intune_action_note_failed", { code: "exception" });
+  }
+}
+
 async function runAction(
   request: Request,
   client: Client,
@@ -498,6 +545,13 @@ async function runAction(
     p_error_code: errorCode,
   });
   const logged = !finished.error;
+  if (action.ticketId) {
+    await addActionNote(admin, action.ticketId, actorId, {
+      action: action.action,
+      deviceName: device.name,
+      errorCode,
+    });
+  }
 
   if (errorCode !== null) {
     throw new HttpError(

@@ -68,6 +68,7 @@ import { DepartmentModules } from "./department-modules";
 import { TicketTemplates } from "./ticket-templates";
 import { TenantAutomation } from "./tenant-automation";
 import { TicketVendors } from "./ticket-vendors";
+import { TicketCategoriesSettings } from "./ticket-categories-settings";
 import { TicketLifecycleSettings } from "./ticket-lifecycle-settings";
 import { TicketRules } from "./ticket-rules";
 import { TenantDataRetention } from "./tenant-data-retention";
@@ -133,6 +134,7 @@ type SettingsArea =
   | "features"
   | "sla"
   | "ticket-fields"
+  | "ticket-categories"
   | "departments"
   | "privacy"
   | "users"
@@ -2915,6 +2917,7 @@ export function TenantAdminSettings({
         ["features", "Funktionen"],
         ...(slaManagementEnabled ? ([["sla", "SLA"]] as const) : []),
         ["ticket-fields", "Ticketfelder"],
+        ["ticket-categories", "Kategorien"],
         ["departments", "Abteilungen"],
         ...(slaManagementEnabled
           ? ([["ticket-lifecycle", "Ticket-Lebenszyklus"]] as const)
@@ -4590,6 +4593,13 @@ export function TenantAdminSettings({
 
             {activeArea === "ticket-fields" && (
               <TicketCustomFieldsAdmin tenantId={tenantId} />
+            )}
+
+            {activeArea === "ticket-categories" && (
+              <TicketCategoriesSettings
+                onOpenTicket={onOpenTicket}
+                tenantId={tenantId}
+              />
             )}
 
             {activeArea === "departments" && (

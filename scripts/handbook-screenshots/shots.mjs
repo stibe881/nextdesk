@@ -668,6 +668,27 @@ SHOTS.push(
     run: (h) => openSettingsTab(h, "SLA"),
   },
   {
+    name: "ad-kategorien",
+    persona: "admin",
+    async run(h) {
+      await openSettingsTab(h, "Kategorien");
+      await h.waitText("Software & Lizenzen");
+    },
+  },
+  {
+    name: "ad-kategorien-tickets",
+    persona: "admin",
+    async run(h) {
+      await openSettingsTab(h, "Kategorien");
+      await h.waitText("Software & Lizenzen");
+      await h.page
+        .getByRole("button", { name: /^18 Tickets/ })
+        .first()
+        .click();
+      await h.waitText("Erstellt");
+    },
+  },
+  {
     name: "ag-eintritte",
     persona: "agent",
     async run(h) {
