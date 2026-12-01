@@ -689,6 +689,27 @@ SHOTS.push(
     },
   },
   {
+    name: "ad-kategorien-verschieben",
+    persona: "admin",
+    async run(h) {
+      await openSettingsTab(h, "Kategorien");
+      await h.waitText("Software & Lizenzen");
+      await h.page
+        .getByRole("button", { name: /^18 Tickets/ })
+        .first()
+        .click();
+      await h.waitText("Erstellt");
+      await h.page.getByRole("button", { name: "Verschieben" }).first().click();
+      const boxes = h.page.locator(".ticket-categories__ticket-pick input");
+      await boxes.nth(0).check();
+      await boxes.nth(2).check();
+      await h.page
+        .getByLabel("Nach Kategorie")
+        .selectOption({ label: "Software & Lizenzen" });
+      await h.settle(300);
+    },
+  },
+  {
     name: "ag-eintritte",
     persona: "agent",
     async run(h) {

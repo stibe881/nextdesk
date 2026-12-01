@@ -17461,6 +17461,43 @@ begin
     raise exception 'category admin: unexpected tickets';
   end if;
 
+  -- Verschieben (Migration 0406): ein Ticket ohne Kategorie einordnen.
+  declare
+    v_ticket uuid;
+    v_target uuid;
+    v_result jsonb;
+  begin
+    v_target := public.admin_save_ticket_category(v_tenant, null, v_department, null, 'Software', true);
+    insert into public.tickets (tenant_id, department_id, ticket_number, subject, description, status_id, priority_id, requester_id)
+    select v_tenant, v_department, 'KAT-0406-1', 'Verschieben', 'Test',
+      (select id from public.ticket_statuses where tenant_id = v_tenant order by sort_order limit 1),
+      (select id from public.ticket_priorities where tenant_id = v_tenant order by sort_order limit 1),
+      v_owner
+    returning id into v_ticket;
+    v_overview := public.admin_ticket_category_overview(v_tenant, now() - interval '1 day', now() + interval '1 minute');
+    if (v_overview -> 'uncategorized' -> 0 ->> 'ticketsInPeriod')::integer <> 1 then
+      raise exception 'category move: uncategorized ticket not counted';
+    end if;
+    v_result := public.admin_move_ticket_categories(v_tenant, array[v_ticket, gen_random_uuid()], v_target, null);
+    if (v_result ->> 'moved')::integer <> 1 or (v_result ->> 'skipped')::integer <> 1 then
+      raise exception 'category move: unexpected result %', v_result;
+    end if;
+    if (select category_id from public.tickets where id = v_ticket) <> v_target
+      or not exists (
+        select 1 from public.ticket_events
+        where ticket_id = v_ticket and event_type = 'ticket.category_changed'
+          and actor_id = v_owner and payload ->> 'source' = 'category_settings'
+      ) then
+      raise exception 'category move: ticket or history not updated';
+    end if;
+    begin
+      perform public.admin_move_ticket_categories(v_tenant, array[v_ticket], v_sub, null);
+      raise exception 'category move: subcategory accepted as target category';
+    exception when invalid_parameter_value then null;
+    end;
+    -- Der ganze Block wird am Ende zurückgerollt.
+  end;
+
   perform public.admin_delete_ticket_category(v_tenant, v_sub);
   perform public.admin_delete_ticket_category(v_tenant, v_category);
 

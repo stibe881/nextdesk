@@ -289,6 +289,17 @@ Mehr dazu unter «Kategorien».
 
 Mehr dazu unter «Kategorien».
 
+### Wie verschiebe ich Tickets in eine andere Kategorie?
+
+1. Öffnen Sie das Register **Kategorien** und wählen Sie den Zeitraum.
+2. Klicken Sie neben der Kategorie, Unterkategorie oder **Ohne Kategorie** auf die Zahl der Tickets.
+3. Wechseln Sie oben in der Liste von **Ansehen** zu **Verschieben**.
+4. Kreuzen Sie die Tickets an oder wählen Sie **Alle auswählen**.
+5. Wählen Sie **Nach Kategorie** und bei Bedarf eine **Unterkategorie**.
+6. Wählen Sie **… verschieben** und bestätigen Sie.
+
+Mehr dazu unter «Kategorien».
+
 ### Wie lege ich eine Abteilung an?
 
 1. Öffnen Sie das Register **Abteilungen**.
@@ -983,6 +994,18 @@ ein Ticket öffnet es. Gelöschte Tickets und Spam werden nicht gezählt.
 ![Kategorien mit Unterkategorien und Ticketzahlen im Zeitraum](images/ad-kategorien.jpg)
 
 ![Tickets einer Kategorie im gewählten Zeitraum](images/ad-kategorien-tickets.jpg)
+
+Tickets ohne Kategorie stehen am Ende der Liste unter **Ohne Kategorie**.
+
+**Tickets verschieben:** In der Ticketliste schalten Sie oben von
+**Ansehen** auf **Verschieben** um. Kreuzen Sie die Tickets an (oder **Alle
+auswählen**), wählen Sie **Nach Kategorie** und bei Bedarf eine
+**Unterkategorie** und bestätigen Sie mit **… verschieben**. Zur Auswahl
+stehen die aktiven Kategorien derselben Abteilung. Jede Änderung erscheint
+im Verlauf des Tickets als «Kategorie aktualisiert» mit Ihrem Namen. So
+ordnen Sie auch Tickets **Ohne Kategorie** nachträglich ein.
+
+![Tickets auswählen und in eine andere Kategorie verschieben](images/ad-kategorien-verschieben.jpg)
 
 ## Abteilungen und Teams
 
