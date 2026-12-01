@@ -2,7 +2,7 @@
 title: Handbuch für Administratoren
 description: Mandant einrichten – Design, Funktionen, SLA, Abteilungen, Personen, Rollen, Datenschutz und Protokoll.
 audienceLabel: Administratoren
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Handbuch für Administratoren
@@ -261,6 +261,33 @@ Felder unter _Immer enthalten_ sind fix. Mehr dazu unter «Ticketfelder».
 2. Ziehe ein Feld mit der Maus an die gewünschte Stelle und lege es dort ab.
 
 Mehr dazu unter «Ticketfelder».
+
+### Wie lege ich eine Kategorie oder Unterkategorie an?
+
+1. Öffne das Register **Kategorien**.
+2. Wähle bei mehreren Abteilungen oben die **Abteilung**.
+3. Gib den Namen ins Feld _Neue Kategorie_ ein und wähle **Kategorie anlegen**.
+4. Für eine Unterkategorie wählst du in der Zeile der Kategorie **+** und gibst den Namen ein.
+
+Mehr dazu unter «Kategorien».
+
+### Wie benenne ich eine Kategorie um oder deaktiviere sie?
+
+1. Öffne das Register **Kategorien**.
+2. Wähle in der Zeile der Kategorie den Stift, um sie umzubenennen.
+3. Mit dem Ein-/Aus-Symbol deaktivierst du sie oder schaltest sie wieder ein.
+4. Löschen (Papierkorb) geht nur, solange keine Tickets und keine Unterkategorien daran hängen.
+
+Mehr dazu unter «Kategorien».
+
+### Wie sehe ich die Tickets einer Kategorie?
+
+1. Öffne das Register **Kategorien**.
+2. Wähle den Zeitraum: **7 Tage**, **30 Tage**, **90 Tage**, **12 Monate** oder **Eigener Zeitraum** mit _Von_ und _Bis_.
+3. Klicke neben der Kategorie oder Unterkategorie auf die Zahl der Tickets.
+4. Klicke in der Liste auf ein Ticket, um es zu öffnen.
+
+Mehr dazu unter «Kategorien».
 
 ### Wie lege ich eine Abteilung an?
 
@@ -674,11 +701,11 @@ Der Menüpunkt **Einstellungen** ist nur für Administratoren sichtbar und
 steht unten in der linken Navigation. Die Einstellungen sind in Register
 gegliedert:
 
-| Gruppe               | Register                                                                                     |
-| -------------------- | -------------------------------------------------------------------------------------------- |
-| Allgemein            | Übersicht, Design                                                                            |
-| Betrieb              | Funktionen, SLA, Ticket-Lebenszyklus, Ticketfelder, Abteilungen, E-Mail-Vorlagen, Monitoring |
-| Zugriff & Sicherheit | Personen, Rollen, Datenschutz, Protokoll                                                     |
+| Gruppe               | Register                                                                                                 |
+| -------------------- | -------------------------------------------------------------------------------------------------------- |
+| Allgemein            | Übersicht, Design                                                                                        |
+| Betrieb              | Funktionen, SLA, Ticketfelder, Kategorien, Abteilungen, Ticket-Lebenszyklus, E-Mail-Vorlagen, Monitoring |
+| Zugriff & Sicherheit | Personen, Rollen, Datenschutz, Protokoll                                                                 |
 
 Mit **Schliessen** kehrst du in den Arbeitsbereich zurück.
 
@@ -724,20 +751,20 @@ _Alle / Aktiv / Deaktiviert_. Jede Karte hat **Aktivieren** bzw.
 
 Wichtige Funktionen und ihre Konfiguration:
 
-| Funktion                                                              | Was sie bewirkt / wo konfiguriert                                                                                       |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Self-Service, Anfragendenportal                                       | Portal für Mitarbeitende mit Wissensartikeln und eigenen Tickets                                                        |
-| Wissensdatenbank                                                      | Artikel für Agenten und Mitarbeitende                                                                                   |
-| Ticketvorlagen                                                        | **Vorlagen verwalten → Neue Vorlage**: Name, Betreff- und Beschreibungsvorlage, Abteilung, Priorität, Checklistenpunkte |
-| SLA-Automatisierung                                                   | Erinnerungen, automatisches Lösen/Schliessen, Regeln für neue Tickets, KI-Triage, Drittanbieter (siehe unten)           |
-| E-Mail-Kanal (Exchange Online)                                        | Support-Postfächer, Phishing-Meldungen und Massnahmen je Urteil für Phishing-/Junk-Fälle (siehe Installationsanleitung) |
-| Push-Benachrichtigungen                                               | Inhaltsstufe («Nur Ticketnummer» empfohlen); eigene **Push-Mitteilung senden** an iPhone und Android (siehe unten)      |
-| KI-Assistenz                                                          | Freigabe für Wissensentwürfe mit Claude und Selbstbedienungs-Assistent im Portal                                        |
-| Asset-Management                                                      | Geräte und Microsoft Intune mit Zustimmungslink für den Microsoft-Admin; Monitoring liegt im Register «Monitoring» |
-| IP-Adressverwaltung                                                   | Subnetze, VLANs, IP-Adressen und Funde unter «IP-Adressen»; je Abteilung abschaltbar                                    |
-| Service-Reporting                                                     | Berichte und Auswertungen                                                                                               |
+| Funktion                                                          | Was sie bewirkt / wo konfiguriert                                                                                       |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Self-Service, Anfragendenportal                                   | Portal für Mitarbeitende mit Wissensartikeln und eigenen Tickets                                                        |
+| Wissensdatenbank                                                  | Artikel für Agenten und Mitarbeitende                                                                                   |
+| Ticketvorlagen                                                    | **Vorlagen verwalten → Neue Vorlage**: Name, Betreff- und Beschreibungsvorlage, Abteilung, Priorität, Checklistenpunkte |
+| SLA-Automatisierung                                               | Erinnerungen, automatisches Lösen/Schliessen, Regeln für neue Tickets, KI-Triage, Drittanbieter (siehe unten)           |
+| E-Mail-Kanal (Exchange Online)                                    | Support-Postfächer, Phishing-Meldungen und Massnahmen je Urteil für Phishing-/Junk-Fälle (siehe Installationsanleitung) |
+| Push-Benachrichtigungen                                           | Inhaltsstufe («Nur Ticketnummer» empfohlen); eigene **Push-Mitteilung senden** an iPhone und Android (siehe unten)      |
+| KI-Assistenz                                                      | Freigabe für Wissensentwürfe mit Claude und Selbstbedienungs-Assistent im Portal                                        |
+| Asset-Management                                                  | Geräte und Microsoft Intune mit Zustimmungslink für den Microsoft-Admin; Monitoring liegt im Register «Monitoring»      |
+| IP-Adressverwaltung                                               | Subnetze, VLANs, IP-Adressen und Funde unter «IP-Adressen»; je Abteilung abschaltbar                                    |
+| Service-Reporting                                                 | Berichte und Auswertungen                                                                                               |
 | Anlässe, Eintritte, Bestandsverwaltung, Verträge, Serviceaufgaben | Zusatzmodule für einzelne Abteilungen                                                                                   |
-| Single Sign-On                                                        | Anmeldung mit Microsoft Entra ID (siehe Installationsanleitung)                                                         |
+| Single Sign-On                                                    | Anmeldung mit Microsoft Entra ID (siehe Installationsanleitung)                                                         |
 
 ### Microsoft Entra-Verzeichnis
 
@@ -928,6 +955,34 @@ _Immer enthalten_ sind fix. Weitere Felder fügst du über **Feld auswählen**
 bzw. **Feld hinzufügen** hinzu, legen den Feldtyp fest, markieren sie bei
 Bedarf als **Pflichtfeld** und speichern mit **Feld speichern**. Die
 Reihenfolge änderst du per Ziehen und Ablegen.
+
+## Kategorien
+
+Unter **Kategorien** verwaltest du die Kategorien und Unterkategorien, die
+beim Erfassen und Bearbeiten von Tickets zur Auswahl stehen. Kategorien gelten pro
+Abteilung; bei mehreren Abteilungen wählst du oben die **Abteilung**.
+
+- **Anlegen:** Name ins Feld _Neue Kategorie_ eingeben und **Kategorie
+  anlegen** wählen. Eine Unterkategorie legst du in der Zeile der Kategorie
+  mit **+** an. Es gibt genau eine Ebene Unterkategorien.
+- **Umbenennen** (Stift) wirkt sofort, auch für bestehende Tickets.
+- **Deaktivieren** (Ein-/Aus-Symbol): Die Kategorie steht nicht mehr zur
+  Auswahl, bestehende Tickets und Auswertungen bleiben erhalten. Mit
+  _Inaktive Kategorien anzeigen_ blendest du sie wieder ein und kannst sie
+  erneut aktivieren.
+- **Löschen** (Papierkorb) ist nur möglich, solange weder Tickets noch
+  Unterkategorien daran hängen.
+
+Neben jeder Kategorie steht, wie viele Tickets im gewählten Zeitraum erstellt
+wurden und wie viele davon noch offen sind. Bei einer Kategorie zählen alle
+ihre Tickets, auch die mit Unterkategorie. Als Zeitraum wählst du **7 Tage**,
+**30 Tage**, **90 Tage**, **12 Monate** oder **Eigener Zeitraum** mit _Von_
+und _Bis_. Ein Klick auf die Zahl öffnet die Tickets (neueste zuerst, bis zu 500) mit Status, anfragender Person, Unterkategorie und Datum; ein Klick auf
+ein Ticket öffnet es. Gelöschte Tickets und Spam werden nicht gezählt.
+
+![Kategorien mit Unterkategorien und Ticketzahlen im Zeitraum](images/ad-kategorien.jpg)
+
+![Tickets einer Kategorie im gewählten Zeitraum](images/ad-kategorien-tickets.jpg)
 
 ## Abteilungen und Teams
 

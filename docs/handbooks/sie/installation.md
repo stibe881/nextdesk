@@ -2,7 +2,7 @@
 title: Installationsanleitung
 description: Inbetriebnahme eines Mandanten – Checkliste, Microsoft Entra SSO, Exchange Online, Verzeichnisabgleich, Intune, Push, PRTG und Mobile-App.
 audienceLabel: Administratoren
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Installationsanleitung
@@ -523,6 +523,12 @@ Personen gelöscht. Die **Abgleichshistorie** zeigt die letzten drei Läufe mit
 _Automatischer Abgleich_ bzw. _Manueller Abgleich_, verarbeiteten und aktiven
 Personen; **Ältere Läufe anzeigen** klappt bis zu 20 Läufe auf. Die
 abgeglichenen Personen erscheinen unter **Einstellungen → Personen**.
+
+Die Entra-Abteilung wird als Abteilung der anfragenden Person übernommen,
+sowohl für deren E-Mail-Kontakt als auch für den Kontakt ihres Kontos (Tickets
+aus Portal und App). Ein manuell gepflegter Wert wird nie überschrieben. Der
+Bericht **Anfragende Abteilungen** zeigt Tickets von Personen ohne diese Angabe
+(z. B. Externe oder Sammelpostfächer) unter «Ohne Abteilung».
 
 ![Microsoft Entra-Verzeichnis im Register Funktionen](images/in-verzeichnis.jpg)
 

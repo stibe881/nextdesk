@@ -431,6 +431,68 @@ const RPCS = {
   }),
   list_ticket_rule_statuses: () =>
     D.STATUSES.map((s) => ({ key: s.key, label: s.label })),
+  admin_ticket_category_overview: () => {
+    const counts = [18, 9, 7, 5, 4, 2, 3, 1];
+    const childCounts = [9, 5, 4, 2, 5];
+    const dept = (key) => D.DEPARTMENTS.find((d) => d.key === key);
+    return {
+      departments: D.DEPARTMENTS.slice(0, 3).map((d) => ({
+        id: d.id,
+        name: d.name,
+      })),
+      categories: [
+        ...D.CATEGORIES.map((c, i) => ({
+          id: c.id,
+          departmentId: dept(c.departmentKey).id,
+          parentId: null,
+          name: c.label,
+          active: true,
+          ticketsInPeriod: counts[i] ?? 0,
+          openInPeriod: Math.floor((counts[i] ?? 0) / 3),
+          ticketsTotal: (counts[i] ?? 0) * 4,
+        })),
+        ...D.SUBCATEGORIES.map((c, i) => ({
+          id: c.id,
+          departmentId: dept(
+            D.CATEGORIES.find((p) => p.id === c.parentId).departmentKey,
+          ).id,
+          parentId: c.parentId,
+          name: c.label,
+          active: true,
+          ticketsInPeriod: childCounts[i] ?? 0,
+          openInPeriod: Math.floor((childCounts[i] ?? 0) / 3),
+          ticketsTotal: (childCounts[i] ?? 0) * 4,
+        })),
+        {
+          id: "77777777-0000-4000-8000-000000000099",
+          departmentId: dept("ict").id,
+          parentId: null,
+          name: "Telefonie (alt)",
+          active: false,
+          ticketsInPeriod: 0,
+          openInPeriod: 0,
+          ticketsTotal: 12,
+        },
+      ],
+      uncategorizedInPeriod: 3,
+    };
+  },
+  admin_ticket_category_tickets: () => ({
+    total: 3,
+    tickets: [0, 2, 5]
+      .map((index) => D.TICKETS[index])
+      .map((t, i) => ({
+        id: t.id,
+        ticketNumber: t.ticket_number,
+        subject: t.subject,
+        createdAt: D.ago((i + 2) * D.DAY),
+        resolvedAt: i % 2 ? D.ago((i + 1) * D.DAY) : null,
+        statusLabel: i % 2 ? "Gelöst" : "In Bearbeitung",
+        statusClosed: i % 2 === 1,
+        subcategoryName: ["Laptop", "Bildschirm & Zubehör", "Drucker"][i],
+        requesterName: D.userById(t.requester_id)?.name ?? null,
+      })),
+  }),
   get_ticket_lifecycle_settings: () => ({
     waitingReminderEnabled: true,
     waitingReminderDays: 3,

@@ -2,7 +2,7 @@
 title: Handbuch für Agenten
 description: Tickets annehmen, bearbeiten und lösen – Übersicht, Arbeitsplatz, Personensuche, Ticketliste, Ticketdetail, Phishing-/Junk-Fälle, Störungen, Wissensdatenbank und Stellvertretung.
 audienceLabel: Agenten
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Handbuch für Agenten
@@ -611,7 +611,7 @@ Mehr dazu unter «Bewertung der anfragenden Person».
 
 1. Öffnen Sie **Berichte → Mitarbeiterzufriedenheit** und wählen Sie Zeitraum, Team oder Agent.
 2. Klicken Sie auf einen Wert: **Zufrieden**, **Neutral** oder **Unzufrieden**, **Gelöste Tickets (Bewertung möglich)**, **Erhaltene Bewertungen**, einen Punkt im Wochenverlauf oder einen Balken bzw. Teamnamen unter «Zufriedenheit nach Team».
-3. Es öffnet sich die Liste der passenden Tickets mit Bewertung (Stimmung, Sterne von 5 und Kommentar), Team, Agent und Datum.
+3. Es öffnet sich die Liste der passenden Tickets mit Bewertung (Stimmung, Sterne von 5), anfragender Person, Team, Agent und Datum. Tickets mit Kommentar sind farbig umrandet, der Kommentar steht hervorgehoben darunter; oben sehen Sie, wie viele Tickets einen Kommentar haben.
 4. Klicken Sie auf ein Ticket, um es zu öffnen. Schliessen Sie das Ticket, sind Sie wieder in der Liste.
 
 Mehr dazu unter «Bewertung der anfragenden Person».
@@ -3427,12 +3427,15 @@ Feedback-Themen** (mit KI-Assistenz zusätzlich nach Themen gruppiert).
 Unter **Berichte → Mitarbeiterzufriedenheit** lässt sich jeder Wert
 anklicken – die Anteile Zufrieden/Neutral/Unzufrieden, die gelösten Tickets,
 die erhaltenen Bewertungen, die Punkte im Wochenverlauf und die Balken pro
-Team. Es öffnet sich eine Liste der zugehörigen Tickets mit Bewertung und
-Kommentar; ein Klick öffnet das Ticket. Bei den gelösten Tickets steht
+Team. Es öffnet sich eine Liste der zugehörigen Tickets mit Bewertung,
+Kommentar und anfragender Person; ein Klick öffnet das Ticket. Tickets mit
+Kommentar sind in der Farbe der Stimmung umrandet, der Kommentar steht in
+einem farbigen Feld «Kommentar» darunter, und über der Liste steht, wie viele
+Tickets einen Kommentar haben. Bei den gelösten Tickets steht
 «Keine Bewertung», wenn (noch) keine abgegeben wurde. Angezeigt werden die
 neuesten 500 Tickets.
 
-![Tickets hinter «Erhaltene Bewertungen» mit Stimmung, Sternen und Kommentar](images/ag-zufriedenheit.jpg)
+![Tickets hinter «Erhaltene Bewertungen» mit Stimmung, Sternen, anfragender Person und Kommentar](images/ag-zufriedenheit.jpg)
 
 ## Ticket für jemanden erfassen
 
