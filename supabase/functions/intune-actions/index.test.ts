@@ -3,6 +3,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
   actionErrorStatus,
   handleAction,
+  intuneActionNote,
   parseAction,
   requiresConfirmation,
   type Action,
@@ -23,7 +24,15 @@ type Row = Record<string, unknown>;
 /** Minimal PostgREST-like query builder: every filter returns itself. */
 function query(result: { data: unknown; error: unknown }) {
   const builder: Row = {};
-  for (const method of ["select", "eq", "in", "is", "limit", "order"]) {
+  for (const method of [
+    "select",
+    "eq",
+    "in",
+    "is",
+    "limit",
+    "order",
+    "insert",
+  ]) {
     builder[method] = () => builder;
   }
   builder.maybeSingle = () => Promise.resolve(result);
@@ -40,6 +49,7 @@ function fakeClients(options: {
   linkedToTicket?: boolean;
 }) {
   const rpcCalls: RpcCall[] = [];
+  const inserts: { table: string; row: Row }[] = [];
   const client = {
     rpc: (name: string, args: Row) => {
       rpcCalls.push({ name, args });
@@ -117,6 +127,14 @@ function fakeClients(options: {
       return Promise.resolve({ data: null, error: { code: "XX000" } });
     },
     from: (table: string) => {
+      if (table === "ticket_comments") {
+        const builder = query({ data: null, error: null });
+        builder.insert = (row: Row) => {
+          inserts.push({ table, row });
+          return builder;
+        };
+        return builder;
+      }
       if (table === "tenant_feature_flags") {
         return query({
           data: [{ feature_key: "assets.management", enabled: true }],
@@ -132,7 +150,7 @@ function fakeClients(options: {
       return query({ data: [], error: null });
     },
   };
-  return { client, admin, rpcCalls };
+  return { client, admin, rpcCalls, inserts };
 }
 
 function graphFetch(
@@ -443,3 +461,61 @@ Deno.test(
     assert(source.includes('auth: "user"'));
   },
 );
+
+Deno.test(
+  "an action on a ticket leaves an internal note by the actor",
+  async () => {
+    const { client, admin, inserts } = fakeClients({});
+    const response = await handleAction(
+      request,
+      client,
+      admin,
+      actorId,
+      run("syncDevice"),
+      dependencies(graphFetch(() => new Response(null, { status: 204 }))),
+    );
+    assertEquals(response.status, 200);
+    assertEquals(inserts, [
+      {
+        table: "ticket_comments",
+        row: {
+          ticket_id: ticketId,
+          author_id: actorId,
+          visibility: "internal",
+          body: "Intune-Aktion «Synchronisieren» für das Gerät «NB-0042» ausgelöst.",
+        },
+      },
+    ]);
+  },
+);
+
+Deno.test("a failed action is noted with its reason", async () => {
+  const { client, admin, inserts } = fakeClients({});
+  const result = await handleAction(
+    request,
+    client,
+    admin,
+    actorId,
+    run("syncDevice"),
+    dependencies(graphFetch(() => new Response(null, { status: 403 }))),
+  ).catch((error) => error);
+  assert(result.status >= 400);
+  assertEquals(inserts.length, 1);
+  const body = String(inserts[0]?.row.body);
+  assert(
+    body.startsWith(
+      "Intune-Aktion «Synchronisieren» für das Gerät «NB-0042» fehlgeschlagen: ",
+    ),
+  );
+});
+
+Deno.test("the note names action, device and outcome", () => {
+  assertEquals(
+    intuneActionNote({
+      action: "rotateLocalAdminPassword",
+      deviceName: "NB161",
+      errorCode: null,
+    }),
+    "Intune-Aktion «Lokales Admin-Passwort rotieren» für das Gerät «NB161» ausgelöst.",
+  );
+});

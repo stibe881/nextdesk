@@ -406,6 +406,15 @@ Mehr dazu unter «Spam-/Phishing-Verdacht der anfragenden Person».
 
 Mehr dazu unter «Ein Ticket bearbeiten».
 
+### Wie löse ich eine Intune-Aktion für das Gerät eines Tickets aus?
+
+1. Öffnen Sie das Ticket. Das verknüpfte Gerät steht rechts unter **Intune-Aktionen**.
+2. Wählen Sie **Intune-Aktionen** und die gewünschte Aktion, z. B. **Synchronisieren** oder **Defender-Schnellscan**.
+3. Bestätigen Sie Aktionen, die das Gerät verändern (z. B. **Neu starten**).
+4. Unter **Unterhaltung** erscheint eine interne Notiz in Ihrem Namen mit Aktion, Gerät und Ergebnis.
+
+Mehr dazu unter «Ein Ticket bearbeiten».
+
 ### Wie hänge ich ein Gerät oder einen Dienst aus dem Netzwerk-Feld ans Ticket?
 
 1. Öffnen Sie ein Ticket, in dem eine IP-Adresse, ein Subnetz, eine MAC-Adresse oder ein dokumentierter Hostname vorkommt. Rechts erscheint die Box **Netzwerk**.
@@ -3249,6 +3258,13 @@ Hat die anfragende Person genau ein Gerät (zugewiesen oder als primäre Person
 in Intune), verknüpft nextDesk es beim Erstellen des Tickets automatisch. Bei
 mehreren Geräten erscheinen sie unter **Asset / Katalogeintrag verknüpfen**
 als **Geräte der anfragenden Person**; ein Klick verknüpft das passende Gerät.
+
+Ist das Gerät in Intune verwaltet und haben Sie das Recht _Intune-Geräteaktionen
+auslösen_, stehen darunter die **Intune-Aktionen** (z. B. Synchronisieren, Neu
+starten, Defender-Schnellscan). Jede ausgelöste Aktion hält nextDesk als
+interne Notiz im Namen der ausführenden Person fest, mit Aktion, Gerät und
+Ergebnis («ausgelöst» bzw. «fehlgeschlagen» mit Grund). So sieht das Team im
+Ticket, wer was am Gerät gemacht hat.
 
 ![Ticketdetail mit Verlauf und Infobereich](images/ag-ticket-detail.jpg)
 

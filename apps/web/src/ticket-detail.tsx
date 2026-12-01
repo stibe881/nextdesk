@@ -5141,6 +5141,30 @@ export function TicketDetail({
     }
   }, [tenantId, ticketId]);
 
+  // Nach einer Intune-Aktion: Verlauf und die neue interne Notiz anzeigen.
+  const refreshAfterIntuneAction = useCallback(async () => {
+    try {
+      const nextDetail = parseTicketDetail(
+        await invokeTicketOperation({ type: "getTicket", tenantId, ticketId }),
+      );
+      if (!nextDetail) return;
+      setDetail((current) => {
+        if (!current || current.ticket.id !== nextDetail.ticket.id) {
+          return current;
+        }
+        const updated = {
+          ...current,
+          events: nextDetail.events,
+          comments: nextDetail.comments,
+        };
+        detailRef.current = updated;
+        return updated;
+      });
+    } catch {
+      // Verlauf und Notizen erscheinen mit dem nächsten regulären Laden.
+    }
+  }, [tenantId, ticketId]);
+
   const loadAttachments = useCallback(async () => {
     const requestId = ++attachmentRequestSequence.current;
     setAttachmentsLoading(true);
@@ -9829,7 +9853,7 @@ export function TicketDetail({
                 )}
                 {detail.canUpdate && (
                   <TicketIntuneActions
-                    onCompleted={() => void refreshTicketEvents()}
+                    onCompleted={() => void refreshAfterIntuneAction()}
                     refreshKey={`${detail.ticket.requester_id ?? ""}:${detail.ticket.affected_user_id ?? ""}`}
                     tenantId={tenantId}
                     ticketId={ticketId}
