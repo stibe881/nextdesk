@@ -1,4 +1,5 @@
 import {
+  ArrowRightLeft,
   ChevronDown,
   ChevronRight,
   FolderTree,
@@ -35,10 +36,25 @@ type Category = {
   ticketsTotal: number;
 };
 
+type UncategorizedCount = {
+  departmentId: string;
+  ticketsInPeriod: number;
+  openInPeriod: number;
+};
+
 type Overview = {
   departments: Department[];
   categories: Category[];
   uncategorizedInPeriod: number;
+  uncategorized: UncategorizedCount[];
+};
+
+/** Was die Ticketliste zeigt: eine (Unter-)Kategorie oder «Ohne Kategorie». */
+type ListTarget = {
+  categoryId: string | null;
+  departmentId: string;
+  name: string;
+  isSubcategory: boolean;
 };
 
 type CategoryTicket = {
@@ -49,6 +65,8 @@ type CategoryTicket = {
   resolvedAt: string | null;
   statusLabel: string | null;
   statusClosed: boolean;
+  categoryId: string | null;
+  subcategoryId: string | null;
   subcategoryName: string | null;
   requesterName: string | null;
 };
@@ -148,6 +166,19 @@ function parseOverview(value: unknown): Overview {
       typeof data.uncategorizedInPeriod === "number"
         ? data.uncategorizedInPeriod
         : 0,
+    uncategorized: Array.isArray(data.uncategorized)
+      ? data.uncategorized.flatMap((entry): UncategorizedCount[] =>
+          isRecord(entry) && typeof entry.departmentId === "string"
+            ? [
+                {
+                  departmentId: entry.departmentId,
+                  ticketsInPeriod: count(entry, "ticketsInPeriod"),
+                  openInPeriod: count(entry, "openInPeriod"),
+                },
+              ]
+            : [],
+        )
+      : [],
   };
 }
 
@@ -172,6 +203,8 @@ function parseTickets(value: unknown): {
                 resolvedAt: text(entry, "resolvedAt"),
                 statusLabel: text(entry, "statusLabel"),
                 statusClosed: entry.statusClosed === true,
+                categoryId: text(entry, "categoryId"),
+                subcategoryId: text(entry, "subcategoryId"),
                 subcategoryName: text(entry, "subcategoryName"),
                 requesterName: text(entry, "requesterName"),
               },
@@ -204,6 +237,12 @@ function errorText(error: { message?: string } | null): string {
   }
   if (message.includes("category_has_subcategories")) {
     return "Die Kategorie hat noch Unterkategorien.";
+  }
+  if (message.includes("invalid_ticket_category")) {
+    return "Die Zielkategorie ist nicht (mehr) aktiv.";
+  }
+  if (message.includes("invalid_ticket_selection")) {
+    return "Bitte 1 bis 500 Tickets auswählen.";
   }
   if (message.includes("invalid_period")) {
     return "Der Zeitraum ist ungültig.";
@@ -239,7 +278,7 @@ export function TicketCategoriesSettings({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [newName, setNewName] = useState("");
-  const [ticketList, setTicketList] = useState<Category | null>(null);
+  const [ticketList, setTicketList] = useState<ListTarget | null>(null);
 
   // Einmal pro Auswahl berechnen: ein neues «jetzt» bei jedem Rendern würde
   // die Übersicht endlos neu laden.
@@ -288,6 +327,10 @@ export function TicketCategoriesSettings({
   const roots = categories.filter((category) => category.parentId === null);
   const childrenOf = (id: string) =>
     categories.filter((category) => category.parentId === id);
+  const uncategorized =
+    overview?.uncategorized.find(
+      (entry) => entry.departmentId === departmentId,
+    ) ?? null;
   const inactiveCount = (overview?.categories ?? []).filter(
     (category) => category.departmentId === departmentId && !category.active,
   ).length;
@@ -465,7 +508,14 @@ export function TicketCategoriesSettings({
           <button
             className="ticket-categories__count"
             disabled={category.ticketsInPeriod === 0}
-            onClick={() => setTicketList(category)}
+            onClick={() =>
+              setTicketList({
+                categoryId: category.id,
+                departmentId: category.departmentId,
+                name: category.name,
+                isSubcategory: category.parentId !== null,
+              })
+            }
             title="Tickets im Zeitraum anzeigen"
             type="button"
           >
@@ -679,6 +729,42 @@ export function TicketCategoriesSettings({
         </ul>
       )}
 
+      {uncategorized && uncategorized.ticketsInPeriod > 0 ? (
+        <div className="ticket-categories__row ticket-categories__row--uncategorized">
+          <div className="ticket-categories__name">
+            <span className="ticket-categories__toggle-spacer" />
+            <strong>Ohne Kategorie</strong>
+            <span className="ticket-categories__meta">
+              zum Einordnen öffnen und verschieben
+            </span>
+          </div>
+          <button
+            className="ticket-categories__count"
+            onClick={() =>
+              setTicketList({
+                categoryId: null,
+                departmentId,
+                name: "Ohne Kategorie",
+                isSubcategory: false,
+              })
+            }
+            title="Tickets ohne Kategorie anzeigen"
+            type="button"
+          >
+            <strong>
+              {numberFormat.format(uncategorized.ticketsInPeriod)}
+            </strong>
+            <span>
+              {uncategorized.ticketsInPeriod === 1 ? "Ticket" : "Tickets"}
+              {uncategorized.openInPeriod > 0
+                ? ` · ${numberFormat.format(uncategorized.openInPeriod)} offen`
+                : ""}
+            </span>
+          </button>
+          <div className="ticket-categories__actions" />
+        </div>
+      ) : null}
+
       {inactiveCount > 0 ? (
         <label className="ticket-categories__inactive-toggle">
           <input
@@ -692,13 +778,19 @@ export function TicketCategoriesSettings({
 
       {ticketList && fromIso && toIso && period ? (
         <CategoryTicketsDialog
-          category={ticketList}
           from={fromIso}
+          moveTargets={(overview?.categories ?? []).filter(
+            (category) =>
+              category.departmentId === ticketList.departmentId &&
+              category.active,
+          )}
           onClose={() => setTicketList(null)}
+          onMoved={() => void load()}
           onOpenTicket={onOpenTicket}
           periodLabel={`${dateFormat.format(period.from)} – ${dateFormat.format(
             new Date(period.to.getTime() - 60_001),
           )}`}
+          target={ticketList}
           tenantId={tenantId}
           to={toIso}
         />
@@ -708,20 +800,24 @@ export function TicketCategoriesSettings({
 }
 
 function CategoryTicketsDialog({
-  category,
+  target,
+  moveTargets,
   from,
   to,
   periodLabel,
   tenantId,
   onClose,
+  onMoved,
   onOpenTicket,
 }: {
-  category: Category;
+  target: ListTarget;
+  moveTargets: Category[];
   from: string;
   to: string;
   periodLabel: string;
   tenantId: string;
   onClose: () => void;
+  onMoved: () => void;
   onOpenTicket?: ((ticketId: string) => void) | undefined;
 }) {
   const [state, setState] = useState<
@@ -729,6 +825,16 @@ function CategoryTicketsDialog({
     | { status: "error"; message: string }
     | { status: "ready"; total: number; tickets: CategoryTicket[] }
   >({ status: "loading" });
+  const [reloadKey, setReloadKey] = useState(0);
+  const [mode, setMode] = useState<"view" | "move">(
+    target.categoryId === null ? "move" : "view",
+  );
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [targetCategoryId, setTargetCategoryId] = useState("");
+  const [targetSubcategoryId, setTargetSubcategoryId] = useState("");
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState("");
+  const [moveMessage, setMoveMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -736,19 +842,28 @@ function CategoryTicketsDialog({
     void supabase
       .rpc("admin_ticket_category_tickets", {
         p_tenant_id: tenantId,
-        p_category_id: category.id,
+        p_category_id: target.categoryId,
+        p_department_id: target.departmentId,
         p_from: from,
         p_to: to,
       })
       .then(({ data, error }) => {
         if (!active) return;
         if (error) setState({ status: "error", message: errorText(error) });
-        else setState({ status: "ready", ...parseTickets(data) });
+        else {
+          const parsed = parseTickets(data);
+          setState({ status: "ready", ...parsed });
+          // Nur sichtbare Tickets bleiben ausgewählt.
+          setSelected((current) => {
+            const visible = new Set(parsed.tickets.map((ticket) => ticket.id));
+            return new Set([...current].filter((id) => visible.has(id)));
+          });
+        }
       });
     return () => {
       active = false;
     };
-  }, [tenantId, category.id, from, to]);
+  }, [tenantId, target.categoryId, target.departmentId, from, to, reloadKey]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -758,6 +873,74 @@ function CategoryTicketsDialog({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  const roots = moveTargets.filter((category) => category.parentId === null);
+  const subcategories = moveTargets.filter(
+    (category) => category.parentId === targetCategoryId,
+  );
+  const tickets = state.status === "ready" ? state.tickets : [];
+  const allSelected =
+    tickets.length > 0 && tickets.every((ticket) => selected.has(ticket.id));
+  const targetName = [
+    roots.find((category) => category.id === targetCategoryId)?.name,
+    subcategories.find((category) => category.id === targetSubcategoryId)?.name,
+  ]
+    .filter(Boolean)
+    .join(" › ");
+
+  function toggle(ticketId: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(ticketId)) next.delete(ticketId);
+      else next.add(ticketId);
+      return next;
+    });
+  }
+
+  async function move() {
+    if (!supabase || !targetCategoryId || selected.size === 0) return;
+    const count = selected.size;
+    const confirmed = await confirmDialog(
+      `${numberFormat.format(count)} ${count === 1 ? "Ticket" : "Tickets"} nach «${targetName}» verschieben?\nDie Änderung erscheint im Verlauf jedes Tickets.`,
+      { confirmLabel: "Verschieben" },
+    );
+    if (!confirmed) return;
+    setMoving(true);
+    setMoveError("");
+    setMoveMessage("");
+    const { data, error } = await supabase.rpc("admin_move_ticket_categories", {
+      p_tenant_id: tenantId,
+      p_ticket_ids: [...selected],
+      p_category_id: targetCategoryId,
+      p_subcategory_id: targetSubcategoryId || null,
+    });
+    setMoving(false);
+    if (error) {
+      setMoveError(errorText(error));
+      return;
+    }
+    const result = isRecord(data) ? data : {};
+    const moved = typeof result.moved === "number" ? result.moved : 0;
+    const unchanged =
+      typeof result.unchanged === "number" ? result.unchanged : 0;
+    const skipped = typeof result.skipped === "number" ? result.skipped : 0;
+    setMoveMessage(
+      [
+        `${numberFormat.format(moved)} ${moved === 1 ? "Ticket" : "Tickets"} nach «${targetName}» verschoben.`,
+        unchanged > 0
+          ? `${numberFormat.format(unchanged)} waren bereits dort.`
+          : "",
+        skipped > 0
+          ? `${numberFormat.format(skipped)} übersprungen (andere Abteilung oder gelöscht).`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+    setSelected(new Set());
+    setReloadKey((value) => value + 1);
+    onMoved();
+  }
 
   return (
     <div
@@ -776,10 +959,14 @@ function CategoryTicketsDialog({
         <header className="ticket-categories__dialog-head">
           <div>
             <p>
-              {category.parentId ? "Unterkategorie" : "Kategorie"} ·{" "}
-              {periodLabel}
+              {target.categoryId === null
+                ? "Tickets ohne Kategorie"
+                : target.isSubcategory
+                  ? "Unterkategorie"
+                  : "Kategorie"}{" "}
+              · {periodLabel}
             </p>
-            <h3 id="ticket-categories-dialog-title">{category.name}</h3>
+            <h3 id="ticket-categories-dialog-title">{target.name}</h3>
           </div>
           <button
             aria-label="Schliessen"
@@ -790,76 +977,202 @@ function CategoryTicketsDialog({
             <X aria-hidden="true" size={18} />
           </button>
         </header>
+
+        <div className="ticket-categories__dialog-bar">
+          <div
+            aria-label="Ansicht"
+            className="segmented ticket-categories__mode"
+            role="group"
+          >
+            <button
+              aria-pressed={mode === "view"}
+              className={mode === "view" ? "selected" : undefined}
+              onClick={() => setMode("view")}
+              type="button"
+            >
+              Ansehen
+            </button>
+            <button
+              aria-pressed={mode === "move"}
+              className={mode === "move" ? "selected" : undefined}
+              onClick={() => setMode("move")}
+              type="button"
+            >
+              <ArrowRightLeft aria-hidden="true" size={15} /> Verschieben
+            </button>
+          </div>
+          {state.status === "ready" && tickets.length > 0 ? (
+            <p className="ticket-categories__dialog-note">
+              {state.total > tickets.length
+                ? `Die neuesten ${numberFormat.format(tickets.length)} von ${numberFormat.format(state.total)} Tickets`
+                : `${numberFormat.format(state.total)} ${state.total === 1 ? "Ticket" : "Tickets"}`}
+            </p>
+          ) : null}
+        </div>
+
+        {mode === "move" ? (
+          <div className="ticket-categories__move">
+            <label className="ticket-categories__select-all">
+              <input
+                checked={allSelected}
+                disabled={tickets.length === 0 || moving}
+                onChange={() =>
+                  setSelected(
+                    allSelected
+                      ? new Set()
+                      : new Set(tickets.map((ticket) => ticket.id)),
+                  )
+                }
+                type="checkbox"
+              />
+              Alle auswählen ({numberFormat.format(selected.size)} gewählt)
+            </label>
+            <label className="ticket-categories__field">
+              Nach Kategorie
+              <select
+                disabled={moving}
+                onChange={(event) => {
+                  setTargetCategoryId(event.target.value);
+                  setTargetSubcategoryId("");
+                }}
+                value={targetCategoryId}
+              >
+                <option value="">Kategorie wählen …</option>
+                {roots.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="ticket-categories__field">
+              Unterkategorie
+              <select
+                disabled={
+                  moving || !targetCategoryId || subcategories.length === 0
+                }
+                onChange={(event) => setTargetSubcategoryId(event.target.value)}
+                value={targetSubcategoryId}
+              >
+                <option value="">Ohne Unterkategorie</option>
+                {subcategories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="primary-button"
+              disabled={moving || !targetCategoryId || selected.size === 0}
+              onClick={() => void move()}
+              type="button"
+            >
+              {moving ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="ticket-categories__spinner"
+                  size={16}
+                />
+              ) : (
+                <ArrowRightLeft aria-hidden="true" size={16} />
+              )}
+              {selected.size > 0
+                ? `${numberFormat.format(selected.size)} verschieben`
+                : "Verschieben"}
+            </button>
+          </div>
+        ) : null}
+        {moveError ? (
+          <p className="error" role="alert">
+            {moveError}
+          </p>
+        ) : null}
+        {moveMessage ? (
+          <p className="success" role="status">
+            {moveMessage}
+          </p>
+        ) : null}
+
         {state.status === "loading" ? (
           <p className="ticket-categories__empty">Tickets werden geladen …</p>
         ) : state.status === "error" ? (
           <p className="error" role="alert">
             {state.message}
           </p>
-        ) : state.tickets.length === 0 ? (
+        ) : tickets.length === 0 ? (
           <p className="ticket-categories__empty">Keine Tickets gefunden.</p>
         ) : (
-          <>
-            <p className="ticket-categories__dialog-note">
-              {state.total > state.tickets.length
-                ? `Die neuesten ${numberFormat.format(state.tickets.length)} von ${numberFormat.format(state.total)} Tickets`
-                : `${numberFormat.format(state.total)} ${state.total === 1 ? "Ticket" : "Tickets"}`}
-            </p>
-            <ul className="ticket-categories__tickets">
-              {state.tickets.map((ticket) => {
-                const title = (
-                  <>
-                    {ticket.ticketNumber ? (
-                      <span>{ticket.ticketNumber}</span>
+          <ul className="ticket-categories__tickets">
+            {tickets.map((ticket) => {
+              const title = (
+                <>
+                  {ticket.ticketNumber ? (
+                    <span>{ticket.ticketNumber}</span>
+                  ) : null}
+                  <strong>{ticket.subject || "Ohne Betreff"}</strong>
+                </>
+              );
+              const checked = selected.has(ticket.id);
+              return (
+                <li
+                  className={
+                    mode === "move" && checked ? "is-selected" : undefined
+                  }
+                  key={ticket.id}
+                >
+                  <div className="ticket-categories__ticket-head">
+                    {mode === "move" ? (
+                      <label className="ticket-categories__ticket-pick">
+                        <input
+                          checked={checked}
+                          disabled={moving}
+                          onChange={() => toggle(ticket.id)}
+                          type="checkbox"
+                        />
+                        {title}
+                      </label>
+                    ) : onOpenTicket ? (
+                      <button
+                        className="ticket-categories__ticket-open"
+                        onClick={() => onOpenTicket(ticket.id)}
+                        type="button"
+                      >
+                        {title}
+                      </button>
+                    ) : (
+                      <span className="ticket-categories__ticket-open">
+                        {title}
+                      </span>
+                    )}
+                    {ticket.statusLabel ? (
+                      <span
+                        className={`ticket-categories__status${
+                          ticket.statusClosed ? " is-closed" : ""
+                        }`}
+                      >
+                        {ticket.statusLabel}
+                      </span>
                     ) : null}
-                    <strong>{ticket.subject || "Ohne Betreff"}</strong>
-                  </>
-                );
-                return (
-                  <li key={ticket.id}>
-                    <div className="ticket-categories__ticket-head">
-                      {onOpenTicket ? (
-                        <button
-                          className="ticket-categories__ticket-open"
-                          onClick={() => onOpenTicket(ticket.id)}
-                          type="button"
-                        >
-                          {title}
-                        </button>
-                      ) : (
-                        <span className="ticket-categories__ticket-open">
-                          {title}
-                        </span>
-                      )}
-                      {ticket.statusLabel ? (
-                        <span
-                          className={`ticket-categories__status${
-                            ticket.statusClosed ? " is-closed" : ""
-                          }`}
-                        >
-                          {ticket.statusLabel}
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="ticket-categories__ticket-meta">
-                      {[
-                        ticket.requesterName,
-                        ticket.subcategoryName && !category.parentId
-                          ? ticket.subcategoryName
-                          : null,
-                        `Erstellt ${dateTimeFormat.format(new Date(ticket.createdAt))}`,
-                        ticket.resolvedAt
-                          ? `Gelöst ${dateTimeFormat.format(new Date(ticket.resolvedAt))}`
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
-          </>
+                  </div>
+                  <p className="ticket-categories__ticket-meta">
+                    {[
+                      ticket.requesterName,
+                      ticket.subcategoryName && !target.isSubcategory
+                        ? ticket.subcategoryName
+                        : null,
+                      `Erstellt ${dateTimeFormat.format(new Date(ticket.createdAt))}`,
+                      ticket.resolvedAt
+                        ? `Gelöst ${dateTimeFormat.format(new Date(ticket.resolvedAt))}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
     </div>

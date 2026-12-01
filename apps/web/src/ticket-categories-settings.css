@@ -389,3 +389,94 @@
     padding: 16px;
   }
 }
+
+/* «Ohne Kategorie» und Verschieben (Ticketliste) */
+.ticket-categories__row--uncategorized {
+  margin-top: 6px;
+  border-style: dashed;
+  background: color-mix(in srgb, var(--muted) 5%, var(--surface));
+}
+
+.ticket-categories__dialog {
+  grid-template-rows: auto;
+  grid-auto-rows: auto;
+  align-content: start;
+  overflow: hidden;
+}
+
+.ticket-categories__dialog > .ticket-categories__tickets {
+  min-height: 0;
+  max-height: 60dvh;
+}
+
+.ticket-categories__dialog-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.ticket-categories__mode button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ticket-categories__move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--primary) 4%, var(--surface));
+}
+
+.ticket-categories__move .ticket-categories__field {
+  flex: 1 1 180px;
+}
+
+.ticket-categories__move .primary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ticket-categories__select-all {
+  display: inline-flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ticket-categories__ticket-pick {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.ticket-categories__ticket-pick input {
+  flex: none;
+  align-self: center;
+}
+
+.ticket-categories__ticket-pick span {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ticket-categories__tickets li.is-selected {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+}

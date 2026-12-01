@@ -475,6 +475,9 @@ const RPCS = {
         },
       ],
       uncategorizedInPeriod: 3,
+      uncategorized: [
+        { departmentId: dept("ict").id, ticketsInPeriod: 3, openInPeriod: 2 },
+      ],
     };
   },
   admin_ticket_category_tickets: () => ({
@@ -489,6 +492,8 @@ const RPCS = {
         resolvedAt: i % 2 ? D.ago((i + 1) * D.DAY) : null,
         statusLabel: i % 2 ? "Gelöst" : "In Bearbeitung",
         statusClosed: i % 2 === 1,
+        categoryId: D.CATEGORIES[0].id,
+        subcategoryId: null,
         subcategoryName: ["Laptop", "Bildschirm & Zubehör", "Drucker"][i],
         requesterName: D.userById(t.requester_id)?.name ?? null,
       })),
