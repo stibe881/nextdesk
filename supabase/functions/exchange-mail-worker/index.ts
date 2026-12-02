@@ -1,5 +1,6 @@
 import { withSupabase } from "@supabase/server";
 import {
+  backfillForwardedDescriptions,
   dispatchOutboundMessage,
   maintenance,
   processInboundMessage,
@@ -10,7 +11,8 @@ type Row = Record<string, unknown>;
 type Action =
   | { action: "processInbound"; ids?: string[] }
   | { action: "dispatchOutbound"; ids: string[] }
-  | { action: "maintenance" };
+  | { action: "maintenance" }
+  | { action: "backfillForwarded"; cursor: string | null };
 
 function response(body: Row, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -52,6 +54,19 @@ function action(value: unknown): Action | null {
   if (!isRecord(value) || typeof value.action !== "string") return null;
   if (value.action === "maintenance" && Object.keys(value).length === 1)
     return { action: "maintenance" };
+  // Einmalige Nachholung weitergeleiteter Mailteile (siehe Funktion).
+  if (
+    value.action === "backfillForwarded" &&
+    Object.keys(value).every((key) => key === "action" || key === "cursor")
+  ) {
+    const cursor = value.cursor;
+    if (cursor === undefined || cursor === null)
+      return { action: "backfillForwarded", cursor: null };
+    return typeof cursor === "string" &&
+      /^[0-9T:.+\- ]{10,40}\|[0-9a-f-]{36}$/iu.test(cursor)
+      ? { action: "backfillForwarded", cursor }
+      : null;
+  }
   if (
     value.action === "processInbound" &&
     Object.keys(value).every((key) => key === "action" || key === "ids")
@@ -92,6 +107,13 @@ const handler = withSupabase(
     if (requested.action === "maintenance") {
       await maintenance(context.supabaseAdmin);
       return response({ data: { action: "maintenance" } }, 202);
+    }
+    if (requested.action === "backfillForwarded") {
+      const result = await backfillForwardedDescriptions(
+        context.supabaseAdmin,
+        requested.cursor,
+      );
+      return response({ data: { action: "backfillForwarded", ...result } });
     }
     let query = context.supabaseAdmin
       .from("mail_messages")

@@ -10,6 +10,7 @@ import {
 } from "./exchange-inline-media.ts";
 import {
   extractSignatureContacts,
+  forwardedHeaderIndex,
   normalizeInboundEmailText,
 } from "./exchange-inbound-text.ts";
 import {
@@ -2093,6 +2094,198 @@ async function recoverProcessedInlineMedia(
   } catch (error) {
     await updateInlineMediaStatus(admin, message, "failed", errorCode(error));
   }
+}
+
+/**
+ * Teil einer weitergeleiteten/zitierten Mail, der in einer bestehenden
+ * Ticketbeschreibung fehlt (früher hat die Signatur-Entfernung ihn
+ * abgeschnitten), oder null, wenn nichts fehlt.
+ */
+export function missingForwardedPart(
+  freshText: string,
+  description: string,
+): string | null {
+  const lines = freshText.split("\n");
+  const index = forwardedHeaderIndex(lines);
+  if (index === null) return null;
+  // Früher fielen «<adresse@…>» weg: ohne Adressen vergleichen, sonst würde
+  // ein bereits vorhandener Kopf doppelt angehängt.
+  const withoutAddresses = (value: string) =>
+    value.replace(/\s*<[^<>\s]+@[^<>\s]+>/gu, "").replace(/[ \t]+/gu, " ");
+  const header = withoutAddresses(lines[index].trim()).trim();
+  if (!header || withoutAddresses(description).includes(header)) return null;
+  const part = lines.slice(index).join("\n").trim();
+  return part || null;
+}
+
+export type ForwardedBackfillResult = {
+  scanned: number;
+  updated: number;
+  unchanged: number;
+  unavailable: number;
+  failed: number;
+  /** Cursor für den nächsten Aufruf (created_at|id), null = fertig. */
+  next: string | null;
+};
+
+const BACKFILL_BATCH = 25;
+
+/**
+ * Einmalige Nachholung: Bei bestehenden Tickets aus E-Mails wird der
+ * weitergeleitete Teil, den die frühere Signatur-Entfernung abgeschnitten hat,
+ * aus der Mail in Exchange neu gelesen und an die Beschreibung angehängt.
+ * Tickets ohne fehlenden Teil bleiben unverändert; gelöschte Mails werden
+ * übersprungen. Jede Ergänzung erscheint im Ticketverlauf.
+ */
+export async function backfillForwardedDescriptions(
+  admin: Admin,
+  cursor: string | null,
+): Promise<ForwardedBackfillResult> {
+  const result: ForwardedBackfillResult = {
+    scanned: 0,
+    updated: 0,
+    unchanged: 0,
+    unavailable: 0,
+    failed: 0,
+    next: null,
+  };
+  let query = admin
+    .from("mail_messages")
+    .select("id, tenant_id, channel_id, graph_message_id, ticket_id, created_at")
+    .eq("direction", "inbound")
+    .eq("kind", "new_ticket")
+    .eq("processing_status", "processed")
+    .not("ticket_id", "is", null)
+    .not("graph_message_id", "is", null)
+    .order("created_at")
+    .order("id")
+    .limit(BACKFILL_BATCH);
+  if (cursor) {
+    const [createdAt, id] = cursor.split("|");
+    query = query.or(
+      `created_at.gt."${createdAt}",and(created_at.eq."${createdAt}",id.gt.${id})`,
+    );
+  }
+  const messages = await query;
+  if (messages.error) throw new Error("backfill_messages_failed");
+  const rows = (messages.data ?? []) as Row[];
+  const channels = new Map<string, Channel | null>();
+  for (const row of rows) {
+    result.scanned += 1;
+    try {
+      const ticket = await admin
+        .from("tickets")
+        .select("id, description, deleted_at")
+        .eq("id", row.ticket_id)
+        .eq("tenant_id", row.tenant_id)
+        .maybeSingle();
+      if (ticket.error) throw new Error("ticket_load_failed");
+      if (!ticket.data || ticket.data.deleted_at) {
+        result.unchanged += 1;
+        continue;
+      }
+      const channelId = String(row.channel_id);
+      if (!channels.has(channelId)) {
+        const loaded = await admin
+          .from("exchange_mail_channels")
+          .select("*")
+          .eq("id", channelId)
+          .eq("tenant_id", row.tenant_id)
+          .maybeSingle();
+        channels.set(
+          channelId,
+          !loaded.error &&
+            loaded.data &&
+            !loaded.data.deleted_at &&
+            loaded.data.status === "active"
+            ? (loaded.data as Channel)
+            : null,
+        );
+      }
+      const channel = channels.get(channelId) ?? null;
+      if (!channel) {
+        result.unavailable += 1;
+        continue;
+      }
+      const mailbox = graphMailboxIdentifier(
+        channel.mailbox_object_id,
+        channel.mailbox_address,
+      );
+      let graph: Row;
+      try {
+        graph = (
+          await graphRequestForChannel<Row>(
+            admin,
+            channel,
+            `/users/${mailbox}/messages/${encodeURIComponent(String(row.graph_message_id))}?$select=uniqueBody,body`,
+            { headers: { Prefer: 'outlook.body-content-type="text"' } },
+          )
+        ).data;
+      } catch {
+        // Mail gelöscht, archiviert oder Postfach nicht erreichbar.
+        result.unavailable += 1;
+        continue;
+      }
+      const description = String(ticket.data.description ?? "");
+      const fresh = normalizeInboundEmailText(
+        inboundBodyContent(graph, false),
+        undefined,
+        { formatCorporateSignature: true },
+      );
+      const part = missingForwardedPart(fresh, description);
+      if (!part) {
+        result.unchanged += 1;
+        continue;
+      }
+      const inline = await admin
+        .from("ticket_attachments")
+        .select("id, inline_content_id")
+        .eq("ticket_id", ticket.data.id)
+        .not("inline_content_id", "is", null);
+      if (inline.error) throw new Error("attachments_load_failed");
+      const byContentId = new Map<string, string>();
+      for (const attachment of (inline.data ?? []) as Row[]) {
+        const contentId = normalizeInlineContentId(attachment.inline_content_id);
+        if (contentId) byContentId.set(contentId, String(attachment.id));
+      }
+      const resolved = resolveInboundInlineMarkers(
+        prepareInboundBodyWithInlineMarkers(part, [...byContentId.keys()]),
+        byContentId,
+      ).trim();
+      if (!resolved) {
+        result.unchanged += 1;
+        continue;
+      }
+      const next = `${description.trimEnd()}\n\n${resolved}`.slice(0, 50_000);
+      const updated = await admin
+        .from("tickets")
+        .update({ description: next })
+        .eq("id", ticket.data.id)
+        .eq("tenant_id", row.tenant_id)
+        .eq("description", description)
+        .select("id");
+      if (updated.error) throw new Error("ticket_update_failed");
+      if (!updated.data?.length) {
+        result.unchanged += 1;
+        continue;
+      }
+      await admin.from("ticket_events").insert({
+        ticket_id: ticket.data.id,
+        actor_id: null,
+        event_type: "ticket.description_completed",
+        payload: { source: "forwarded_mail_backfill" },
+      });
+      result.updated += 1;
+    } catch {
+      result.failed += 1;
+    }
+  }
+  const last = rows.at(-1);
+  result.next =
+    rows.length === BACKFILL_BATCH && last
+      ? `${String(last.created_at)}|${String(last.id)}`
+      : null;
+  return result;
 }
 
 const FORWARD_DATE = new Intl.DateTimeFormat("de-CH", {

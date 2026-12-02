@@ -2495,6 +2495,8 @@ function eventLabel(
     "ticket.updated": "Ticket aktualisiert",
     "ticket.closed": "Ticket abgeschlossen",
     "ticket.category_changed": "Kategorie aktualisiert",
+    "ticket.description_completed":
+      "Beschreibung ergänzt (weitergeleitete Mail nachgetragen)",
     "ticket.support_level_changed":
       "Supportstufe gewechselt (mit Übergabenotiz)",
     "ticket.phishing_suspicion": "Spam-/Phishing-Verdacht gemeldet",
