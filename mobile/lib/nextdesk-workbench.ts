@@ -1,4 +1,5 @@
 import { loadCurrentTenant, requireNextDesk } from "@/lib/nextdesk-client";
+import { isHttpResponse } from "@/lib/http-response";
 
 export type WorkbenchErrorCode =
   | "authentication_required"
@@ -195,7 +196,7 @@ async function errorFromInvoke(
     typeof error === "object" && error !== null && "context" in error
       ? (error as { context?: unknown }).context
       : undefined;
-  if (!(context instanceof Response)) return null;
+  if (!isHttpResponse(context)) return null;
   const payload = await context
     .clone()
     .json()

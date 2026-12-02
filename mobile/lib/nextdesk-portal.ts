@@ -1,10 +1,8 @@
 import { loadCurrentTenant, requireNextDesk } from "@/lib/nextdesk-client";
+import { isHttpResponse } from "@/lib/http-response";
 
 export type IncidentStatus =
-  | "investigating"
-  | "identified"
-  | "monitoring"
-  | "resolved";
+  "investigating" | "identified" | "monitoring" | "resolved";
 
 export type PortalIncidentNotice = {
   id: string;
@@ -254,7 +252,7 @@ async function errorFromInvoke(
     typeof error === "object" && error !== null && "context" in error
       ? (error as { context?: unknown }).context
       : undefined;
-  if (!(context instanceof Response)) return null;
+  if (!isHttpResponse(context)) return null;
   const payload = await context
     .clone()
     .json()
@@ -265,8 +263,7 @@ async function errorFromInvoke(
 async function invokeTenantFunction<T>(
   functionName: "agent-workbench" | "requester-portal",
   action:
-    | AgentWorkbenchActionWithoutTenant
-    | RequesterPortalActionWithoutTenant,
+    AgentWorkbenchActionWithoutTenant | RequesterPortalActionWithoutTenant,
 ): Promise<T> {
   // `loadCurrentTenant` resolves the authenticated person's selected, active
   // tenant. The Edge Function repeats membership and permission checks.

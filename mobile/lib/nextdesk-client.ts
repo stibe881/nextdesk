@@ -21,6 +21,7 @@ import {
   NextDeskRequestError,
   nextDeskErrorMessage,
 } from "@/lib/nextdesk-error-messages";
+import { isHttpResponse } from "@/lib/http-response";
 
 type TenantContextInvalidationListener = (message: string) => void;
 const tenantContextInvalidationListeners =
@@ -683,7 +684,7 @@ export async function invokeNextDesk<T>(
       typeof error === "object" && error !== null && "context" in error
         ? (error as { context?: unknown }).context
         : undefined;
-    if (context instanceof Response) {
+    if (isHttpResponse(context)) {
       const payload: unknown = await context
         .clone()
         .json()

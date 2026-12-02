@@ -6,6 +6,7 @@ import {
 import type { MobileTicket } from "@/lib/nextdesk-tickets";
 import { tn } from "./formality";
 import { parseMergePreview, type MergePreview } from "./ticket-merge-preview";
+import { isHttpResponse } from "@/lib/http-response";
 
 export function followUpTitle(ticket: MobileTicket): string {
   return (
@@ -38,7 +39,7 @@ async function deleteErrorMessage(error: unknown): Promise<string> {
     typeof error === "object" && error !== null && "context" in error
       ? (error as { context?: unknown }).context
       : undefined;
-  if (context instanceof Response) {
+  if (isHttpResponse(context)) {
     const payload: unknown = await context
       .clone()
       .json()

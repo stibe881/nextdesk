@@ -589,6 +589,7 @@ Mehr dazu unter «Weitere Aktionen im Ticket».
 1. Öffnen Sie das Ticket, dessen SLA verletzt wurde.
 2. Tragen Sie die **Ursache der SLA-Verletzung** ein. Beim Abschluss geht das auch direkt im Bestätigungsfeld.
 3. Erst danach lässt sich das Ticket lösen oder schliessen (auch bei der Sammelaktion).
+4. In der App fragt nextDesk beim Lösen oder Schliessen direkt nach der Ursache. Wählen Sie den Hauptgrund und tippen Sie auf **Speichern und «Gelöst»**.
 
 Mehr dazu unter «An Drittanbieter übergeben».
 
