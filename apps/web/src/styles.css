@@ -23518,8 +23518,10 @@ html body form:has(> .fk-layout) {
   gap: 14px;
 }
 
+/* Feste Bildgrösse: lange Artikelnamen dürfen das Bild nicht zusammendrücken. */
 .inventory__article .inventory__item-image {
-  min-width: 0;
+  flex: 0 0 64px;
+  width: 64px;
 }
 
 .inventory__article .inventory__item-image img,
@@ -23527,6 +23529,7 @@ html body form:has(> .fk-layout) {
   width: 64px;
   height: 64px;
   border-radius: 10px;
+  object-fit: cover;
 }
 
 .inventory__article-copy {
