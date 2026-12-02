@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { ticketSlaTargets } from "../lib/ticket-sla-model";
+import {
+  firstResponseOverdue,
+  ticketSlaTargets,
+} from "../lib/ticket-sla-model";
 
 const base = {
   responseDueAt: null,
@@ -56,5 +59,38 @@ describe("ticketSlaTargets", () => {
 
   it("returns nothing without deadlines", () => {
     expect(ticketSlaTargets(base)).toEqual([]);
+  });
+});
+
+describe("firstResponseOverdue", () => {
+  const now = Date.parse("2026-12-02T12:00:00Z");
+  it("asks only when the deadline passed without a first response", () => {
+    expect(
+      firstResponseOverdue(
+        { responseDueAt: "2026-12-01T12:00:00Z", firstRespondedAt: null },
+        now,
+      ),
+    ).toBe(true);
+    expect(
+      firstResponseOverdue(
+        {
+          responseDueAt: "2026-12-01T12:00:00Z",
+          firstRespondedAt: "2026-12-01T13:00:00Z",
+        },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      firstResponseOverdue(
+        { responseDueAt: "2026-12-03T12:00:00Z", firstRespondedAt: null },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      firstResponseOverdue(
+        { responseDueAt: null, firstRespondedAt: null },
+        now,
+      ),
+    ).toBe(false);
   });
 });

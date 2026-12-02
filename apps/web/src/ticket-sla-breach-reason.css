@@ -106,3 +106,14 @@
   font-size: 0.84rem;
   line-height: 1.4;
 }
+
+/* Eigenes Fenster direkt nach der verspäteten ersten Antwort / Übernahme. */
+.sla-breach-reason-dialog {
+  max-width: 560px;
+  padding: 0;
+}
+.sla-breach-reason-dialog .sla-breach-reason {
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+}

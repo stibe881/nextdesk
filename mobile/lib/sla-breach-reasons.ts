@@ -46,6 +46,8 @@ export async function recordSlaBreachReason(input: {
   ticketId: string;
   reasonCode: SlaBreachReasonCode;
   note: string;
+  /** Nur diese Ziele (sonst alle offenen Verletzungen). */
+  kinds?: ("response" | "resolution")[];
 }): Promise<void> {
   await invokeNextDesk<unknown>("sla-breach-reasons", {
     type: "record",
@@ -53,6 +55,7 @@ export async function recordSlaBreachReason(input: {
     ticketId: input.ticketId,
     reasonCode: input.reasonCode,
     note: input.note.trim() || null,
+    ...(input.kinds?.length ? { kinds: input.kinds } : {}),
   });
 }
 

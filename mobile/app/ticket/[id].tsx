@@ -138,6 +138,7 @@ import {
 } from "@/lib/ticket-presence";
 import { NextDeskRequestError } from "@/lib/nextdesk-error-messages";
 import { SLA_BREACH_REASON_REQUIRED } from "@/lib/sla-breach-reasons";
+import { firstResponseOverdue } from "@/lib/ticket-sla-model";
 import { SlaBreachReasonSheet } from "@/components/sla-breach-reason-sheet";
 import { TicketSlaTargets } from "@/components/ticket-sla-targets";
 import {
@@ -388,6 +389,8 @@ export default function TicketDetailScreen() {
   const [savingCategory, setSavingCategory] = useState(false);
   // Vor dem Lösen fehlt die Ursache einer SLA-Verletzung: erst erfassen,
   // dann den Statuswechsel wiederholen.
+  // Nach der verspäteten ersten Antwort bzw. Übernahme (mit «Später»).
+  const [responseReasonOpen, setResponseReasonOpen] = useState(false);
   const [slaReasonFor, setSlaReasonFor] = useState<{
     key: string;
     label: string;
@@ -1089,6 +1092,8 @@ export default function TicketDetailScreen() {
     setError("");
     setManualAgentAssignmentError("");
     try {
+      const askForResponseReason =
+        assignment.userId === currentUserId && firstResponseOverdue(ticket);
       await assignTicketAgent(tenant.id, ticket.id, assignment.userId);
       setPendingAgentAssignment(null);
       setManualAgentAssignment(null);
@@ -1100,6 +1105,7 @@ export default function TicketDetailScreen() {
       ]);
       setMessage(`${displayName} wurde zugewiesen.`);
       hapticSuccess();
+      if (askForResponseReason) setResponseReasonOpen(true);
     } catch (nextError) {
       const assignmentError =
         nextError instanceof Error
@@ -1926,6 +1932,8 @@ export default function TicketDetailScreen() {
         ticket.id,
         commentVisibility,
       );
+      const askForResponseReason =
+        commentVisibility === "external" && firstResponseOverdue(ticket);
       await addMobileTicketComment({
         tenantId: tenant.id,
         ticketId: ticket.id,
@@ -1959,6 +1967,7 @@ export default function TicketDetailScreen() {
       await loadTicketAttachments();
       setMessage("Nachricht wurde erfolgreich veröffentlicht.");
       hapticSuccess();
+      if (askForResponseReason) setResponseReasonOpen(true);
     } catch (nextError) {
       hapticError();
       setError(
@@ -5524,6 +5533,21 @@ export default function TicketDetailScreen() {
           </View>
         </Modal>
 
+        {ticket && tenant ? (
+          <SlaBreachReasonSheet
+            mode="response"
+            onCancel={() => setResponseReasonOpen(false)}
+            onSaved={() => {
+              setResponseReasonOpen(false);
+              setMessage("Ursache der SLA-Verletzung gespeichert.");
+              void load(false);
+            }}
+            statusLabel=""
+            tenantId={tenant.id}
+            ticketId={ticket.id}
+            visible={responseReasonOpen && slaReasonFor === null}
+          />
+        ) : null}
         {ticket && tenant ? (
           <SlaBreachReasonSheet
             onCancel={() => setSlaReasonFor(null)}

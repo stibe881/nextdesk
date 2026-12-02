@@ -588,8 +588,16 @@ Mehr dazu unter «Weitere Aktionen im Ticket».
 
 1. Öffnen Sie das Ticket, dessen SLA verletzt wurde.
 2. Lesen Sie im Feld **Ursache der SLA-Verletzung**, welches Ziel wann fällig war und was bis dahin geschah (Zuweisung, Teamwechsel, erste Antwort), und tragen Sie die Ursache ein. Beim Abschluss geht das auch direkt im Bestätigungsfeld.
-3. Erst danach lässt sich das Ticket lösen oder schliessen (auch bei der Sammelaktion).
-4. In der App fragt nextDesk beim Lösen oder Schliessen direkt nach der Ursache. Wählen Sie den Hauptgrund und tippen Sie auf **Speichern und «Gelöst»**.
+3. War die Erstreaktion verspätet, fragt nextDesk direkt nach dem Senden der ersten Antwort (oder wenn Sie das Ticket nach Ablauf der Frist übernehmen) nach der Ursache. Die Antwort ist dann schon gesendet; mit **Später** schliessen Sie die Frage.
+4. Spätestens beim Lösen oder Schliessen ist die Ursache Pflicht (auch bei der Sammelaktion). In der App erscheint die Frage direkt; wählen Sie den Hauptgrund und tippen Sie auf **Speichern und «Gelöst»**.
+
+Mehr dazu unter «An Drittanbieter übergeben».
+
+### Wie trage ich fehlende Ursachen von SLA-Verletzungen nach?
+
+1. Öffnen Sie **Teamführung → SLA-Ursachen** und wählen Sie den Monat.
+2. Unter **Ohne Ursache** stehen pro Abteilung die Tickets, bei denen die Ursache noch fehlt, mit Ziel, Frist und zuständiger Person.
+3. Klicken Sie auf die Ticketnummer und erfassen Sie die Ursache im Ticket.
 
 Mehr dazu unter «An Drittanbieter übergeben».
 
@@ -3453,10 +3461,13 @@ verwalten** hat, erfasst sie in den Mandanteneinstellungen unter
 SLA-Automatisierung (siehe Administrationshandbuch); sonst wenden Sie sich an
 die Mandantenadministration.
 
-Wird eine SLA verletzt, erfassen Sie die **Ursache der SLA-Verletzung**. Das
-ist Pflicht: Ein Ticket mit verletzter SLA lässt sich erst **lösen oder
+Wird eine SLA verletzt, erfassen Sie die **Ursache der SLA-Verletzung**. War
+die Erstreaktion verspätet, fragt nextDesk gleich nach dem Senden der ersten
+Antwort bzw. nach der Übernahme danach (mit **Später** aufschiebbar). Pflicht
+ist sie spätestens beim Lösen: Ein Ticket mit verletzter SLA lässt sich erst **lösen oder
 schliessen**, wenn die Ursache erfasst ist (auch bei der Sammelaktion). Beim
-Abschluss kann sie direkt im Bestätigungsfeld eingetragen werden.
+Abschluss kann sie direkt im Bestätigungsfeld eingetragen werden. In der
+Teamführung zeigt **SLA-Ursachen** unter **Ohne Ursache**, wo sie noch fehlt.
 
 ### SLA-Pause in wartenden Status
 

@@ -125,3 +125,13 @@ export function ticketSlaTargets(
   }
   return targets;
 }
+
+/** Erstreaktion verpasst und noch keine Antwort (vor dem Senden geprüft). */
+export function firstResponseOverdue(
+  ticket: { responseDueAt: string | null; firstRespondedAt: string | null },
+  now: number = Date.now(),
+): boolean {
+  if (ticket.firstRespondedAt) return false;
+  const due = ticket.responseDueAt ? Date.parse(ticket.responseDueAt) : NaN;
+  return Number.isFinite(due) && due < now;
+}

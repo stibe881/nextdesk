@@ -348,7 +348,9 @@ export function TeamSupervision({
           {view === "kudos" ? (
             <KudosBoard onOpenTicket={onOpenTicket} tenantId={tenantId} />
           ) : null}
-          {view === "sla" ? <SlaBreachCauses tenantId={tenantId} /> : null}
+          {view === "sla" ? (
+            <SlaBreachCauses onOpenTicket={onOpenTicket} tenantId={tenantId} />
+          ) : null}
           {view === "report" ? <MonthlyReport tenantId={tenantId} /> : null}
         </>
       ) : null}
