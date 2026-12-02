@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  locationCodeRange,
   parseInventoryWorkspace,
+  parseMutationReceipt,
+  parseLocationCodes,
   parseSourceReservationRules,
 } from "./inventory";
 
@@ -65,7 +68,9 @@ const workspace = {
 describe("parseInventoryWorkspace", () => {
   it("liest das Recht zum Ausbuchen und bleibt mit älteren Servern verträglich", () => {
     // Ältere Server senden canIssue nicht: dann darf niemand von Hand ausbuchen.
-    expect(parseInventoryWorkspace(workspace)?.permissions.canIssue).toBe(false);
+    expect(parseInventoryWorkspace(workspace)?.permissions.canIssue).toBe(
+      false,
+    );
     expect(
       parseInventoryWorkspace({
         data: {
@@ -274,6 +279,43 @@ describe("parseSourceReservationRules", () => {
           currentReservations: [],
         },
       }),
+    ).toBeNull();
+  });
+});
+
+describe("Lagerplätze mehrfach erfassen", () => {
+  it("liest eine Liste ohne Leerzeilen und Doppelte", () => {
+    expect(
+      parseLocationCodes("WSICT.01.01\n\nwsict.01.01, WSICT.01.02;bad code\n"),
+    ).toEqual({ codes: ["WSICT.01.01", "WSICT.01.02"], invalid: ["bad code"] });
+  });
+
+  it("erzeugt einen Bereich mit führenden Nullen", () => {
+    expect(locationCodeRange("WSICT.01.", "01", "03")).toEqual([
+      "WSICT.01.01",
+      "WSICT.01.02",
+      "WSICT.01.03",
+    ]);
+    expect(locationCodeRange("A", "9", "11")).toEqual(["A9", "A10", "A11"]);
+    expect(locationCodeRange("A", "5", "2")).toEqual([]);
+    expect(locationCodeRange("A", "1", "500")).toEqual([]);
+  });
+});
+
+describe("Quittung einer Lagerbuchung", () => {
+  const id = "00000000-0000-4000-8000-0000000000aa";
+  it("akzeptiert den Wareneingang auf einen Platzbereich", () => {
+    expect(
+      parseMutationReceipt({
+        data: { accepted: true, id, area: "GL01.01.01–04" },
+      }),
+    ).toEqual({ accepted: true, id });
+    expect(parseMutationReceipt({ data: { accepted: true, id } })).toEqual({
+      accepted: true,
+      id,
+    });
+    expect(
+      parseMutationReceipt({ data: { accepted: true, id, other: 1 } }),
     ).toBeNull();
   });
 });

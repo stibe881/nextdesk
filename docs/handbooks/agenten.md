@@ -1406,6 +1406,15 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
+### Wie drucke ich Etiketten mit dem Brother QL-820NWB?
+
+1. Wähle die Einträge aus und klicke auf **Etiketten drucken** (Assets, Lagerartikel oder Lagerorte).
+2. Wähle unter **Format** in der Gruppe «Brother QL-820NWB (DK-Rollen)» die eingelegte Rolle, z. B. **DK-11209 (62 × 29 mm)**.
+3. Klicke auf **Drucken / als PDF** und wähle im Druckdialog den Brother QL-820NWB.
+4. Stelle das Papierformat der Rolle ein (z. B. «62mm x 29mm»), Ränder «Keine» und bei DK-11208 und DK-11204 Querformat. Der Hinweis unter dem Format nennt die Einstellung.
+
+Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
+
 ### Wie buche ich Ware ein?
 
 1. Öffne **Lager → Artikel**.
@@ -1476,9 +1485,19 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 2. Klicke in der Karte des Lagers auf **Lagerplatz**.
 3. Gib den **Lagerplatz** ein, z. B. «WSICT.01.02». Er steht später auf der Etikette.
 4. Trage bei Bedarf eine **Bemerkung** ein. Die Bemerkung dient nur als Notiz und erscheint weder auf Etiketten noch in Auswahllisten.
-5. Klicke auf **Lagerplatz erfassen**. Das Formular bleibt offen, damit du weitere Plätze erfassen kannst; mit **Fertig** schliesst du es.
+5. Klicke auf **Lagerplatz erfassen**. Das Formular bleibt offen, damit du weitere Plätze erfassen kannst; mit **Schliessen** schliesst du es (bereits erfasste Plätze bleiben). Steht noch etwas im Formular, heisst der Knopf **Abbrechen** und verwirft die Eingabe.
 
 Die Lagerplätze stehen als Liste in der Karte ihres Lagers, sortiert nach Code. Mit **Bestand** siehst du die Artikel an einem Lagerplatz. Plätze ohne Lager stehen in der Karte «Ohne Lager»; mit dem Stift ordnest du sie einem Lager zu.
+
+Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
+
+### Wie erfasse ich mehrere Lagerplätze auf einmal?
+
+1. Öffne **Lager → Lagerorte** und klicke in der Karte des Lagers auf **Lagerplatz**.
+2. Wähle oben **Mehrere auf einmal**.
+3. Trage unter **Lagerplätze** einen Code pro Zeile ein, oder erzeuge unter **Bereich erzeugen** eine Reihe: Präfix (z. B. «WSICT.03.»), von «01» bis «12», dann **Übernehmen**.
+4. Trage bei Bedarf eine **Bemerkung** ein; sie gilt für alle Plätze.
+5. Klicke auf **… Lagerplätze erfassen**. Plätze, die nicht erfasst werden konnten (z. B. weil der Code schon existiert), bleiben in der Liste stehen.
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
@@ -3904,7 +3923,8 @@ Android-App.
 **Etiketten drucken** wie bei den Assets: In der Artikelliste wählst du Artikel
 mit **Für Etikett auswählen** (oder **Alle sichtbaren**) und drucken mit
 **Etiketten drucken** Etiketten mit QR-Code, Bezeichnung, Artikelnummer und
-Lagerort (Bogenformate oder Etikettendrucker). Der QR-Code enthält einen
+Lagerort (A4-Bögen von Avery oder Rollen des Etikettendruckers Brother
+QL-820NWB: DK-11209, DK-22205, DK-11208, DK-11204, DK-11202). Der QR-Code enthält einen
 Web-Link: Er öffnet den Artikel im Lager von nextDesk. Im Druckdialog legst du
 unter **Anzahl Etiketten** fest, wie viele Etiketten pro Artikel gedruckt
 werden (z. B. 10 gleiche Etiketten für ein Fach). Die Scan-Funktion der
@@ -3926,9 +3946,11 @@ Mit **Löschen** im Formular entfernst du einen Artikel endgültig (auch aus dem
 Shop). Hat er schon Bewegungen oder Reservationen, lässt er sich nicht löschen;
 nextDesk bietet dann an, ihn zu **archivieren**.
 
-Unter **Lagerorte** steht jedes Lager als eigene Karte mit Standort und Anzahl Lagerplätze; darin sind die Lagerplätze als Liste aufgeführt, sortiert nach Code. **Lager erfassen** (oben rechts) legt ein neues Lager an, **Lagerplatz** in der Karte einen neuen Platz in diesem Lager. **Bestand** zeigt die Artikel an einem Lagerplatz.
+Unter **Lagerorte** steht jedes Lager als eigene Karte mit Standort und Anzahl Lagerplätze; darin sind die Lagerplätze als Liste aufgeführt, sortiert nach Code. **Lager erfassen** (oben rechts) legt ein neues Lager an, **Lagerplatz** in der Karte einen neuen Platz in diesem Lager; mit **Mehrere auf einmal** erfasst du eine ganze Liste oder einen Bereich wie «WSICT.03.01» bis «WSICT.03.12» in einem Schritt. **Bestand** zeigt die Artikel an einem Lagerplatz.
 
 ![Lager als Karten mit ihren Lagerplätzen](images/ag-lagerorte.jpg)
+
+![Mehrere Lagerplätze auf einmal erfassen](images/ag-lagerplaetze-mehrere.jpg)
 
 Unter **Lagerorte** änderst du Lagerort, Lager und Bemerkung mit dem Stift
 (**Bearbeiten**). Mit dem Papierkorb (**Löschen**) steht ein Lagerort nicht

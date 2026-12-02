@@ -874,11 +874,15 @@ export function parseSourceReservationRules(
   };
 }
 
-function parseMutationReceipt(value: unknown): InventoryMutationReceipt | null {
+export function parseMutationReceipt(
+  value: unknown,
+): InventoryMutationReceipt | null {
   if (
     !isRecord(value) ||
     !isRecord(value.data) ||
-    !hasOnlyKeys(value.data, ["accepted", "id"])
+    // «area»: Wareneingang auf einen Platzbereich (z. B. «GL01.01.01–04»).
+    !hasOnlyKeys(value.data, ["accepted", "id", "area"]) ||
+    (value.data.area !== undefined && typeof value.data.area !== "string")
   )
     return null;
   return value.data.accepted === true && isUuid(value.data.id)
@@ -1492,9 +1496,14 @@ export function Inventory({
         if (error) throw error;
         const receipt = parseMutationReceipt(data);
         if (!receipt) {
-          throw new Error(
-            "Die Lagerantwort hat keinen bestätigten Vorgang enthalten.",
+          // Der Server hat erfolgreich geantwortet: Liste trotzdem neu laden,
+          // damit niemand die Buchung wiederholt und doppelt bucht.
+          await load();
+          setMessageKind("error");
+          setMessage(
+            "Die Aktion wurde ausgeführt, die Bestätigung war aber unvollständig. Bitte den Bestand prüfen und die Aktion nicht wiederholen.",
           );
+          return null;
         }
 
         const refreshed = await load();
@@ -2732,9 +2741,7 @@ async function uploadInventoryItemImageFile(
     throw new Error("Die Verbindung zu nextDesk ist nicht konfiguriert.");
   }
   const contentType = file.type.trim().toLowerCase() as
-    | "image/jpeg"
-    | "image/png"
-    | "image/webp";
+    "image/jpeg" | "image/png" | "image/webp";
   const { data: createData, error: createError } =
     await supabase.functions.invoke<unknown>("inventory", {
       body: {
@@ -4325,8 +4332,7 @@ function SourceReservationRuleForm({
             <select
               onChange={(event) => {
                 const nextSourceKind = event.target.value as
-                  | "event_space_equipment"
-                  | "onboarding_template_task";
+                  "event_space_equipment" | "onboarding_template_task";
                 setSourceKind(nextSourceKind);
               }}
               value={selectedSourceKind}
@@ -4735,6 +4741,54 @@ function InventoryActiveCountList({
   );
 }
 
+/** Gültiger Lagerplatz-Code (wie in der Edge Function inventory). */
+const LOCATION_CODE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
+
+/**
+ * Codes aus einer Liste (ein Code pro Zeile, auch Komma/Semikolon): ohne
+ * Leerzeilen und Doppelte (Gross/Klein egal), mit den ungültigen getrennt.
+ */
+export function parseLocationCodes(text: string): {
+  codes: string[];
+  invalid: string[];
+} {
+  const seen = new Set<string>();
+  const codes: string[] = [];
+  const invalid: string[] = [];
+  for (const raw of text.split(/[\n,;]+/u)) {
+    const code = raw.trim();
+    if (!code) continue;
+    const key = code.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (LOCATION_CODE.test(code)) codes.push(code);
+    else invalid.push(code);
+  }
+  return { codes, invalid };
+}
+
+/**
+ * Bereich «Präfix + Nummer», z. B. «WSICT.01.» von «01» bis «12» →
+ * WSICT.01.01 … WSICT.01.12. Die Stellenzahl von «von» bleibt erhalten.
+ * Höchstens 200 Plätze.
+ */
+export function locationCodeRange(
+  prefix: string,
+  from: string,
+  to: string,
+): string[] {
+  if (!/^\d{1,6}$/u.test(from) || !/^\d{1,6}$/u.test(to)) return [];
+  const start = Number(from);
+  const end = Number(to);
+  if (end < start || end - start >= 200) return [];
+  const width = from.length;
+  const codes: string[] = [];
+  for (let number = start; number <= end; number += 1) {
+    codes.push(`${prefix.trim()}${String(number).padStart(width, "0")}`);
+  }
+  return codes;
+}
+
 function InventoryLocationCreateForm({
   onCancel,
   onChanged,
@@ -4746,40 +4800,84 @@ function InventoryLocationCreateForm({
   tenantId: string;
   warehouseId: string | null;
 }) {
+  const [mode, setMode] = useState<"single" | "multiple">("single");
   const [place, setPlace] = useState("");
+  const [list, setList] = useState("");
+  const [rangePrefix, setRangePrefix] = useState("");
+  const [rangeFrom, setRangeFrom] = useState("01");
+  const [rangeTo, setRangeTo] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [result, setResult] = useState<{
+    created: string[];
+    failed: string[];
+  } | null>(null);
   const clientRequest = useClientRequestId(
     tenantId,
     `location-create-${warehouseId ?? "none"}`,
   );
-  const complete = place.trim().length > 0;
+  const parsed = useMemo(() => parseLocationCodes(list), [list]);
+  const range = locationCodeRange(rangePrefix, rangeFrom, rangeTo);
+  const codes =
+    mode === "single" ? [place.trim()].filter(Boolean) : parsed.codes;
+  const complete =
+    codes.length > 0 && (mode === "single" || parsed.invalid.length === 0);
+  const dirty = place.trim() !== "" || list.trim() !== "" || note.trim() !== "";
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!complete || saving) return;
-    setSaving(true);
+  const create = async (code: string, message: string) => {
     const saved = await onChanged(
       {
         type: "manageLocation",
         tenantId,
         operation: "create",
         values: {
-          code: place.trim(),
+          code,
           ...(note.trim() ? { note: note.trim() } : {}),
           ...(warehouseId ? { warehouseId } : {}),
         },
         clientRequestId: clientRequest.requestId(),
       },
-      "Der Lagerplatz wurde erfasst.",
+      message,
     );
-    setSaving(false);
-    if (saved) {
-      // Offen lassen: mehrere Plätze nacheinander erfassen.
-      clientRequest.discard();
-      setPlace("");
-      setNote("");
+    // Jeder Platz ist eine eigene Anfrage mit eigener Kennung.
+    if (saved) clientRequest.discard();
+    return saved !== null;
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!complete || saving) return;
+    setSaving(true);
+    setResult(null);
+    if (mode === "single") {
+      const saved = await create(codes[0]!, "Der Lagerplatz wurde erfasst.");
+      setSaving(false);
+      if (saved) {
+        // Offen lassen: mehrere Plätze nacheinander erfassen.
+        setPlace("");
+        setNote("");
+      }
+      return;
     }
+    const created: string[] = [];
+    const failed: string[] = [];
+    for (const [index, code] of codes.entries()) {
+      setProgress(`${index + 1} von ${codes.length} …`);
+      const saved = await create(
+        code,
+        index === codes.length - 1
+          ? `${created.length + 1} ${created.length === 0 ? "Lagerplatz wurde" : "Lagerplätze wurden"} erfasst.`
+          : `Lagerplatz «${code}» erfasst.`,
+      );
+      (saved ? created : failed).push(code);
+    }
+    setProgress("");
+    setSaving(false);
+    setResult({ created, failed });
+    // Nur die nicht erfassten Codes bleiben zum Korrigieren stehen.
+    setList(failed.join("\n"));
+    if (failed.length === 0) setNote("");
   };
 
   return (
@@ -4788,40 +4886,168 @@ function InventoryLocationCreateForm({
       onChange={clientRequest.discard}
       onSubmit={(event) => void submit(event)}
     >
-      <FormGrid cols={2}>
-        <FormField
-          hint="Buchstaben, Ziffern, Punkt, Binde- und Unterstrich, z. B. WSICT.01.02. Er steht auf der Etikette."
-          label="Lagerplatz"
-          required
+      <div
+        aria-label="Erfassungsart"
+        className="segmented inventory__location-mode"
+        role="group"
+      >
+        <button
+          aria-pressed={mode === "single"}
+          className={mode === "single" ? "selected" : undefined}
+          disabled={saving}
+          onClick={() => setMode("single")}
+          type="button"
         >
-          <input
-            autoComplete="off"
-            autoFocus
-            onChange={(event) => setPlace(event.target.value)}
+          Einzeln
+        </button>
+        <button
+          aria-pressed={mode === "multiple"}
+          className={mode === "multiple" ? "selected" : undefined}
+          disabled={saving}
+          onClick={() => setMode("multiple")}
+          type="button"
+        >
+          Mehrere auf einmal
+        </button>
+      </div>
+      {mode === "single" ? (
+        <FormGrid cols={2}>
+          <FormField
+            hint="Buchstaben, Ziffern, Punkt, Binde- und Unterstrich, z. B. WSICT.01.02. Er steht auf der Etikette."
+            label="Lagerplatz"
             required
-            value={place}
-          />
-        </FormField>
-        <FormField label="Bemerkung" optional>
-          <input
-            autoComplete="off"
-            maxLength={500}
-            onChange={(event) => setNote(event.target.value)}
-            value={note}
-          />
-        </FormField>
-      </FormGrid>
+          >
+            <input
+              autoComplete="off"
+              autoFocus
+              onChange={(event) => setPlace(event.target.value)}
+              required
+              value={place}
+            />
+          </FormField>
+          <FormField label="Bemerkung" optional>
+            <input
+              autoComplete="off"
+              maxLength={500}
+              onChange={(event) => setNote(event.target.value)}
+              value={note}
+            />
+          </FormField>
+        </FormGrid>
+      ) : (
+        <>
+          <div className="inventory__location-range">
+            <FormField
+              hint="Erzeugt z. B. WSICT.01.01 bis WSICT.01.12 und fügt sie der Liste an."
+              label="Bereich erzeugen"
+              optional
+            >
+              <span className="inventory__location-range-fields">
+                <input
+                  aria-label="Präfix"
+                  autoComplete="off"
+                  onChange={(event) => setRangePrefix(event.target.value)}
+                  placeholder="Präfix, z. B. WSICT.01."
+                  value={rangePrefix}
+                />
+                <input
+                  aria-label="Von"
+                  inputMode="numeric"
+                  onChange={(event) => setRangeFrom(event.target.value)}
+                  placeholder="von"
+                  value={rangeFrom}
+                />
+                <input
+                  aria-label="Bis"
+                  inputMode="numeric"
+                  onChange={(event) => setRangeTo(event.target.value)}
+                  placeholder="bis"
+                  value={rangeTo}
+                />
+                <button
+                  className="secondary-button"
+                  disabled={range.length === 0 || saving}
+                  onClick={() => {
+                    setList((current) =>
+                      [current.trim(), ...range].filter(Boolean).join("\n"),
+                    );
+                    setRangeTo("");
+                  }}
+                  type="button"
+                >
+                  {range.length > 0
+                    ? `${range.length} übernehmen`
+                    : "Übernehmen"}
+                </button>
+              </span>
+            </FormField>
+          </div>
+          <FormGrid cols={2}>
+            <FormField
+              hint={
+                parsed.invalid.length > 0
+                  ? `Ungültig: ${parsed.invalid.join(", ")} – erlaubt sind Buchstaben, Ziffern, Punkt, Binde- und Unterstrich.`
+                  : `Ein Code pro Zeile. ${parsed.codes.length} ${parsed.codes.length === 1 ? "Lagerplatz" : "Lagerplätze"} erkannt; doppelte werden nur einmal erfasst.`
+              }
+              label="Lagerplätze"
+              required
+            >
+              <textarea
+                autoFocus
+                onChange={(event) => setList(event.target.value)}
+                placeholder={"WSICT.01.01\nWSICT.01.02\nWSICT.01.03"}
+                rows={6}
+                value={list}
+              />
+            </FormField>
+            <FormField
+              hint="Gilt für alle erfassten Plätze."
+              label="Bemerkung"
+              optional
+            >
+              <input
+                autoComplete="off"
+                maxLength={500}
+                onChange={(event) => setNote(event.target.value)}
+                value={note}
+              />
+            </FormField>
+          </FormGrid>
+        </>
+      )}
+      {result ? (
+        <p className={result.failed.length ? "error" : "success"} role="status">
+          {result.created.length}{" "}
+          {result.created.length === 1 ? "Lagerplatz" : "Lagerplätze"} erfasst
+          {result.failed.length
+            ? `; nicht erfasst: ${result.failed.join(", ")} (z. B. Code schon vorhanden). Diese Codes stehen weiter in der Liste.`
+            : "."}
+        </p>
+      ) : null}
       <div className="inventory__location-actions">
         <button
           className="secondary-button"
           disabled={saving}
           onClick={onCancel}
+          title={
+            dirty
+              ? "Eingaben verwerfen und Formular schliessen"
+              : "Formular schliessen; erfasste Lagerplätze bleiben erhalten"
+          }
           type="button"
         >
-          Fertig
+          {dirty ? "Abbrechen" : "Schliessen"}
         </button>
         <button disabled={!complete || saving} type="submit">
-          {saving ? "Wird erfasst …" : "Lagerplatz erfassen"}
+          {saving
+            ? mode === "multiple"
+              ? `Wird erfasst … ${progress}`
+              : "Wird erfasst …"
+            : mode === "multiple"
+              ? codes.length > 1
+                ? `${codes.length} Lagerplätze erfassen`
+                : "Lagerplatz erfassen"
+              : "Lagerplatz erfassen"}
         </button>
       </div>
     </form>
