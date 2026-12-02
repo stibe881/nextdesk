@@ -24419,10 +24419,9 @@ button.inventory__metric--link:focus-visible {
 }
 .inventory__location-range-fields {
   display: grid;
-  grid-template-columns: minmax(140px, 2fr) minmax(60px, 0.6fr) minmax(
-      60px,
-      0.6fr
-    ) auto;
+  grid-template-columns:
+    minmax(140px, 2fr) minmax(60px, 0.6fr) minmax(60px, 0.6fr)
+    auto;
   gap: 8px;
   align-items: center;
 }
@@ -24433,4 +24432,23 @@ button.inventory__metric--link:focus-visible {
   .inventory__location-range-fields {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+/* Lager: Bestand auf mehreren Lagerplätzen bzw. Bereichen (inventory.tsx). */
+.inventory__stock-places {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inventory__stock-places small {
+  color: var(--muted);
+}
+/* Lagerplatz-Codes nicht mitten im Code umbrechen. */
+.inventory__location-cell {
+  white-space: nowrap;
+}
+.inventory__place-occupants {
+  color: var(--primary);
 }
