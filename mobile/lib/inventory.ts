@@ -1,5 +1,9 @@
 import * as Crypto from "expo-crypto";
 
+import {
+  parseInventoryStock,
+  type MobileInventoryStock,
+} from "@/lib/inventory-stock";
 import { invokeNextDesk } from "@/lib/nextdesk-client";
 
 type RecordValue = Record<string, unknown>;
@@ -15,6 +19,8 @@ export type MobileInventoryItem = {
   availableQuantity: number;
   minQuantity: number;
   locationName: string | null;
+  /** Bestand je Lagerort bzw. Bereich (leer bei älteren Servern). */
+  stock: MobileInventoryStock[];
   active: boolean;
   /** A private article photo exists (loaded via a short-lived signed URL). */
   hasPrimaryImage: boolean;
@@ -72,6 +78,7 @@ function parseItem(value: unknown): MobileInventoryItem | null {
     minQuantity: count(value.minQuantity),
     locationName:
       typeof value.locationName === "string" ? value.locationName : null,
+    stock: parseInventoryStock(value.stock),
     active: value.active !== false,
     hasPrimaryImage: value.hasPrimaryImage === true,
   };

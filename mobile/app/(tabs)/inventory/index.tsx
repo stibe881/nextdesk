@@ -35,6 +35,7 @@ import {
 } from "@/lib/inventory";
 import { areaEndOptions } from "@/lib/inventory-area";
 import { useInventoryItemImages } from "@/lib/inventory-images";
+import { isStoredAt, stockPlacesText } from "@/lib/inventory-stock";
 import { loadCurrentTenant } from "@/lib/nextdesk-client";
 import { makeThemedStyles, useAppColors } from "@/lib/themed-styles";
 import { useMobileSessionGuard } from "@/lib/use-mobile-session-guard";
@@ -159,9 +160,9 @@ export default function InventoryScreen() {
     return (overview?.items ?? []).filter(
       (item) =>
         (!appliedItemId || item.id.toLowerCase() === appliedItemId) &&
-        (!appliedLocation || item.locationName === appliedLocation.name) &&
+        (!appliedLocation || isStoredAt(item, appliedLocation)) &&
         (!needle ||
-          `${item.name} ${item.articleNumber ?? ""} ${item.locationName ?? ""}`
+          `${item.name} ${item.articleNumber ?? ""} ${stockPlacesText(item) ?? ""}`
             .toLocaleLowerCase("de-CH")
             .includes(needle)),
     );
@@ -189,10 +190,18 @@ export default function InventoryScreen() {
     setNotice("");
     setReceiptError("");
     setReceiptQuantity("1");
-    // Preselect the item's single storage location; otherwise the only one.
-    const matching = locations.find(
-      (entry) => entry.name === item.locationName,
-    );
+    // Preselect the scanned place (for an area its first place, where it is
+    // booked), else the item's first storage location, otherwise the only one.
+    const scannedId = appliedLocation?.id.toLowerCase();
+    const stockEntry =
+      (scannedId
+        ? item.stock.find((entry) => entry.locationIds.includes(scannedId))
+        : undefined) ?? item.stock[0];
+    const matching =
+      locations.find(
+        (entry) =>
+          entry.id.toLowerCase() === stockEntry?.locationId.toLowerCase(),
+      ) ?? locations.find((entry) => entry.name === item.locationName);
     setReceiptLocationId(
       matching?.id ?? (locations.length === 1 ? locations[0].id : null),
     );
@@ -278,7 +287,12 @@ export default function InventoryScreen() {
     if (!receiptItem || !tenantId || bookingBusy) return;
     const quantity = parseReceiptQuantity(receiptQuantity);
     if (quantity === null) {
-      setReceiptError(tn("Bitte gib eine gültige Menge grösser als 0 ein.", "Bitte geben Sie eine gültige Menge grösser als 0 ein."));
+      setReceiptError(
+        tn(
+          "Bitte gib eine gültige Menge grösser als 0 ein.",
+          "Bitte geben Sie eine gültige Menge grösser als 0 ein.",
+        ),
+      );
       return;
     }
     if (!receiptLocationId) {
@@ -306,9 +320,7 @@ export default function InventoryScreen() {
       )?.name;
       setNotice(
         `${quantityFormat.format(quantity)} ${receiptItem.unit} «${receiptItem.name}» ${
-          areaEnd && startName && endName
-            ? `auf ${startName}–${endName} `
-            : ""
+          areaEnd && startName && endName ? `auf ${startName}–${endName} ` : ""
         }eingebucht.`,
       );
       setReceiptItem(null);
@@ -499,9 +511,7 @@ export default function InventoryScreen() {
           {items.map((item) => (
             <Pressable
               accessibilityHint={
-                canBook
-                  ? "Öffnet die Buchung für diesen Artikel"
-                  : undefined
+                canBook ? "Öffnet die Buchung für diesen Artikel" : undefined
               }
               accessibilityRole={canBook ? "button" : undefined}
               disabled={!canBook}
@@ -532,7 +542,7 @@ export default function InventoryScreen() {
                   {item.name}
                 </Text>
                 <Text numberOfLines={1} style={styles.itemMeta}>
-                  {[item.articleNumber, item.locationName]
+                  {[item.articleNumber, stockPlacesText(item)]
                     .filter(Boolean)
                     .join(" · ") || "Kein Lagerort hinterlegt"}
                 </Text>
@@ -562,7 +572,10 @@ export default function InventoryScreen() {
               />
               <Text style={styles.emptyTitle}>Keine Artikel gefunden</Text>
               <Text style={styles.emptyText}>
-                {tn("Passe die Suche an oder ziehe die Ansicht zum Aktualisieren nach unten.", "Passen Sie die Suche an oder ziehen Sie die Ansicht zum Aktualisieren nach unten.")}
+                {tn(
+                  "Passe die Suche an oder ziehe die Ansicht zum Aktualisieren nach unten.",
+                  "Passen Sie die Suche an oder ziehen Sie die Ansicht zum Aktualisieren nach unten.",
+                )}
               </Text>
             </View>
           ) : null}
@@ -675,7 +688,10 @@ export default function InventoryScreen() {
                     <Text style={styles.fieldLabel}>Lagerort</Text>
                     {locations.length === 0 ? (
                       <Text style={styles.itemMeta}>
-                        {tn("Es ist noch kein Lagerort erfasst. Lege ihn in der Webversion an.", "Es ist noch kein Lagerort erfasst. Legen Sie ihn in der Webversion an.")}
+                        {tn(
+                          "Es ist noch kein Lagerort erfasst. Lege ihn in der Webversion an.",
+                          "Es ist noch kein Lagerort erfasst. Legen Sie ihn in der Webversion an.",
+                        )}
                       </Text>
                     ) : (
                       <View style={styles.locationList}>
