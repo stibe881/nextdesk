@@ -116,6 +116,7 @@ import {
   loadMobileTicketDetail,
   saveMobileTicketDraft,
   updateMobileTicket,
+  createMobileTicketCategory,
   updateMobileTicketCategory,
   updateMobileTicketTeam,
   type MobileTicketDetail,
@@ -386,6 +387,9 @@ export default function TicketDetailScreen() {
   >("category");
   const [categoryDraftId, setCategoryDraftId] = useState<string | null>(null);
   const [categoryError, setCategoryError] = useState("");
+  // Neue Kategorie bzw. Unterkategorie direkt in der Auswahl anlegen.
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [creatingCategory, setCreatingCategory] = useState(false);
   const [savingCategory, setSavingCategory] = useState(false);
   // Vor dem Lösen fehlt die Ursache einer SLA-Verletzung: erst erfassen,
   // dann den Statuswechsel wiederholen.
@@ -1376,8 +1380,62 @@ export default function TicketDetailScreen() {
     setCategoryDraftId(ticket.categoryId);
     setCategorySelectionStep("category");
     setCategoryError("");
+    setNewCategoryName("");
     setCategorySheetOpen(true);
     hapticSelection();
+  }
+
+  /**
+   * Legt im Kategorie-Schritt eine Kategorie an (danach Unterkategorie-Schritt)
+   * bzw. im Unterkategorie-Schritt eine Unterkategorie, die gleich dem Ticket
+   * zugewiesen wird.
+   */
+  async function createCategoryFromSelection() {
+    if (!ticket || !tenant || creatingCategory) return;
+    const name = newCategoryName.trim();
+    if ([...name].length < 2 || [...name].length > 120) {
+      setCategoryError("Der Name muss 2 bis 120 Zeichen lang sein.");
+      return;
+    }
+    const parent =
+      categorySelectionStep === "subcategory" ? draftCategory : null;
+    if (categorySelectionStep === "subcategory" && !parent) return;
+    setCreatingCategory(true);
+    setCategoryError("");
+    try {
+      const created = await createMobileTicketCategory({
+        tenantId: tenant.id,
+        departmentId: ticket.departmentId,
+        name,
+        parentCategoryId: parent?.id ?? null,
+      });
+      setNewCategoryName("");
+      hapticSuccess();
+      if (parent) {
+        await updateMobileTicketCategory({
+          categoryId: parent.id,
+          subcategoryId: created.id,
+          tenantId: tenant.id,
+          ticketId: ticket.id,
+        });
+        setCategorySheetOpen(false);
+        setMessage(`Unterkategorie «${created.name}» angelegt und zugewiesen.`);
+        await load(false);
+      } else {
+        await load(false);
+        setCategoryDraftId(created.id);
+        setCategorySelectionStep("subcategory");
+      }
+    } catch (nextError) {
+      hapticError();
+      setCategoryError(
+        nextError instanceof Error
+          ? nextError.message
+          : "Die Kategorie konnte nicht angelegt werden.",
+      );
+    } finally {
+      setCreatingCategory(false);
+    }
   }
 
   async function saveCategorySelection(
@@ -5029,7 +5087,10 @@ export default function TicketDetailScreen() {
             categorySheetOpen && !checkingFeatures && Boolean(confirmedTenantId)
           }
         >
-          <View style={styles.selectionModalRoot}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            style={styles.selectionModalRoot}
+          >
             <Pressable
               accessibilityLabel="Kategorieauswahl schliessen"
               accessibilityRole="button"
@@ -5171,6 +5232,28 @@ export default function TicketDetailScreen() {
                                 : "Direkt übernehmen"}
                             </Text>
                           </View>
+                          {hasSubcategories ? null : (
+                            <Pressable
+                              accessibilityLabel={`Unterkategorie zu ${category.name} anlegen`}
+                              accessibilityRole="button"
+                              disabled={savingCategory || creatingCategory}
+                              hitSlop={8}
+                              onPress={() => {
+                                hapticSelection();
+                                setCategoryDraftId(category.id);
+                                setCategorySelectionStep("subcategory");
+                                setCategoryError("");
+                                setNewCategoryName("");
+                              }}
+                              style={styles.categoryAddSub}
+                            >
+                              <Ionicons
+                                color={colors.primaryText}
+                                name="add-circle-outline"
+                                size={22}
+                              />
+                            </Pressable>
+                          )}
                           <Ionicons
                             color={
                               selected ? colors.primaryText : colors.subtle
@@ -5281,6 +5364,57 @@ export default function TicketDetailScreen() {
                     })}
                   </>
                 )}
+                <View style={styles.categoryCreate}>
+                  <Text style={styles.categoryCreateLabel}>
+                    {categorySelectionStep === "category"
+                      ? "Neue Kategorie"
+                      : `Neue Unterkategorie in «${draftCategory?.name ?? "Kategorie"}»`}
+                  </Text>
+                  <View style={styles.categoryCreateRow}>
+                    <TextInput
+                      accessibilityLabel={
+                        categorySelectionStep === "category"
+                          ? "Name der neuen Kategorie"
+                          : "Name der neuen Unterkategorie"
+                      }
+                      editable={!creatingCategory && !savingCategory}
+                      maxLength={120}
+                      onChangeText={setNewCategoryName}
+                      onSubmitEditing={() => void createCategoryFromSelection()}
+                      placeholder="Name"
+                      placeholderTextColor={colors.muted}
+                      returnKeyType="done"
+                      style={styles.categoryCreateInput}
+                      value={newCategoryName}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={
+                        creatingCategory ||
+                        savingCategory ||
+                        newCategoryName.trim().length < 2
+                      }
+                      onPress={() => void createCategoryFromSelection()}
+                      style={[
+                        styles.categoryCreateButton,
+                        (creatingCategory ||
+                          savingCategory ||
+                          newCategoryName.trim().length < 2) &&
+                          styles.disabled,
+                      ]}
+                    >
+                      {creatingCategory ? (
+                        <ActivityIndicator color={colors.onPrimary} />
+                      ) : (
+                        <Text style={styles.categoryCreateButtonText}>
+                          {categorySelectionStep === "category"
+                            ? "Anlegen"
+                            : "Anlegen und zuweisen"}
+                        </Text>
+                      )}
+                    </Pressable>
+                  </View>
+                </View>
                 {categoryError ? (
                   <Text accessibilityRole="alert" style={styles.categoryError}>
                     {categoryError}
@@ -5288,7 +5422,7 @@ export default function TicketDetailScreen() {
                 ) : null}
               </ScrollView>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
 
         <Modal
@@ -6417,6 +6551,41 @@ const useStyles = makeThemedStyles((c) => ({
   selectionOptions: { gap: 8, paddingBottom: 4 },
   categoryOptionCopy: { flex: 1, gap: 2, paddingRight: 8 },
   categoryOptionHint: { color: c.muted, fontSize: 11, lineHeight: 16 },
+  categoryAddSub: { marginRight: 6, padding: 2 },
+  categoryCreate: {
+    borderColor: c.border,
+    borderRadius: 14,
+    borderStyle: "dashed",
+    borderWidth: 1,
+    gap: 8,
+    marginTop: 4,
+    padding: 12,
+  },
+  categoryCreateLabel: { color: c.foreground, fontSize: 13, fontWeight: "800" },
+  categoryCreateRow: { alignItems: "center", flexDirection: "row", gap: 8 },
+  categoryCreateInput: {
+    borderColor: c.border,
+    borderRadius: 12,
+    borderWidth: 1,
+    color: c.foreground,
+    flex: 1,
+    fontSize: 15,
+    minHeight: 44,
+    paddingHorizontal: 12,
+  },
+  categoryCreateButton: {
+    alignItems: "center",
+    backgroundColor: c.primary,
+    borderRadius: 12,
+    justifyContent: "center",
+    minHeight: 44,
+    paddingHorizontal: 14,
+  },
+  categoryCreateButtonText: {
+    color: c.onPrimary,
+    fontSize: 13,
+    fontWeight: "900",
+  },
   categoryPickerContext: {
     color: c.primaryText,
     fontSize: 13,

@@ -248,6 +248,15 @@ Mehr dazu unter «Ein Ticket bearbeiten».
 
 Mehr dazu unter «Ein Ticket bearbeiten».
 
+### Wie lege ich in der App eine neue Kategorie oder Unterkategorie an?
+
+1. Öffne das Ticket in der App, klappe **Details** auf und tippe auf **Kategorie**.
+2. Neue Kategorie: Gib unten bei **Neue Kategorie** den Namen ein und tippe auf **Anlegen**. Danach kannst du eine Unterkategorie anlegen oder **Nur …** wählen.
+3. Neue Unterkategorie: Tippe bei einer Kategorie auf **+** (oder öffne eine Kategorie mit Unterkategorien), gib bei **Neue Unterkategorie** den Namen ein und tippe auf **Anlegen und zuweisen**. Die Unterkategorie wird gleich dem Ticket zugewiesen.
+4. Neue Kategorien gelten für die Abteilung des Tickets. Anlegen darf, wer Tickets der Abteilung bearbeiten oder die Abteilung verwalten darf.
+
+Mehr dazu unter «Ein Ticket bearbeiten».
+
 ### Wie ändere ich Betreff und Beschreibung eines Tickets?
 
 1. Öffne das Ticket.
