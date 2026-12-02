@@ -73,6 +73,9 @@ type CategoryTicket = {
   requesterName: string | null;
 };
 
+/** Auswahlwert «+ Neue (Unter-)Kategorie …» im Verschiebe-Dialog. */
+const NEW_OPTION = "__new__";
+
 type PresetKey = "7" | "30" | "90" | "365" | "custom";
 
 const PRESETS: ReadonlyArray<readonly [PresetKey, string]> = [
@@ -818,6 +821,23 @@ export function TicketCategoriesSettings({
               category.active,
           )}
           onClose={() => setTicketList(null)}
+          onCreateCategory={async (name, parentId) => {
+            if (!supabase) return null;
+            const { data, error: createError } = await supabase.rpc(
+              "admin_save_ticket_category",
+              {
+                p_tenant_id: tenantId,
+                p_id: null,
+                p_department_id: ticketList.departmentId,
+                p_parent_id: parentId,
+                p_name: name,
+                p_active: true,
+              },
+            );
+            if (createError) throw new Error(errorText(createError));
+            await load();
+            return typeof data === "string" ? data : null;
+          }}
           onMoved={() => void load()}
           onOpenTicket={onOpenTicket}
           periodLabel={`${dateFormat.format(period.from)} – ${dateFormat.format(
@@ -840,6 +860,7 @@ function CategoryTicketsDialog({
   periodLabel,
   tenantId,
   onClose,
+  onCreateCategory,
   onMoved,
   onOpenTicket,
 }: {
@@ -850,6 +871,11 @@ function CategoryTicketsDialog({
   periodLabel: string;
   tenantId: string;
   onClose: () => void;
+  /** Legt eine Kategorie (parentId null) oder Unterkategorie an; liefert die ID. */
+  onCreateCategory: (
+    name: string,
+    parentId: string | null,
+  ) => Promise<string | null>;
   onMoved: () => void;
   onOpenTicket?: ((ticketId: string) => void) | undefined;
 }) {
@@ -937,6 +963,46 @@ function CategoryTicketsDialog({
       else next.add(ticketId);
       return next;
     });
+  }
+
+  /** Neue (Unter-)Kategorie direkt aus dem Verschiebe-Dialog anlegen und wählen. */
+  async function createTarget(parentId: string | null) {
+    const parentName = parentId
+      ? roots.find((category) => category.id === parentId)?.name
+      : null;
+    const name = (
+      await promptDialog(
+        parentName
+          ? `Neue Unterkategorie in «${parentName}»:`
+          : "Neue Kategorie:",
+        { confirmLabel: "Anlegen", multiline: false },
+      )
+    )?.trim();
+    if (!name) return;
+    setMoving(true);
+    setMoveError("");
+    try {
+      const id = await onCreateCategory(name, parentId);
+      if (!id) throw new Error("Die Kategorie konnte nicht angelegt werden.");
+      if (parentId) setTargetSubcategoryId(id);
+      else {
+        setTargetCategoryId(id);
+        setTargetSubcategoryId("");
+      }
+      setMoveMessage(
+        parentId
+          ? `Unterkategorie «${name}» angelegt und gewählt.`
+          : `Kategorie «${name}» angelegt und gewählt.`,
+      );
+    } catch (createError) {
+      setMoveError(
+        createError instanceof Error
+          ? createError.message
+          : "Die Kategorie konnte nicht angelegt werden.",
+      );
+    } finally {
+      setMoving(false);
+    }
   }
 
   async function move() {
@@ -1074,6 +1140,10 @@ function CategoryTicketsDialog({
               <select
                 disabled={moving}
                 onChange={(event) => {
+                  if (event.target.value === NEW_OPTION) {
+                    void createTarget(null);
+                    return;
+                  }
                   setTargetCategoryId(event.target.value);
                   setTargetSubcategoryId("");
                 }}
@@ -1085,15 +1155,20 @@ function CategoryTicketsDialog({
                     {category.name}
                   </option>
                 ))}
+                <option value={NEW_OPTION}>+ Neue Kategorie …</option>
               </select>
             </label>
             <label className="ticket-categories__field">
               Unterkategorie
               <select
-                disabled={
-                  moving || !targetCategoryId || subcategories.length === 0
-                }
-                onChange={(event) => setTargetSubcategoryId(event.target.value)}
+                disabled={moving || !targetCategoryId}
+                onChange={(event) => {
+                  if (event.target.value === NEW_OPTION) {
+                    void createTarget(targetCategoryId);
+                    return;
+                  }
+                  setTargetSubcategoryId(event.target.value);
+                }}
                 value={targetSubcategoryId}
               >
                 <option value="">Ohne Unterkategorie</option>
@@ -1102,6 +1177,7 @@ function CategoryTicketsDialog({
                     {category.name}
                   </option>
                 ))}
+                <option value={NEW_OPTION}>+ Neue Unterkategorie …</option>
               </select>
             </label>
             <button
