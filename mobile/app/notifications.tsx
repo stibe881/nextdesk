@@ -129,7 +129,7 @@ const CATEGORY_DETAILS: readonly {
     key: "incident",
     label: "Störungen",
     description:
-      "Wenn die Überwachung oder PRTG eine Störung meldet und solange sie niemand bestätigt.",
+      "Wenn die Überwachung eine Störung meldet und solange sie niemand bestätigt.",
   },
   {
     key: "follow_up",

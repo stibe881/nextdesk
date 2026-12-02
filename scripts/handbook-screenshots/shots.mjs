@@ -821,9 +821,4 @@ SHOTS.push(
       await h.scrollToText("Microsoft Entra-Verzeichnis", 12);
     },
   },
-  {
-    name: "in-monitoring",
-    persona: "admin",
-    run: (h) => openSettingsTab(h, "Monitoring"),
-  },
 );

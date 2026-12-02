@@ -3,9 +3,9 @@ import { withSupabase } from "@supabase/server";
 import { isRecord, isUuid, json, noContent } from "../_shared/http.ts";
 
 /**
- * Monitoring (PRTG) administration: read and save the tenant's webhook
- * configuration, rotate the webhook token (shown once) and list recent
- * alerts. Requires an active membership and tenant.settings.manage; rows are
+ * Monitoring administration: read and save the tenant's alerting settings
+ * (used by the nextDesk probes) and list recent alerts. The former PRTG
+ * webhook token can no longer be created. Requires an active membership and tenant.settings.manage; rows are
  * read and written with the service role after these checks.
  * Deploy with `[functions.monitoring-integrations] verify_jwt = true`.
  */
@@ -455,51 +455,13 @@ async function save(
   return json(request, { data: { config: configFromRow(data as Row) } });
 }
 
-async function rotateToken(
-  request: Request,
-  admin: Admin,
-  actorId: string,
-  tenantId: string,
-) {
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  if (!supabaseUrl) {
-    throw new HttpError(
-      503,
-      "configuration_missing",
-      "Die Webhook-Adresse ist nicht konfiguriert.",
-    );
-  }
-  const token = generateToken();
-  const { data, error } = await admin
-    .from("monitoring_integrations")
-    .upsert(
-      {
-        tenant_id: tenantId,
-        provider: "prtg",
-        token_hash: await sha256Hex(token),
-        token_rotated_at: new Date().toISOString(),
-      },
-      { onConflict: "tenant_id" },
-    )
-    .select("*")
-    .single();
-  if (error || !data) throw dbFailure();
-  await admin.from("audit_logs").insert({
-    tenant_id: tenantId,
-    actor_id: actorId,
-    action: "monitoring.integration.token_rotated",
-    entity_type: "monitoring_integration",
-    entity_id: data.id,
-    severity: "security",
-    metadata: { provider: "prtg" },
-  });
-  return json(request, {
-    data: {
-      token,
-      webhookUrl: webhookUrl(supabaseUrl, token),
-      config: configFromRow(data as Row),
-    },
-  });
+// PRTG wird nicht mehr angebunden (Migration 0410): kein neuer Webhook-Token.
+function rotateToken(): never {
+  throw new HttpError(
+    410,
+    "prtg_removed",
+    "Die PRTG-Anbindung wurde entfernt. Überwacht wird mit der nextDesk-Sonde.",
+  );
 }
 
 const handler = withSupabase(
@@ -540,7 +502,7 @@ const handler = withSupabase(
             action.config,
           );
         case "rotateToken":
-          return await rotateToken(request, admin, actorId, action.tenantId);
+          return rotateToken();
         case "listAlerts":
           return json(request, {
             data: { alerts: await listAlerts(admin, action.tenantId) },

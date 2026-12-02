@@ -1,8 +1,8 @@
 ---
 title: Installationsanleitung
-description: Inbetriebnahme eines Mandanten – Checkliste, Microsoft Entra SSO, Exchange Online, Verzeichnisabgleich, Intune, Push, PRTG und Mobile-App.
+description: Inbetriebnahme eines Mandanten – Checkliste, Microsoft Entra SSO, Exchange Online, Verzeichnisabgleich, Intune, Push und Mobile-App.
 audienceLabel: Administratoren
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Installationsanleitung
@@ -198,42 +198,6 @@ Ausführlich: «Push-Benachrichtigungen (iOS)».
 
 Ausführlich: «Push-Mitteilungen auf Android».
 
-### Wie richte ich das PRTG-Monitoring ein?
-
-1. Öffnen Sie **Einstellungen → Monitoring**, aktivieren Sie unter **Monitoring (PRTG)** die Verarbeitung und wählen Sie in der Karte **Alarmierung** das Team, «Störung öffnen bei» und **Erneut alarmieren, solange unbestätigt**.
-2. Wählen Sie **Token erzeugen** und kopieren Sie die Webhook-Adresse sofort. Sie wird nur einmal angezeigt.
-3. Legen Sie in PRTG unter _Setup → Kontoeinstellungen → Benachrichtigungsvorlagen_ eine Vorlage **HTTP-Aktion ausführen** mit Methode **POST** an. Die Postdaten stehen unter «PRTG-Monitoring».
-4. Setzen Sie Zustands-Trigger auf der Gruppe oder dem Gerät: _Fehler_ (Down), bei Bedarf _Warnung_ und zwingend die Zeile «nicht mehr im Status …» (Up) mit derselben Vorlage.
-5. Ohne den Up-Trigger erfährt nextDesk nie, dass die Störung vorbei ist.
-
-Ausführlich: «PRTG-Monitoring».
-
-### Wie verknüpfe ich Geräte und Dienste mit PRTG?
-
-1. Öffne in der **Infrastruktur** das Gerät mit **Gerät bearbeiten**.
-2. Tragen Sie die **PRTG-Objekt-ID** ein, am besten die Geräte-ID aus der PRTG-Adresse.
-3. Kreuzen Sie bei **Dienste (für Systemstatus)** einen oder mehrere Dienste an. Nur damit ändert sich der Systemstatus.
-4. Tragen Sie, damit Folgestörungen erkannt werden, beim Gerät den **Uplink** (vorgelagertes Gerät) ein.
-
-Ausführlich: «PRTG-Monitoring».
-
-### Wie gebe ich PRTG den Weg durch die Firewall frei?
-
-1. Dies ist nötig, wenn PRTG beim Zustellen «403 Forbidden» meldet.
-2. Geben Sie die Domain `supabase.co` für den PRTG-Server in der Firewall frei.
-3. Verwenden Sie alternativ die Weiterleitung über die eigene Domain und lassen Sie auch diese Domain für den PRTG-Server zu.
-4. Prüfen Sie die Erreichbarkeit auf dem PRTG-Server. Wie, steht unter «PRTG-Monitoring».
-
-Ausführlich: «PRTG-Monitoring».
-
-### Wie beende ich einen offenen PRTG-Alarm?
-
-1. Öffnen Sie das Register **Monitoring**.
-2. Wählen Sie unter **Alarme aus PRTG** die Aktion **Alarm beenden**. Die gestörten Dienste werden zurückgesetzt.
-3. Alternativ schliessen Agenten die Störung unter **Störungen** ab.
-
-Ausführlich: «PRTG-Monitoring».
-
 ### Wie richte ich die eigene Überwachung (Sonde) ein?
 
 1. Schalten Sie unter **Funktionen** das Modul _Überwachung_ ein.
@@ -278,7 +242,7 @@ Ausführlich: «Eigene Überwachung (Sonde)».
 2. Haken Sie die gewünschten Anbieter an und wählen Sie **Speichern**. Öffentliche Quellen brauchen keine weitere Einrichtung.
 3. Für **Microsoft 365** fügen Sie in Microsoft Entra bei der App unter _API-Berechtigungen_ die Anwendungsberechtigung `ServiceHealth.Read.All` hinzu und erteilen die Administratorzustimmung.
 4. Testen Sie die Verbindung mit **Jetzt prüfen**. Danach prüft nextDesk alle 5 Minuten selbständig.
-5. Für WWZ und Swisscom gibt es keine Statusquelle; dort helfen Sensoren in PRTG.
+5. Für WWZ und Swisscom gibt es keine Statusquelle; dort helfen Ping- oder HTTP-Sensoren der nextDesk-Sonde.
 
 Ausführlich: «Externe Statusquellen (Microsoft 365, GitHub, Claude …)».
 
@@ -296,7 +260,7 @@ Ausführlich: «Zertifikate, Domains und Backups».
 1. Schalten Sie unter **Module** die _IP-Adressverwaltung_ ein (für alle oder einzelne Abteilungen).
 2. Vergeben Sie die Rechte «IP-Adressverwaltung ansehen» bzw. «IP-Adressen, Subnetze und VLANs verwalten».
 3. Übernehmen Sie bestehende Listen unter **IP-Adressen → Import** (Excel, CSV, phpIPAM, NetBox).
-4. Der Abgleich mit **Intune** und **PRTG** läuft jede Nacht automatisch, sobald die jeweilige Anbindung eingerichtet ist.
+4. Der Abgleich mit **Intune** läuft jede Nacht automatisch, sobald die Anbindung eingerichtet ist. Überwachungslücken zeigt nextDesk anhand der Sensoren der nextDesk-Sonde.
 
 Ausführlich: «IP-Adressverwaltung und Netzwerkagent».
 
@@ -342,7 +306,7 @@ Ausführlich: «Schritt 7: Mobile-App und Abschluss».
 3. Microsoft Entra SSO (Admin + Microsoft-Admin)
 4. Personen einladen und Rollen vergeben (Admin)
 5. Exchange Online als E-Mail-Kanal (Admin + Microsoft-Admin)
-6. Optional: Verzeichnisabgleich, Intune, Push, PRTG, Backup- und Ablaufüberwachung
+6. Optional: Verzeichnisabgleich, Intune, Push, Sonde, Backup- und Ablaufüberwachung
 7. Mobile-App verteilen und Abschluss-Test
 
 Die Checkliste **Einstellungen → Übersicht → «Bereit für den Arbeitsstart»**
@@ -551,8 +515,8 @@ Intune-Anbindung zuletzt gespeichert hat (sonst einer anderen Person mit dem
 Recht, Asset-Integrationen zu verwalten). Ist die IP-Adressverwaltung aktiv,
 liefert derselbe Geräteabruf auch die MAC-Adressen; der bisherige separate
 nächtliche Intune-Abruf der IP-Adressverwaltung entfällt dann.
-Voraussetzung ist die Dispatch-Konfiguration für Cron-Aufrufe (wie bei
-PRTG/IP-Adressverwaltung).
+Voraussetzung ist die Dispatch-Konfiguration für Cron-Aufrufe (wie bei der
+IP-Adressverwaltung).
 
 Die Historie unter dem Abgleich zeigt die letzten drei Läufe; **Ältere Läufe
 anzeigen** klappt bis zu 20 auf. Der nächtliche Lauf heisst dort
@@ -676,66 +640,6 @@ auch an Android-Geräte, und zwar über den Expo-Push-Dienst. Einmalig nötig:
 3. **[Betreiber]** Einen neuen Android-Build erstellen und veröffentlichen.
    Erst Geräte mit diesem Build melden sich für Push an (beim ersten Start
    fragt Android nach der Erlaubnis für Benachrichtigungen).
-
-### PRTG-Monitoring
-
-PRTG-Meldungen erzeugen keine Tickets, sondern **Störungen** im
-Arbeitsbereich (siehe _Handbuch für Agenten_). Das gewählte Team wird sofort
-per Push und E-Mail alarmiert.
-
-1. **[Admin]** **Einstellungen → Monitoring**: unter **Monitoring (PRTG)** die
-   Verarbeitung aktivieren; in der Karte **Alarmierung** (gilt auch für die
-   eigene Überwachung) **Team für die Alarmierung** (ohne Team alle Agenten; nur dieses
-   Team sieht den Bereich Störungen in Web und App),
-   «Störung öffnen bei» (Down bzw. Down und Warning) und **Erneut alarmieren,
-   solange unbestätigt** (Standard alle 15 Minuten, oder _Nie_) wählen,
-   **Token erzeugen**. Die Webhook-Adresse wird **nur einmal** angezeigt –
-   sofort kopieren. **Folgestörungen bündeln** fasst Geräte hinter einem
-   gestörten Gerät (Uplink in der Infrastruktur) zusammen; **Während einer
-   Wartung … nicht alarmieren** unterdrückt Alarme, solange ein betroffener
-   Dienst im Systemstatus auf Wartung steht.
-2. In PRTG unter _Setup → Kontoeinstellungen → Benachrichtigungsvorlagen_
-   eine Vorlage **HTTP-Aktion ausführen** mit Methode **POST** anlegen.
-   Postdaten:
-
-   ```text
-   device=%device&host=%host&sensor=%sensor&status=%status&message=%message&down=%down&lastvalue=%lastvalue&datetime=%datetime&group=%group&probe=%probe&sensorid=%sensorid&deviceid=%deviceid
-   ```
-
-3. Zustands-Trigger auf der Gruppe oder dem Gerät setzen: _Fehler_ (Down),
-   bei Bedarf _Warnung_ und **zwingend** die Zeile «nicht mehr im Status …»
-   (Up) mit derselben Vorlage. Ohne den Up-Trigger erfährt nextDesk nie, dass
-   die Störung vorbei ist, und der Dienst bleibt im Systemstatus gestört. Bei
-   _Up_ steht die Störung auf «Wieder OK – offen»; abgeschlossen wird sie von
-   Hand mit der Ursache. nextDesk versteht die
-   Statuswörter deutsch (Fehler, Warnung, OK, Pausiert) und englisch (Down,
-   Warning, Up, Paused).
-4. **Geräte und Dienste verknüpfen** (nur damit ändert sich der Systemstatus):
-   unter **Infrastruktur → Gerät bearbeiten** die **PRTG-Objekt-ID** eintragen
-   (am besten die Geräte-ID aus der PRTG-Adresse `device.htm?id=…`, dann gelten
-   alle Sensoren des Geräts) und bei **Dienste (für Systemstatus)** einen oder
-   **mehrere Dienste** ankreuzen. Ohne ID ordnet nextDesk über Hostname bzw.
-   IP-Adresse, dann über den Gerätenamen und zuletzt über eine IP-Adresse
-   bzw. einen Hostnamen der IP-Adressverwaltung mit verknüpftem Gerät zu. Bei
-   Down wechseln alle
-   gewählten Dienste auf «Teilweiser Ausfall» (Warning: «Eingeschränkt»), bei
-   Up zurück auf «Betriebsbereit», sobald kein anderer Alarm sie mehr betrifft.
-5. Blockiert Ihre Firewall die Webhook-Adresse (typisch: Webfilter oder
-   HTTPS-Prüfung, PRTG meldet «403 Forbidden»), geben Sie die Domain
-   `supabase.co` für den PRTG-Server in der Firewall frei oder verwenden Sie
-   die Weiterleitung über die eigene Domain:
-   `https://app.nextdesk.ch/prtg-relay.php?token=<TOKEN>`. Auch diese Domain
-   muss die Firewall für den PRTG-Server zulassen; die Prüfung erfolgt mit
-   `curl.exe -ik …` auf dem PRTG-Server (Antwort 401 mit falschem Token =
-   erreichbar).
-6. Geht ein «Up» verloren, bleibt ein Alarm offen. Im Register **Monitoring**
-   beenden Sie ihn unter **Alarme aus PRTG → Alarm beenden**; dabei werden die
-   gestörten Dienste zurückgesetzt. Alternativ schliessen Agenten die Störung
-   unter **Störungen** ab.
-7. Damit Folgestörungen erkannt werden, beim Gerät in der Infrastruktur den
-   **Uplink** (vorgelagertes Gerät) eintragen.
-
-![Monitoring (PRTG) mit Token und Alarmierung](images/in-monitoring.jpg)
 
 ### Eigene Überwachung (Sonde)
 
@@ -861,10 +765,6 @@ Die Sonde holt ihre Prüfaufträge etwa jede Minute neu und meldet Resultate
 alle 30 Sekunden. Ist nextDesk nicht erreichbar, puffert sie die Resultate
 und liefert sie nach.
 
-> Parallelbetrieb mit PRTG: Beide Systeme dürfen dasselbe Gerät überwachen.
-> Jedes führt seine eigenen Alarme; die Störung wird je Gerät gemeinsam
-> geführt und erst behoben, wenn beide wieder OK melden.
-
 ### Externe Statusquellen (Microsoft 365, GitHub, Claude …)
 
 1. **[Admin]** **Einstellungen → Monitoring → Externe Statusquellen**: die
@@ -883,8 +783,8 @@ und liefert sie nach.
 3. Mit **Jetzt prüfen** testen Sie die Verbindung; danach prüft nextDesk alle
    5 Minuten selbständig.
 4. **WWZ und Swisscom** bieten keine maschinenlesbare Statusquelle. Legen Sie
-   dafür in PRTG einen Ping-Sensor auf das Gateway bzw. einen HTTP-Sensor an;
-   die Meldungen kommen dann wie gewohnt als Störung.
+   dafür mit der nextDesk-Sonde einen Ping-Sensor auf das Gateway bzw. einen
+   HTTP-Sensor an; die Meldungen kommen dann wie gewohnt als Störung.
 
 ### Zertifikate, Domains und Backups
 
@@ -930,8 +830,9 @@ Abteilung landet das Ticket in der Abteilung des Teams.
    Agenten «Änderungen an DHCP/DNS erlauben» und in der lokalen `config.json`
    `allowWrites` eingeschaltet sind, und nur für Aufträge, die eine Person mit
    Verwaltungsrecht freigegeben hat.
-5. Der Abgleich mit **Intune** und **PRTG** läuft jede Nacht automatisch,
-   sobald die jeweilige Anbindung oben eingerichtet ist.
+5. Der Abgleich mit **Intune** läuft jede Nacht automatisch, sobald die
+   Anbindung oben eingerichtet ist. Wichtige Geräte ohne Sensor der
+   nextDesk-Sonde erscheinen als **Überwachungslücke**.
 
 ## Schritt 7: Mobile-App und Abschluss
 
@@ -946,16 +847,14 @@ Abteilung landet das Ticket in der Abteilung des Teams.
 
 ## Fehlerbehebung
 
-| Problem                                         | Lösung                                                                                       |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| SSO-Anmeldung meldet fehlende Zustimmung        | Admin-Consent-Link erneut durch den Microsoft-Admin ausführen lassen                         |
-| Person landet im falschen bzw. keinem Mandanten | Domain unter «Zugelassene E-Mail-Domains» prüfen; eine Domain gehört nur zu einem Mandanten  |
-| Postfach lässt sich nicht prüfen                | Vollzugriff und «Senden als» für das Connector-Konto prüfen, danach erneut **Prüfen**        |
-| Keine Tickets aus E-Mails                       | Postfach aktiv? Bis zu 5 Minuten warten; Status im Bereich E-Mail-Kanäle prüfen              |
-| PRTG-Alarme erscheinen nicht unter Störungen    | Token neu erzeugen, Postdaten und Methode POST prüfen, ggf. `prtg-relay.php` verwenden       |
-| PRTG meldet «403 Forbidden» beim Zustellen      | Firewall/Webfilter des PRTG-Servers blockiert die Domain; Freigabe oder Weiterleitung nutzen |
-| Dienst bleibt auf «Teilweiser Ausfall»          | Fehlt der Up-Trigger oder kam das Up nicht an? Alarm im Register Monitoring beenden          |
-| Agent sieht keine Tickets                       | Rolle und Ticketzugriffsbereich unter **Personen** bzw. **Rollen** prüfen                    |
+| Problem                                         | Lösung                                                                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| SSO-Anmeldung meldet fehlende Zustimmung        | Admin-Consent-Link erneut durch den Microsoft-Admin ausführen lassen                        |
+| Person landet im falschen bzw. keinem Mandanten | Domain unter «Zugelassene E-Mail-Domains» prüfen; eine Domain gehört nur zu einem Mandanten |
+| Postfach lässt sich nicht prüfen                | Vollzugriff und «Senden als» für das Connector-Konto prüfen, danach erneut **Prüfen**       |
+| Keine Tickets aus E-Mails                       | Postfach aktiv? Bis zu 5 Minuten warten; Status im Bereich E-Mail-Kanäle prüfen             |
+| Dienst bleibt auf «Teilweiser Ausfall»          | Fehlt der Up-Trigger oder kam das Up nicht an? Alarm im Register Monitoring beenden         |
+| Agent sieht keine Tickets                       | Rolle und Ticketzugriffsbereich unter **Personen** bzw. **Rollen** prüfen                   |
 
 ## Anhang: Plattformbetrieb (nur Betreiber)
 

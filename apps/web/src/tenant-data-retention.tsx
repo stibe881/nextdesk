@@ -33,7 +33,7 @@ const OPERATIONAL_FIELDS: {
   {
     key: "monitoringRetentionMonths",
     label: "Monitoring",
-    hint: "Gelöste PRTG-Meldungen, Verlauf abgeschlossener Störungen, veraltete Sensorzustände",
+    hint: "Gelöste Monitoring-Meldungen, Verlauf abgeschlossener Störungen, veraltete Sensorzustände",
   },
   {
     key: "ipamRetentionMonths",

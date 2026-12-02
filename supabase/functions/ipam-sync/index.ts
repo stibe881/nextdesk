@@ -42,7 +42,8 @@ import {
  *  - addressNetwork: Netzwerkdaten einer IP-Adresse (App: Mitteilung)
  *  - ask / freeAddress / switchPort / hostLookup / fullPrefixes: Abfragen für
  *    den KI-Assistenten (MCP-Connector); reserveAddress nur mit Bestätigung
- *  - intuneSync / prtgSync / coverage / syncRuns: Abgleich mit Intune und PRTG
+ *  - intuneSync / coverage / syncRuns: Abgleich mit Intune, Überwachungslücken
+ *    (nextDesk-Sonde); prtgSync antwortet seit der Entfernung von PRTG mit 410
  *  - apiSettings / createApiKey / revokeApiKey / saveWebhook /
  *    rotateWebhookSecret / testWebhook: Verwaltung der REST-API (ipam-api)
  * Lesen braucht ipam.read, Ändern ipam.manage, immer mit eingeschaltetem
@@ -1072,15 +1073,12 @@ const handler = withSupabase(
           break;
         }
         case "prtgSync":
-          data = {
-            result: await reconcile(
-              admin,
-              "ipam_reconcile_prtg",
-              tenantId,
-              actorId,
-            ),
-          };
-          break;
+          // PRTG wird nicht mehr angebunden (Migration 0410).
+          throw new HttpError(
+            410,
+            "prtg_removed",
+            "Der PRTG-Abgleich wurde entfernt. Überwacht wird mit der nextDesk-Sonde.",
+          );
         case "apiSettings":
           data = await apiSettings(admin, tenantId);
           break;

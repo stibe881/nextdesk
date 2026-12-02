@@ -565,7 +565,7 @@ export function notificationEmailText(
       }
     } else
       lines = [
-        `${warning ? "PRTG meldet eine Warnung" : "PRTG meldet einen Ausfall"}: ${name}.`,
+        `${warning ? "Die Überwachung meldet eine Warnung" : "Die Überwachung meldet einen Ausfall"}: ${name}.`,
         payload.reason === "realert"
           ? "Die Störung ist noch von niemandem bestätigt. Bitte unter «Störungen» bestätigen."
           : "Details und Bestätigen unter «Störungen».",

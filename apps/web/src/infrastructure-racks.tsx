@@ -291,7 +291,7 @@ export function RackView<T extends RackDevice>({
   failingDeviceIds,
 }: {
   devices: T[];
-  /** Devices with an active PRTG incident, drawn red. */
+  /** Devices with an active monitoring incident, drawn red. */
   failingDeviceIds?: ReadonlySet<string> | undefined;
   /** Racks recorded by the user, shown even without devices. */
   definitions?: readonly RackDefinition[];

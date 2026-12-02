@@ -801,81 +801,23 @@ export async function processEvent(
   return "updated";
 }
 
-function runInBackground(work: Promise<unknown>): boolean {
-  // deno-lint-ignore no-explicit-any
-  const runtime = (globalThis as any).EdgeRuntime;
-  if (runtime && typeof runtime.waitUntil === "function") {
-    runtime.waitUntil(work);
-    return true;
-  }
-  return false;
-}
-
+// PRTG wird nicht mehr angebunden (Migration 0410): Der Webhook nimmt keine
+// Meldungen mehr an. processEvent bleibt die gemeinsame Störungslogik der
+// nextDesk-Sonde (ipam-agent) und der Wartungspausen.
 const handler = withSupabase(
   { auth: "none", cors: "disabled" },
-  async (request, context) => {
-    // Order of arrival decides which message is the newest per sensor.
-    const receivedAt = new Date();
-    if (request.method !== "POST" && request.method !== "GET") {
-      return new Response(null, {
-        status: 405,
-        headers: { Allow: "GET, POST" },
-      });
-    }
-    const url = new URL(request.url);
-    const token =
-      request.headers.get("x-nextdesk-token")?.trim() ||
-      url.searchParams.get("token")?.trim() ||
-      "";
-    if (!TOKEN_PATTERN.test(token)) {
-      return reply({ ok: false, error: "unauthorized" }, 401);
-    }
-    const length = Number(request.headers.get("content-length") ?? "0");
-    if (Number.isFinite(length) && length > MAX_BODY_BYTES) {
-      return reply({ ok: false, error: "payload_too_large" }, 413);
-    }
-    const body =
-      request.method === "POST" ? await request.text().catch(() => null) : "";
-    if (body === null || encoder.encode(body).length > MAX_BODY_BYTES) {
-      return reply({ ok: false, error: "payload_too_large" }, 413);
-    }
-
-    const admin = context.supabaseAdmin;
-    const { data: integration, error } = await admin
-      .from("monitoring_integrations")
-      .select(INTEGRATION_COLUMNS)
-      .eq("token_hash", await sha256Hex(token))
-      .maybeSingle();
-    if (error) return reply({ ok: false, error: "unavailable" }, 503);
-    if (!integration) return reply({ ok: false, error: "unauthorized" }, 401);
-
-    const fields = parseBody(body, request.headers.get("content-type"));
-    const event = fields ? buildEvent(parseQuery(url), fields) : null;
-    if (!event) return reply({ ok: false, error: "unusable_payload" }, 422);
-    if (!(integration as Integration).enabled) {
-      return reply({ ok: true, ignored: "disabled" });
-    }
-
-    await admin
-      .from("monitoring_integrations")
-      .update({ last_received_at: new Date().toISOString() })
-      .eq("id", integration.id);
-
-    const work = processEvent(admin, integration as Integration, event, receivedAt).catch(
-      (failure) => {
-        console.error(
-          "monitoring_webhook_failed",
-          failure instanceof Error ? failure.message : typeof failure,
-        );
-        return "failed";
-      },
-    );
-    if (runInBackground(work)) return reply({ ok: true });
-    const result = await work;
-    return result === "failed"
-      ? reply({ ok: false, error: "processing_failed" }, 500)
-      : reply({ ok: true, result });
-  },
+  () =>
+    Promise.resolve(
+      reply(
+        {
+          ok: false,
+          error: "gone",
+          message:
+            "Die PRTG-Anbindung wurde entfernt. Überwacht wird mit der nextDesk-Sonde.",
+        },
+        410,
+      ),
+    ),
 );
 
 export default { fetch: handler };

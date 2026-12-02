@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseMonitoringConfig, PRTG_POSTDATA } from "./monitoring-settings";
+import { parseMonitoringConfig } from "./monitoring-settings";
 
 describe("monitoring settings", () => {
   it("parses a complete configuration", () => {
@@ -46,17 +46,5 @@ describe("monitoring settings", () => {
         hasToken: false,
       }),
     ).toBeNull();
-  });
-
-  it("postdata example uses PRTG placeholders", () => {
-    for (const placeholder of [
-      "%device",
-      "%host",
-      "%sensor",
-      "%status",
-      "%message",
-    ]) {
-      expect(PRTG_POSTDATA).toContain(placeholder);
-    }
   });
 });

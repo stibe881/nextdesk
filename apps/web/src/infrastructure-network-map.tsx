@@ -31,7 +31,8 @@ type MapDevice = TopologyDevice & {
   category: string;
   ipAddress: string | null;
   uplinkPort: string | null;
-  prtgObjectId?: string | null;
+  /** Von der nextDesk-Sonde überwacht. */
+  monitored?: boolean;
 };
 
 /**
@@ -58,7 +59,7 @@ function useSubnetOverlay(tenantId: string | undefined): NetworkOverlay | null {
 }
 
 /**
- * Network topology drawn from the uplinks, with the live PRTG state per device:
+ * Network topology drawn from the uplinks, with the live monitoring state per device:
  * red = open alert, green = monitored without alert, grey = not monitored.
  * With IP address management, every device also shows its subnet/VLAN and
  * the legend filters the map by VLAN.
@@ -127,7 +128,7 @@ export function NetworkMap<T extends MapDevice>({
   const state = (device: T) =>
     monitoring[device.id]?.length
       ? "down"
-      : device.prtgObjectId
+      : device.monitored
         ? "up"
         : "unknown";
 
@@ -140,7 +141,7 @@ export function NetworkMap<T extends MapDevice>({
         überwacht
         <strong>
           {down === 0
-            ? "Keine offenen PRTG-Störungen"
+            ? "Keine offenen Störungen"
             : `${down} ${down === 1 ? "Gerät" : "Geräte"} mit Störung`}
         </strong>
       </div>

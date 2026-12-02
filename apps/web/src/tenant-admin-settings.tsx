@@ -55,10 +55,7 @@ import { AssetIntuneSettings } from "./asset-intune-settings";
 import { PushBroadcastSettings } from "./push-broadcast-settings";
 import { RequesterNoticesSettings } from "./requester-notices-settings";
 import { TeamsSettings } from "./teams-settings";
-import {
-  MonitoringAlertingSettings,
-  MonitoringSettings,
-} from "./monitoring-settings";
+import { MonitoringAlertingSettings } from "./monitoring-settings";
 import { MonitoringProbeSettings } from "./monitoring";
 import { ExpiryMonitoringSettings } from "./expiry-monitoring-settings";
 import { BackupMonitoringSettings } from "./backup-monitoring-settings";
@@ -3280,9 +3277,9 @@ export function TenantAdminSettings({
                       Monitoring
                     </h2>
                     <p>
-                      Eigene Überwachung mit Sonden, PRTG, Ablaufdaten und
-                      Backups. Ausfälle erscheinen als Störungen im
-                      Arbeitsbereich und passen den Systemstatus an.
+                      Eigene Überwachung mit Sonden, Ablaufdaten und Backups.
+                      Ausfälle erscheinen als Störungen im Arbeitsbereich und
+                      passen den Systemstatus an.
                     </p>
                   </div>
                 </div>
@@ -3299,7 +3296,6 @@ export function TenantAdminSettings({
                       </p>
                     )}
                     <MonitoringAlertingSettings tenantId={tenantId} />
-                    <MonitoringSettings tenantId={tenantId} />
                     <ExternalStatusSettings tenantId={tenantId} />
                     <ExpiryMonitoringSettings tenantId={tenantId} />
                     <BackupMonitoringSettings tenantId={tenantId} />
@@ -4001,8 +3997,8 @@ export function TenantAdminSettings({
                                                 />
                                                 <p className="tenant-admin-settings__feature-detail-note">
                                                   {tn(
-                                                    "PRTG-, Ablauf- und Backup-Überwachung findest du im Tab «Monitoring».",
-                                                    "PRTG-, Ablauf- und Backup-Überwachung finden Sie im Tab «Monitoring».",
+                                                    "Sonden-, Ablauf- und Backup-Überwachung findest du im Tab «Monitoring».",
+                                                    "Sonden-, Ablauf- und Backup-Überwachung finden Sie im Tab «Monitoring».",
                                                   )}
                                                 </p>
                                               </>

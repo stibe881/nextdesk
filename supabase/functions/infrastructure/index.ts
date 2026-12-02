@@ -87,7 +87,6 @@ export type DeviceInput = {
   notes: string | null;
   serviceIds: string[];
   maintenanceChecklist: ChecklistItem[];
-  prtgObjectId: string | null;
 };
 
 /** One maintenance checklist point with an optional date the user sets
@@ -221,16 +220,6 @@ export function parseChecklist(value: unknown): ChecklistItem[] | null {
     if (item) items.push({ label: item, date });
   }
   return items;
-}
-
-/** PRTG object IDs are numeric; empty clears the mapping. */
-export function parsePrtgObjectId(value: unknown): string | null | undefined {
-  if (value === null || value === undefined || value === "") return null;
-  const text = typeof value === "number" ? String(value) : value;
-  if (typeof text !== "string") return undefined;
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-  return /^\d{1,12}$/.test(trimmed) ? trimmed : undefined;
 }
 
 function optionalText(value: unknown, max: number): string | null | undefined {
@@ -368,11 +357,7 @@ export function parseDevice(value: unknown): DeviceInput | null {
       : null
     : uuidList(value.serviceIds, 0, 30);
   const maintenanceChecklist = parseChecklist(value.maintenanceChecklist);
-  const prtgObjectId = parsePrtgObjectId(value.prtgObjectId);
-  if (
-    serviceIds === null || maintenanceChecklist === null ||
-    prtgObjectId === undefined
-  ) return null;
+  if (serviceIds === null || maintenanceChecklist === null) return null;
   return {
     id,
     name,
@@ -381,7 +366,6 @@ export function parseDevice(value: unknown): DeviceInput | null {
     locationId,
     serviceIds,
     maintenanceChecklist,
-    prtgObjectId,
     uplinkAssetId,
     purchasePrice: price,
     maintenanceIntervalMonths: interval,
@@ -573,6 +557,7 @@ function deviceFromRows(
   locations: Map<string, string>,
   names: Map<string, string>,
   linkedServiceIds: string[] = [],
+  monitored = false,
 ) {
   const primary = typeof asset.service_id === "string" ? asset.service_id : null;
   return {
@@ -619,17 +604,18 @@ function deviceFromRows(
     serviceIds: [...new Set([...(primary ? [primary] : []), ...linkedServiceIds])],
     maintenanceChecklist: checklistItems(infra.maintenance_checklist),
     serviceTaskTemplateId: infra.service_task_template_id ?? null,
-    prtgObjectId: infra.prtg_object_id ?? null,
+    // Von der nextDesk-Sonde überwacht (mindestens ein Sensor mit Sonde).
+    monitored,
   };
 }
 
 async function list(request: Request, admin: Admin, tenantId: string, canManage: boolean) {
-  const [infra, locations, services, alerts, serviceLinks, racks] = await Promise.all([
+  const [infra, locations, services, alerts, serviceLinks, racks, sensors] = await Promise.all([
     admin.from("asset_infrastructure").select("*").eq("tenant_id", tenantId).limit(5000),
     admin.from("asset_locations").select("id, name").eq("tenant_id", tenantId).eq("active", true)
       .order("name"),
     admin.from("services").select("id, name").eq("tenant_id", tenantId).order("name").limit(1000),
-    // Live monitoring state (PRTG) for the network map.
+    // Live monitoring state (open incidents) for the network map.
     admin.from("monitoring_alerts")
       .select("asset_id, sensor_name, last_status, last_message, last_event_at")
       .eq("tenant_id", tenantId).eq("state", "open").not("asset_id", "is", null).limit(2000),
@@ -637,10 +623,12 @@ async function list(request: Request, admin: Admin, tenantId: string, canManage:
       .order("position").order("created_at").order("service_id").limit(20000),
     admin.from("infrastructure_racks").select("id, name, location_id, height_units, notes")
       .eq("tenant_id", tenantId).order("name").limit(1000),
+    admin.from("monitoring_sensors").select("asset_id").eq("tenant_id", tenantId)
+      .not("agent_id", "is", null).limit(20000),
   ]);
   if (
     infra.error || locations.error || services.error || alerts.error || serviceLinks.error ||
-    racks.error
+    racks.error || sensors.error
   ) {
     throw dbFailure();
   }
@@ -666,10 +654,20 @@ async function list(request: Request, admin: Admin, tenantId: string, canManage:
   const locationNames = new Map(
     ((locations.data ?? []) as Row[]).map((row) => [String(row.id), String(row.name)]),
   );
+  const monitoredAssets = new Set(
+    ((sensors.data ?? []) as Row[]).map((row) => String(row.asset_id)),
+  );
   const devices = rows.flatMap((row) => {
     const asset = assetById.get(String(row.asset_id));
     return asset
-      ? [deviceFromRows(asset, row, locationNames, names, linkedServices.get(String(asset.id)))]
+      ? [deviceFromRows(
+        asset,
+        row,
+        locationNames,
+        names,
+        linkedServices.get(String(asset.id)),
+        monitoredAssets.has(String(asset.id)),
+      )]
       : [];
   }).sort((a, b) => String(a.name).localeCompare(String(b.name), "de-CH"));
   const monitoring: Record<string, { sensor: string | null; status: string | null; message: string | null; at: string }[]> = {};
@@ -898,7 +896,6 @@ async function save(
     maintenance_interval_months: device.maintenanceIntervalMonths,
     notes: device.notes,
     maintenance_checklist: device.maintenanceChecklist,
-    prtg_object_id: device.prtgObjectId,
     updated_at: new Date().toISOString(),
   }, { onConflict: "asset_id" });
   if (infraError) throw dbFailure();

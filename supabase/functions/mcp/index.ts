@@ -5453,7 +5453,7 @@ const TOOLS: Tool[] = [
   {
     name: "stoerungen_anzeigen",
     description:
-      "Listet Monitoring-Störungen (PRTG) des Arbeitsbereichs. Nur für das in den Monitoring-Einstellungen zuständige Team (ohne Team: alle Agenten).",
+      "Listet Monitoring-Störungen des Arbeitsbereichs. Nur für das in den Monitoring-Einstellungen zuständige Team (ohne Team: alle Agenten).",
     annotations: { readOnlyHint: true, title: "Störungen" },
     inputSchema: {
       type: "object",

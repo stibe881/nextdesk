@@ -1691,7 +1691,7 @@ function baseNotificationPresentation(
         };
       }
       return {
-        description: `${number ?? "Störung"}: ${title ?? "PRTG-Meldung"}`,
+        description: `${number ?? "Störung"}: ${title ?? "Monitoring-Meldung"}`,
         Icon: AlertTriangle,
         title:
           reason === "realert"
