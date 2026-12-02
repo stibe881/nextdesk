@@ -682,7 +682,7 @@ SHOTS.push(
       await openSettingsTab(h, "Kategorien");
       await h.waitText("Software & Lizenzen");
       await h.page
-        .getByRole("button", { name: /^18 Tickets/ })
+        .getByRole("button", { name: /^4 Tickets/ })
         .first()
         .click();
       await h.waitText("Erstellt");
@@ -695,7 +695,7 @@ SHOTS.push(
       await openSettingsTab(h, "Kategorien");
       await h.waitText("Software & Lizenzen");
       await h.page
-        .getByRole("button", { name: /^18 Tickets/ })
+        .getByRole("button", { name: /^4 Tickets/ })
         .first()
         .click();
       await h.waitText("Erstellt");

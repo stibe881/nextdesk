@@ -55,6 +55,8 @@ type ListTarget = {
   departmentId: string;
   name: string;
   isSubcategory: boolean;
+  /** Nur Tickets der Kategorie selbst, ohne Unterkategorie (aufgeklappt). */
+  directOnly: boolean;
 };
 
 type CategoryTicket = {
@@ -462,6 +464,29 @@ export function TicketCategoriesSettings({
       );
     const open = !collapsed.has(category.id);
     const deletable = category.ticketsTotal === 0 && !hasChildren;
+    // Zugeklappt: Kategorie inkl. Unterkategorien. Aufgeklappt: nur die
+    // Tickets der Kategorie selbst; die übrigen stehen bei den Unterkategorien.
+    const directOnly = level === 0 && children.length > 0 && open;
+    const allChildren =
+      level === 0
+        ? (overview?.categories ?? []).filter(
+            (entry) => entry.parentId === category.id,
+          )
+        : [];
+    const shownTickets = directOnly
+      ? Math.max(
+          0,
+          category.ticketsInPeriod -
+            allChildren.reduce((sum, child) => sum + child.ticketsInPeriod, 0),
+        )
+      : category.ticketsInPeriod;
+    const shownOpen = directOnly
+      ? Math.max(
+          0,
+          category.openInPeriod -
+            allChildren.reduce((sum, child) => sum + child.openInPeriod, 0),
+        )
+      : category.openInPeriod;
     return (
       <li key={category.id}>
         <div
@@ -507,23 +532,30 @@ export function TicketCategoriesSettings({
           </div>
           <button
             className="ticket-categories__count"
-            disabled={category.ticketsInPeriod === 0}
+            disabled={shownTickets === 0}
             onClick={() =>
               setTicketList({
                 categoryId: category.id,
                 departmentId: category.departmentId,
-                name: category.name,
+                name: directOnly
+                  ? `${category.name} (ohne Unterkategorie)`
+                  : category.name,
                 isSubcategory: category.parentId !== null,
+                directOnly,
               })
             }
-            title="Tickets im Zeitraum anzeigen"
+            title={
+              directOnly
+                ? "Tickets ohne Unterkategorie im Zeitraum anzeigen"
+                : "Tickets im Zeitraum anzeigen"
+            }
             type="button"
           >
-            <strong>{numberFormat.format(category.ticketsInPeriod)}</strong>
+            <strong>{numberFormat.format(shownTickets)}</strong>
             <span>
-              {category.ticketsInPeriod === 1 ? "Ticket" : "Tickets"}
-              {category.openInPeriod > 0
-                ? ` · ${numberFormat.format(category.openInPeriod)} offen`
+              {shownTickets === 1 ? "Ticket" : "Tickets"}
+              {shownOpen > 0
+                ? ` · ${numberFormat.format(shownOpen)} offen`
                 : ""}
             </span>
           </button>
@@ -746,6 +778,7 @@ export function TicketCategoriesSettings({
                 departmentId,
                 name: "Ohne Kategorie",
                 isSubcategory: false,
+                directOnly: false,
               })
             }
             title="Tickets ohne Kategorie anzeigen"
@@ -844,6 +877,7 @@ function CategoryTicketsDialog({
         p_tenant_id: tenantId,
         p_category_id: target.categoryId,
         p_department_id: target.departmentId,
+        p_direct_only: target.directOnly,
         p_from: from,
         p_to: to,
       })
@@ -863,7 +897,15 @@ function CategoryTicketsDialog({
     return () => {
       active = false;
     };
-  }, [tenantId, target.categoryId, target.departmentId, from, to, reloadKey]);
+  }, [
+    tenantId,
+    target.categoryId,
+    target.departmentId,
+    target.directOnly,
+    from,
+    to,
+    reloadKey,
+  ]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

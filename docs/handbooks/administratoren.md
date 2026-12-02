@@ -995,7 +995,7 @@ Abteilung; bei mehreren Abteilungen wählst du oben die **Abteilung**.
 
 Neben jeder Kategorie steht, wie viele Tickets im gewählten Zeitraum erstellt
 wurden und wie viele davon noch offen sind. Bei einer Kategorie zählen alle
-ihre Tickets, auch die mit Unterkategorie. Als Zeitraum wählst du **7 Tage**,
+ihre Tickets, auch die mit Unterkategorie, solange sie zugeklappt ist. Klappst du sie auf, steht bei der Kategorie nur noch die Zahl der Tickets ohne Unterkategorie; die übrigen stehen bei den Unterkategorien. Ein Klick listet dann genau diese Tickets. Als Zeitraum wählst du **7 Tage**,
 **30 Tage**, **90 Tage**, **12 Monate** oder **Eigener Zeitraum** mit _Von_
 und _Bis_. Ein Klick auf die Zahl öffnet die Tickets (neueste zuerst, bis zu 500) mit Status, anfragender Person, Unterkategorie und Datum; ein Klick auf
 ein Ticket öffnet es. Gelöschte Tickets und Spam werden nicht gezählt.
