@@ -20,6 +20,8 @@ export type MobileTicketSupportLevel = {
   currentLevel: MobileSupportLevel | null;
   currentTeamName: string | null;
   canHandover: boolean;
+  /** Übergabe an die nächste Stufe ohne Notiz (Recht ticket.support_level.skip_note). */
+  canEscalateWithoutNote: boolean;
   next: { level: MobileSupportLevel; teams: MobileLevelTeam[] } | null;
   back: { level: MobileSupportLevel; teams: MobileLevelTeam[] }[];
   currentHandover: MobileLevelHandover | null;
@@ -58,9 +60,13 @@ export function mobileSupportLevelLabel(level: MobileSupportLevel): string {
   return level === 1 ? "1st Level" : level === 2 ? "2nd Level" : "3rd Level";
 }
 
-/** Fehlertext für die Pflicht-Übergabenotiz (du-Form) oder null. */
-export function mobileHandoverNoteError(note: string): string | null {
+/** Fehlertext für die Übergabenotiz oder null; optional = darf leer bleiben. */
+export function mobileHandoverNoteError(
+  note: string,
+  optional = false,
+): string | null {
   const length = Array.from(note.trim()).length;
+  if (optional && length === 0) return null;
   if (length < MOBILE_NOTE_MIN)
     return tn(
       `Beschreibe in mindestens ${MOBILE_NOTE_MIN} Zeichen, was du schon versucht hast und was du herausgefunden hast.`,
@@ -105,6 +111,7 @@ export function parseMobileTicketSupportLevel(
         ? data.currentTeam.name
         : null,
     canHandover: data.canHandover === true,
+    canEscalateWithoutNote: data.canEscalateWithoutNote === true,
     next:
       next && isMobileSupportLevel(next.level) && teams(next.teams).length > 0
         ? { level: next.level, teams: teams(next.teams) }

@@ -162,7 +162,13 @@ function isClosingTag(token: string): boolean {
 
 function rawAngleReference(value: string, start: number): string | null {
   const rest = value.slice(start);
-  const match = /^<(?:https?:\/\/|cid:)[^>\s]+>/iu.exec(rest);
+  // Links, CID-Verweise und E-Mail-Adressen in spitzen Klammern sind Text,
+  // kein HTML-Tag (z. B. «Von: Name <absender@example.ch>» einer
+  // weitergeleiteten Mail).
+  const match =
+    /^<(?:(?:https?:\/\/|cid:)[^>\s]+|(?:mailto:)?[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})>/iu.exec(
+      rest,
+    );
   return match?.[0] ?? null;
 }
 
@@ -276,6 +282,37 @@ function signatureEvidence(value: string): Set<string> {
   return signals;
 }
 
+// Kopf einer weitergeleiteten oder zitierten Mail. Alles ab hier gehört nicht
+// mehr zur Signatur der weiterleitenden Person und bleibt erhalten, damit z. B.
+// der ursprüngliche Absender sichtbar ist.
+const FORWARD_SEPARATOR =
+  /^(?:-{2,}\s*(?:original(?:\s+message|nachricht)?|ursprüngliche\s+nachricht|weitergeleitete\s+nachricht|forwarded\s+message|message\s+transféré)\s*-{2,}|_{10,})$/iu;
+const FORWARD_FROM = /^\*?(?:von|from|de|da)\*?\s*:\s*\S/iu;
+const FORWARD_FIELD =
+  /^\*?(?:gesendet|sent|datum|date|an|to|cc|betreff|subject|envoyé|objet|à)\*?\s*:/iu;
+
+/** Erste Zeile eines weitergeleiteten/zitierten Mailkopfs ab `start`, sonst null. */
+export function forwardedHeaderIndex(
+  lines: readonly string[],
+  start = 0,
+): number | null {
+  for (let index = Math.max(0, start); index < lines.length; index += 1) {
+    const line = lines[index].trim();
+    if (FORWARD_SEPARATOR.test(line)) return index;
+    if (!FORWARD_FROM.test(line)) continue;
+    let fields = 0;
+    for (
+      let next = index + 1;
+      next < Math.min(lines.length, index + 6);
+      next += 1
+    ) {
+      if (FORWARD_FIELD.test(lines[next].trim())) fields += 1;
+    }
+    if (fields >= 2) return index;
+  }
+  return null;
+}
+
 type SignatureLocation = {
   /** Index of the farewell line ("Liebe Grüsse"). */
   farewellIndex: number;
@@ -329,8 +366,10 @@ function locateCorporateSignature(lines: string[]): SignatureLocation | null {
     const signals = new Set<string>();
     let signatureDetected = false;
     let postscriptIndex: number | null = null;
+    // Der Kopf einer weitergeleiteten Mail ist keine Signatur.
+    const forwardIndex = forwardedHeaderIndex(lines, closingIndex + 1);
     const scanEnd = Math.min(
-      lines.length,
+      forwardIndex ?? lines.length,
       closingIndex + 1 + SIGNATURE_SCAN_LIMIT,
     );
     for (let index = closingIndex + 1; index < scanEnd; index += 1) {
@@ -364,11 +403,18 @@ function formatCorporateSignature(value: string): string {
   const location = locateCorporateSignature(lines);
   if (!location) return value;
   const { closingIndex, postscriptIndex } = location;
+  // Weitergeleitete/zitierte Mail nach der Signatur bleibt vollständig erhalten.
+  const forwardIndex = forwardedHeaderIndex(lines, closingIndex + 1);
+  const end = forwardIndex ?? lines.length;
   return [
     ...lines.slice(0, closingIndex + 1),
-    ...(postscriptIndex === null ? [] : ["", ...lines.slice(postscriptIndex)]),
+    ...(postscriptIndex === null || postscriptIndex >= end
+      ? []
+      : ["", ...lines.slice(postscriptIndex, end)]),
+    ...(forwardIndex === null ? [] : ["", ...lines.slice(forwardIndex)]),
   ]
     .join("\n")
+    .replace(/\n{3,}/gu, "\n\n")
     .trimEnd();
 }
 

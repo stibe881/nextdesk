@@ -6612,6 +6612,7 @@ export function TicketDetail({
           change.assignedTeamId,
           details.currentLevel,
           typeof details.targetLevel === "number" ? details.targetLevel : null,
+          details.noteOptional === true,
         );
         return;
       }
@@ -6647,6 +6648,7 @@ export function TicketDetail({
     teamId: string,
     currentLevel: number,
     targetLevel: number | null,
+    noteOptional = false,
   ) {
     const teamName =
       detail?.teams.find((team) => team.id === teamId)?.name ?? "das Team";
@@ -6659,13 +6661,18 @@ export function TicketDetail({
         ? "heraufgestuft"
         : "zurückgegeben";
     const note = await promptDialog(
-      `Das Ticket wird an ${teamName} ${direction} (${levelLabel(currentLevel)} → ${levelLabel(targetLevel)}). Bitte eine Übergabenotiz erfassen (Pflicht): Was wurde bereits gemacht, was ist offen?`,
+      noteOptional
+        ? `Das Ticket wird an ${teamName} ${direction} (${levelLabel(currentLevel)} → ${levelLabel(targetLevel)}). Übergabenotiz (optional): Was wurde bereits gemacht, was ist offen?`
+        : `Das Ticket wird an ${teamName} ${direction} (${levelLabel(currentLevel)} → ${levelLabel(targetLevel)}). Bitte eine Übergabenotiz erfassen (Pflicht): Was wurde bereits gemacht, was ist offen?`,
       { confirmLabel: "Übergeben", multiline: true },
     );
     if (note === null) return;
-    if (Array.from(note.trim()).length < 10) {
+    const noteLength = Array.from(note.trim()).length;
+    if (noteOptional ? noteLength > 0 && noteLength < 10 : noteLength < 10) {
       setError(
-        "Die Übergabenotiz ist Pflicht (mindestens 10 Zeichen). Das Team wurde nicht geändert.",
+        noteOptional
+          ? "Eine Übergabenotiz braucht mindestens 10 Zeichen oder bleibt leer. Das Team wurde nicht geändert."
+          : "Die Übergabenotiz ist Pflicht (mindestens 10 Zeichen). Das Team wurde nicht geändert.",
       );
       return;
     }

@@ -481,6 +481,7 @@ export default function TicketDetailScreen() {
     teamId: string;
     teamName: string;
     currentLevel: MobileSupportLevel;
+    noteOptional: boolean;
   } | null>(null);
   const [levelHandoverNote, setLevelHandoverNote] = useState("");
   const [levelHandoverError, setLevelHandoverError] = useState("");
@@ -1282,6 +1283,10 @@ export default function TicketDetailScreen() {
                 ticket.teamOptions.find((team) => team.id === teamId)?.name ??
                 "das Team",
               currentLevel: level.currentLevel,
+              noteOptional:
+                level.canEscalateWithoutNote &&
+                (level.next?.teams.some((team) => team.id === teamId) ??
+                  false),
             });
             setLevelHandoverNote("");
             setLevelHandoverError("");
@@ -1305,9 +1310,16 @@ export default function TicketDetailScreen() {
   async function submitLevelHandover() {
     if (!ticket || !tenant || !levelHandover || handingOver) return;
     const note = levelHandoverNote.trim();
-    if (Array.from(note).length < 10) {
+    const noteLength = Array.from(note).length;
+    if (
+      levelHandover.noteOptional
+        ? noteLength > 0 && noteLength < 10
+        : noteLength < 10
+    ) {
       setLevelHandoverError(
-        "Die Übergabenotiz ist Pflicht (mindestens 10 Zeichen).",
+        levelHandover.noteOptional
+          ? "Eine Übergabenotiz braucht mindestens 10 Zeichen oder bleibt leer."
+          : "Die Übergabenotiz ist Pflicht (mindestens 10 Zeichen).",
       );
       return;
     }
@@ -4364,13 +4376,15 @@ export default function TicketDetailScreen() {
                 <Text
                   style={[styles.experienceSheetDescription, tokenStyles.muted]}
                 >
-                  Dieses Team gehört zu einer anderen Supportstufe. Für den
-                  Wechsel ist eine Übergabenotiz nötig: Was wurde bereits
-                  gemacht, was ist offen?
+                  {levelHandover?.noteOptional
+                    ? "Dieses Team gehört zu einer anderen Supportstufe. Der Wechsel erfolgt als Übergabe; eine Notiz ist optional: Was wurde bereits gemacht, was ist offen?"
+                    : "Dieses Team gehört zu einer anderen Supportstufe. Für den Wechsel ist eine Übergabenotiz nötig: Was wurde bereits gemacht, was ist offen?"}
                 </Text>
                 <View style={styles.resolutionField}>
                   <Text style={[styles.cardLabel, tokenStyles.muted]}>
-                    ÜBERGABENOTIZ
+                    {levelHandover?.noteOptional
+                      ? "ÜBERGABENOTIZ (OPTIONAL)"
+                      : "ÜBERGABENOTIZ"}
                   </Text>
                   <TextInput
                     autoCapitalize="sentences"

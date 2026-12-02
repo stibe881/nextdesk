@@ -2,7 +2,7 @@
 title: Handbuch für Agenten
 description: Tickets annehmen, bearbeiten und lösen – Übersicht, Arbeitsplatz, Personensuche, Ticketliste, Ticketdetail, Phishing-/Junk-Fälle, Störungen, Wissensdatenbank und Stellvertretung.
 audienceLabel: Agenten
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Handbuch für Agenten
@@ -518,7 +518,7 @@ Mehr dazu unter «Ein Ticket bearbeiten».
 
 1. Öffnen Sie das Ticket.
 2. Klicken Sie in der Karte **Koordination** auf **An nächste Stufe übergeben**.
-3. Schreiben Sie die Übergabenotiz. Die Notiz ist Pflicht.
+3. Schreiben Sie die Übergabenotiz. Die Notiz ist Pflicht – ausser Sie haben das Recht «Ohne Übergabenotiz an die nächste Supportstufe übergeben» (z. B. als Administrator); dann steht beim Feld _(optional)_.
 4. Bestätigen Sie die Übergabe. Unter **Verlauf der Stufen** sehen Sie die bisherigen Übergaben.
 5. Wählen Sie stattdessen im Feld **Team** ein Team einer anderen Supportstufe (im Web oder in der App), fragt nextDesk ebenfalls nach der Übergabenotiz. Ohne Notiz bleibt das Team unverändert.
 
@@ -3248,6 +3248,12 @@ von einer Adresse ausserhalb Ihrer Organisation, stehen unter **Anfragende
 Person** zusätzlich die E-Mail-Adresse und alle Telefonnummern aus der
 Signatur; ein Klick startet Anruf oder E-Mail.
 
+Bei einer weitergeleiteten Mail bleibt der weitergeleitete Teil vollständig
+in der Beschreibung, mit dem Kopf des ursprünglichen Mails (**Von:** mit
+Absenderadresse, **Gesendet:**, **An:**, **Betreff:**). Nur die Signatur der
+weiterleitenden Person wird entfernt. So lässt sich z. B. bei der Frage «Können
+wir diesem Absender vertrauen?» der echte Absender prüfen.
+
 War bei der E-Mail jemand im **Cc**, steht diese Person unter **In Kopie (CC)**.
 Beim Schreiben einer externen Antwort können Sie sie unter **Auch antworten an
 (im CC der Anfrage)** ankreuzen: Sie erhält die Nachricht dann ebenfalls per
@@ -3317,21 +3323,21 @@ direkt auf die Zeile ziehen (max. 25 MiB pro Datei).
 
 ### Weitere Aktionen im Ticket
 
-| Aktion                                      | Wofür                                                       |
-| ------------------------------------------- | ----------------------------------------------------------- |
-| Anhang hinzufügen                           | Dateien zum Ticket ablegen                                  |
-| Beobachtende hinzufügen / Personen in Kopie | Weitere Personen informieren                                |
-| Tickets zusammenführen                      | Doppelte Meldungen bündeln                                  |
-| Weiterleiten                                | Mail an Lieferanten oder Dritte, ohne die anfragende Person |
-| Aufteilen                                   | Ein Ticket in mehrere Aufgaben trennen                      |
-| An nächste Stufe übergeben                  | Eskalation an 2nd/3rd Level mit Übergabenotiz (Pflicht)     |
-| An Drittanbieter übergeben                  | Lieferanten einbeziehen, mit Erinnerung                     |
-| Vorgesetzte Person fragen                   | Interne Rückfrage an die Abteilungsleitung                  |
-| Freigabe anfordern                          | Genehmigung einholen (z. B. Kosten, Berechtigungen)         |
-| Erinnerung setzen                           | Ticket zu einem Datum wieder vorlegen                       |
-| Arbeitszeit erfassen, Checkliste            | Aufwand und Arbeitsschritte dokumentieren                   |
-| Zusammenfassen (KI)                         | Kurzfassung langer Verläufe                                 |
-| Ticketakte als PDF                          | Ticket drucken oder ablegen                                 |
+| Aktion                                      | Wofür                                                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Anhang hinzufügen                           | Dateien zum Ticket ablegen                                                                             |
+| Beobachtende hinzufügen / Personen in Kopie | Weitere Personen informieren                                                                           |
+| Tickets zusammenführen                      | Doppelte Meldungen bündeln                                                                             |
+| Weiterleiten                                | Mail an Lieferanten oder Dritte, ohne die anfragende Person                                            |
+| Aufteilen                                   | Ein Ticket in mehrere Aufgaben trennen                                                                 |
+| An nächste Stufe übergeben                  | Eskalation an 2nd/3rd Level mit Übergabenotiz (Pflicht; optional mit dem Recht «Ohne Übergabenotiz …») |
+| An Drittanbieter übergeben                  | Lieferanten einbeziehen, mit Erinnerung                                                                |
+| Vorgesetzte Person fragen                   | Interne Rückfrage an die Abteilungsleitung                                                             |
+| Freigabe anfordern                          | Genehmigung einholen (z. B. Kosten, Berechtigungen)                                                    |
+| Erinnerung setzen                           | Ticket zu einem Datum wieder vorlegen                                                                  |
+| Arbeitszeit erfassen, Checkliste            | Aufwand und Arbeitsschritte dokumentieren                                                              |
+| Zusammenfassen (KI)                         | Kurzfassung langer Verläufe                                                                            |
+| Ticketakte als PDF                          | Ticket drucken oder ablegen                                                                            |
 
 ### Tickets zusammenführen
 

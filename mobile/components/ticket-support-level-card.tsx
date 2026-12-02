@@ -100,7 +100,9 @@ export function TicketSupportLevelCard({
     setError("");
     setMessage("");
   };
-  const noteError = mobileHandoverNoteError(note);
+  const noteOptional =
+    mode?.direction === "escalated" && state.canEscalateWithoutNote;
+  const noteError = mobileHandoverNoteError(note, noteOptional);
 
   async function submit() {
     if (!mode || !state?.currentLevel) return;
@@ -322,7 +324,11 @@ export function TicketSupportLevelCard({
                     );
                   })}
                 </View>
-                <Text style={styles.label}>ÜBERGABENOTIZ (PFLICHT)</Text>
+                <Text style={styles.label}>
+                  {noteOptional
+                    ? "ÜBERGABENOTIZ (OPTIONAL)"
+                    : "ÜBERGABENOTIZ (PFLICHT)"}
+                </Text>
                 <TextInput
                   accessibilityLabel="Übergabenotiz"
                   editable={!saving}

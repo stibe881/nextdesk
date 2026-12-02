@@ -298,6 +298,36 @@ Deno.test("actions are parsed strictly", () => {
     }),
     null,
   );
+  // Leere Notiz: erlaubt im Parser, die Berechtigung prüft handover().
+  assertEquals(
+    parseAction({
+      type: "handover",
+      tenantId: T,
+      ticketId: TICKET,
+      targetTeamId: TEAM,
+      note: "   ",
+      expectedLevel: 1,
+    }),
+    {
+      type: "handover",
+      tenantId: T,
+      ticketId: TICKET,
+      targetTeamId: TEAM,
+      targetAgentId: null,
+      note: "",
+      expectedLevel: 1,
+    },
+  );
+  assertEquals(
+    parseAction({
+      type: "handover",
+      tenantId: T,
+      ticketId: TICKET,
+      targetTeamId: TEAM,
+      expectedLevel: 1,
+    }),
+    null,
+  );
   assertEquals(
     parseAction({ type: "getTicket", tenantId: T, ticketId: TICKET, extra: 1 }),
     null,

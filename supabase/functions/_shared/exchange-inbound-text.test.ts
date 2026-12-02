@@ -448,3 +448,102 @@ Deno.test(
     }
   },
 );
+
+Deno.test(
+  "behält bei einer weitergeleiteten Mail den ursprünglichen Absender trotz Signatur",
+  () => {
+    const result = normalizeInboundEmailText(
+      `Hallo Zusammen
+
+Könnt ihr uns sagen, ob wir dem Absender vertrauen können?
+
+Danke und Gruss
+Lea
+
+Lea Muster
+Finanzen
+Musterschule AG
+Musterstrasse 1, 6340 Baar
+T: 041 000 00 00
+lea.muster@example.ch
+www.example.ch
+
+Von: BKZ Geschäftsstelle <rechnung@bkz-beispiel.ch>
+Gesendet: Montag, 30. November 2026 15:02
+An: Finanzen <finanzen@example.ch>
+Betreff: Neue Rechnung BKZ-31371
+
+Guten Tag
+Im Anhang finden Sie die Rechnung.`,
+      undefined,
+      { formatCorporateSignature: true },
+    );
+    assertEquals(
+      result,
+      `Hallo Zusammen
+
+Könnt ihr uns sagen, ob wir dem Absender vertrauen können?
+
+Danke und Gruss
+Lea
+
+Von: BKZ Geschäftsstelle <rechnung@bkz-beispiel.ch>
+Gesendet: Montag, 30. November 2026 15:02
+An: Finanzen <finanzen@example.ch>
+Betreff: Neue Rechnung BKZ-31371
+
+Guten Tag
+Im Anhang finden Sie die Rechnung.`,
+    );
+  },
+);
+
+Deno.test("erkennt englische Weiterleitungsköpfe und Trennlinien", () => {
+  const result = normalizeInboundEmailText(
+    `Please check.
+
+Best regards
+Lea
+
+Lea Muster
+T: 041 000 00 00
+lea.muster@example.ch
+
+-----Original Message-----
+From: Unknown <x@unknown.example>
+Sent: Monday
+Subject: Invoice`,
+    undefined,
+    { formatCorporateSignature: true },
+  );
+  assertEquals(
+    result,
+    `Please check.
+
+Best regards
+Lea
+
+-----Original Message-----
+From: Unknown <x@unknown.example>
+Sent: Monday
+Subject: Invoice`,
+  );
+});
+
+Deno.test(
+  "behält die Absenderadresse im HTML-Kopf einer weitergeleiteten Mail",
+  () => {
+    const result = normalizeInboundEmailText(
+      `<div><p>Bitte prüfen.</p><div style="border-top:solid #E1E1E1 1.0pt"><p><b>Von:</b> BKZ Geschäftsstelle &lt;rechnung@bkz-beispiel.ch&gt;<br><b>Gesendet:</b> Montag, 30. November 2026 15:02<br><b>An:</b> Finanzen &lt;finanzen@example.ch&gt;<br><b>Betreff:</b> Neue Rechnung</p></div></div>`,
+    );
+    assertEquals(
+      result,
+      `Bitte prüfen.
+
+Von: BKZ Geschäftsstelle <rechnung@bkz-beispiel.ch>
+Gesendet: Montag, 30. November 2026 15:02
+An: Finanzen <finanzen@example.ch>
+Betreff: Neue Rechnung`,
+    );
+  },
+);

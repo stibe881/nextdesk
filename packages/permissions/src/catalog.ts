@@ -21,6 +21,7 @@ export const permissionCodes = [
   "ticket.approval.decide",
   "ticket.sla.manage",
   "ticket.escalate",
+  "ticket.support_level.skip_note",
   "department.manage",
   "team.manage",
   "user.manage",

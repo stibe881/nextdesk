@@ -64,6 +64,10 @@ const projectsMigrationPath = new URL(
   "../supabase/migrations/0377_project_management.sql",
   import.meta.url,
 );
+const supportLevelSkipNoteMigrationPath = new URL(
+  "../supabase/migrations/0407_support_level_handover_without_note.sql",
+  import.meta.url,
+);
 const catalog = await readFile(catalogPath, "utf8");
 const migrations = await Promise.all([
   readFile(baseMigrationPath, "utf8"),
@@ -81,6 +85,7 @@ const migrations = await Promise.all([
   readFile(intuneActionsMigrationPath, "utf8"),
   readFile(inventoryIssueMigrationPath, "utf8"),
   readFile(projectsMigrationPath, "utf8"),
+  readFile(supportLevelSkipNoteMigrationPath, "utf8"),
 ]);
 const migration = migrations.join("\n");
 

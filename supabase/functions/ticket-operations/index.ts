@@ -3938,20 +3938,35 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
         currentLevel !== null &&
         targetLevel !== null &&
         currentLevel !== targetLevel
-      )
+      ) {
+        // Übergabe an die nächste Stufe darf mit dem Recht
+        // ticket.support_level.skip_note ohne Notiz erfolgen.
+        const noteOptional =
+          targetLevel === currentLevel + 1 &&
+          typeof actorId === "string" &&
+          (await hasPermission(
+            context.supabaseAdmin,
+            actorId,
+            ticket.tenant_id,
+            ticket.department_id,
+            "ticket.support_level.skip_note",
+          ));
         return response(
           request,
           {
             error: {
               code: "support_level_handover_required",
-              message:
-                "Dieses Team gehört zu einer anderen Supportstufe. Für den Wechsel ist eine Übergabenotiz nötig.",
+              message: noteOptional
+                ? "Dieses Team gehört zu einer anderen Supportstufe. Der Wechsel erfolgt als Übergabe; eine Notiz ist optional."
+                : "Dieses Team gehört zu einer anderen Supportstufe. Für den Wechsel ist eine Übergabenotiz nötig.",
               currentLevel,
               targetLevel,
+              noteOptional,
             },
           },
           409,
         );
+      }
     }
     if (
       action.assignedTeamId !== undefined &&

@@ -432,7 +432,7 @@ const RPCS = {
   list_ticket_rule_statuses: () =>
     D.STATUSES.map((s) => ({ key: s.key, label: s.label })),
   admin_ticket_category_overview: () => {
-    const counts = [18, 9, 7, 5, 4, 2, 3, 1];
+    const counts = [22, 9, 7, 5, 4, 2, 3, 1];
     const childCounts = [9, 5, 4, 2, 5];
     const dept = (key) => D.DEPARTMENTS.find((d) => d.key === key);
     return {

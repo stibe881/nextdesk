@@ -13,6 +13,8 @@ describe("Supportstufen (mobil)", () => {
   it("beschriftet Stufen und prüft die Pflichtnotiz", () => {
     expect(mobileSupportLevelLabel(2)).toBe("2nd Level");
     expect(mobileHandoverNoteError("kurz")).toMatch(/mindestens 10 Zeichen/);
+    expect(mobileHandoverNoteError("", true)).toBeNull();
+    expect(mobileHandoverNoteError("kurz", true)).toMatch(/mindestens 10 Zeichen/);
     expect(
       mobileHandoverNoteError("Router neu gestartet, Fehler bleibt"),
     ).toBeNull();

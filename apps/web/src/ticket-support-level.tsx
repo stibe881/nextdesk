@@ -262,6 +262,9 @@ export function TicketSupportLevel({
         <HandoverDialog
           currentLevel={state.currentLevel}
           mode={mode}
+          noteOptional={
+            mode.direction === "escalated" && state.canEscalateWithoutNote
+          }
           onClose={() => setMode(null)}
           onDone={(text) => {
             setMode(null);
@@ -280,6 +283,7 @@ export function TicketSupportLevel({
 function HandoverDialog({
   currentLevel,
   mode,
+  noteOptional,
   onClose,
   onDone,
   tenantId,
@@ -287,6 +291,7 @@ function HandoverDialog({
 }: {
   currentLevel: SupportLevel;
   mode: HandoverMode;
+  noteOptional: boolean;
   onClose: () => void;
   onDone: (message: string) => void;
   tenantId: string;
@@ -305,7 +310,7 @@ function HandoverDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const label = supportLevelLabel(mode.level);
-  const noteError = handoverNoteError(note);
+  const noteError = handoverNoteError(note, noteOptional);
 
   useEffect(() => {
     setAgentId("");
@@ -401,8 +406,9 @@ function HandoverDialog({
               {supportLevelLabel(currentLevel)} → {label}
             </h3>
             <p className="ticket-support-level__muted">
-              Die Notiz wird als interner Kommentar gespeichert und der
-              übernehmenden Stufe hervorgehoben angezeigt.
+              {noteOptional
+                ? "Die Übergabe wird als interner Kommentar gespeichert. Eine Notiz ist optional und wird der übernehmenden Stufe hervorgehoben angezeigt."
+                : "Die Notiz wird als interner Kommentar gespeichert und der übernehmenden Stufe hervorgehoben angezeigt."}
             </p>
           </div>
           <button
@@ -465,7 +471,9 @@ function HandoverDialog({
             </select>
           </label>
           <label className="ticket-support-level__note-field">
-            Übergabenotiz (Pflicht)
+            {noteOptional
+              ? "Übergabenotiz (optional)"
+              : "Übergabenotiz (Pflicht)"}
             <textarea
               aria-invalid={touched && Boolean(noteError)}
               disabled={saving}

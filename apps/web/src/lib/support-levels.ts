@@ -44,8 +44,12 @@ export function supportLevelOfFilter(
 }
 
 /** Error text for the mandatory handover note, or null when valid. */
-export function handoverNoteError(note: string): string | null {
+export function handoverNoteError(
+  note: string,
+  optional = false,
+): string | null {
   const length = Array.from(note.trim()).length;
+  if (optional && length === 0) return null;
   if (length < HANDOVER_NOTE_MIN)
     return tn(
       `Bitte beschreibe in mindestens ${HANDOVER_NOTE_MIN} Zeichen, was bereits versucht wurde und welche Erkenntnisse vorliegen.`,
@@ -112,6 +116,8 @@ export type TicketSupportLevel = {
   currentTeam: LevelTeamOption | null;
   ticketClosed: boolean;
   canHandover: boolean;
+  /** Übergabe an die nächste Stufe ohne Notiz (Recht ticket.support_level.skip_note). */
+  canEscalateWithoutNote: boolean;
   targets: {
     next: { level: SupportLevel; teams: LevelTeamOption[] } | null;
     back: { level: SupportLevel; teams: LevelTeamOption[] }[];
@@ -133,7 +139,11 @@ export type SuspicionReply =
   | "no_mail_channel"
   | "failed";
 
-export type SuspicionResult = { teamName: string; moved: boolean; reply: SuspicionReply };
+export type SuspicionResult = {
+  teamName: string;
+  moved: boolean;
+  reply: SuspicionReply;
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -198,6 +208,7 @@ export function parseTicketSupportLevel(
     currentTeam: parseTeam(data.currentTeam),
     ticketClosed: data.ticketClosed === true,
     canHandover: data.canHandover === true,
+    canEscalateWithoutNote: data.canEscalateWithoutNote === true,
     targets: {
       next:
         next && nextLevel
@@ -216,7 +227,9 @@ export function parseTicketSupportLevel(
     suspicion: {
       reported: isRecord(data.suspicion) && data.suspicion.reported === true,
       canReport: isRecord(data.suspicion) && data.suspicion.canReport === true,
-      targetTeam: isRecord(data.suspicion) ? parseTeam(data.suspicion.targetTeam) : null,
+      targetTeam: isRecord(data.suspicion)
+        ? parseTeam(data.suspicion.targetTeam)
+        : null,
     },
     history: Array.isArray(data.history)
       ? data.history.flatMap((item) => {
@@ -422,7 +435,8 @@ const SUSPICION_REPLIES: readonly SuspicionReply[] = [
 export function parseSuspicionResult(value: unknown): SuspicionResult | null {
   const data = isRecord(value) ? value.data : null;
   if (!isRecord(data) || typeof data.teamName !== "string") return null;
-  const reply = SUSPICION_REPLIES.find((entry) => entry === data.reply) ?? "failed";
+  const reply =
+    SUSPICION_REPLIES.find((entry) => entry === data.reply) ?? "failed";
   return { teamName: data.teamName, moved: data.moved === true, reply };
 }
 
