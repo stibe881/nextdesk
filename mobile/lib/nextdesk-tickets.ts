@@ -865,6 +865,44 @@ export async function updateMobileTicketTeam(input: {
   });
 }
 
+/**
+ * Legt eine Kategorie (ohne parentCategoryId) oder eine Unterkategorie in der
+ * Abteilung des Tickets an. Die Berechtigung prüft der Server
+ * (ticket.update oder department.manage).
+ */
+export async function createMobileTicketCategory(input: {
+  tenantId: string;
+  departmentId: string;
+  name: string;
+  parentCategoryId?: string | null;
+}): Promise<{ id: string; name: string; parentId: string | null }> {
+  const response = await invokeNextDesk<unknown>("ticket-actions", {
+    type: "createCategory",
+    tenantId: input.tenantId,
+    departmentId: input.departmentId,
+    name: input.name.trim(),
+    ...(input.parentCategoryId
+      ? { parentCategoryId: input.parentCategoryId }
+      : {}),
+  });
+  const data =
+    typeof response === "object" && response !== null && "data" in response
+      ? (response as { data?: unknown }).data
+      : null;
+  const row =
+    typeof data === "object" && data !== null
+      ? (data as { id?: unknown; name?: unknown; parentId?: unknown })
+      : null;
+  if (!row || typeof row.id !== "string" || typeof row.name !== "string") {
+    throw new Error("Die Kategorie konnte nicht angelegt werden.");
+  }
+  return {
+    id: row.id,
+    name: row.name,
+    parentId: typeof row.parentId === "string" ? row.parentId : null,
+  };
+}
+
 export async function updateMobileTicketCategory(input: {
   categoryId: string | null;
   subcategoryId: string | null;

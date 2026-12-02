@@ -7,6 +7,10 @@ const messagesByCode = (): Readonly<Record<string, string>> => ({
   invalid_request:
     tn("Die Anfrage war unvollständig oder ungültig. Bitte prüfe deine Eingaben.", "Die Anfrage war unvollständig oder ungültig. Bitte prüfen Sie Ihre Eingaben."),
   no_change: "Es gab keine Änderungen zum Speichern.",
+  invalid_category_name: "Der Name muss 2 bis 120 Zeichen lang sein.",
+  invalid_category_parent: "Die übergeordnete Kategorie ist nicht mehr aktiv.",
+  category_create_denied: "Für diese Abteilung dürfen keine Kategorien angelegt werden.",
+  category_create_failed: "Die Kategorie konnte nicht angelegt werden.",
   ticket_access_denied: tn("Du hast keinen Zugriff auf dieses Ticket.", "Sie haben keinen Zugriff auf dieses Ticket."),
   ticket_update_denied: tn("Du darfst dieses Ticket nicht bearbeiten.", "Sie dürfen dieses Ticket nicht bearbeiten."),
   ticket_close_denied: tn("Du darfst dieses Ticket nicht abschliessen.", "Sie dürfen dieses Ticket nicht abschliessen."),
