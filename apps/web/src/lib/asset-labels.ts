@@ -141,10 +141,10 @@ export const LABEL_FORMATS: readonly LabelFormat[] = [
   ),
   roll(
     "brother-dk22205",
-    "Brother QL-820NWB – DK-22205 Endlos (62 × 40 mm)",
-    "Endlosrolle 62 mm, je Etikett 40 mm lang mit QR-Code und Logo. Im Druckdialog: Papierformat «62mm x 40mm» (bzw. 62 mm Endlos), Ränder «Keine».",
+    "Brother QL-820NWB – DK-22205 Endlos (62 × 25 mm)",
+    "Endlosrolle 62 mm, je Etikett 25 mm lang. Für Lagerplätze mit grossem, zweizeiligem Code.",
     62,
-    40,
+    25,
   ),
   roll(
     "brother-dk11208",
@@ -368,7 +368,24 @@ export type LabelItem = {
   /** Short lines such as «Inventar: 4711». */
   meta: string[];
   qrText: string;
+  /**
+   * Lagerplatz-Etikett: Code zweizeilig, oben der Bereich klein (vor dem
+   * ersten Punkt), darunter der Rest sehr gross, z. B. «WSICT» / «01.02».
+   */
+  code?: { prefix: string | null; main: string };
 };
+
+/** «WSICT.01.02» → «WSICT» und «01.02»; ohne Punkt nur der Code gross. */
+export function splitLocationCode(code: string): {
+  prefix: string | null;
+  main: string;
+} {
+  const value = code.trim();
+  const dot = value.indexOf(".");
+  if (dot <= 0 || dot === value.length - 1)
+    return { prefix: null, main: value };
+  return { prefix: value.slice(0, dot), main: value.slice(dot + 1) };
+}
 
 export type LabelAsset = {
   id: string;
@@ -441,8 +458,9 @@ export type LabelInventoryLocation = {
 };
 
 /**
- * Label of a storage location: the location in large bold type and a QR code
- * that opens it. The remark of a location is never printed.
+ * Label of a storage location: the location in large bold type (on two lines,
+ * see `code`) and a QR code that opens it. Neither the warehouse nor the
+ * remark of a location is printed.
  */
 export function inventoryLocationLabelItem(
   location: LabelInventoryLocation,
@@ -452,11 +470,8 @@ export function inventoryLocationLabelItem(
   return {
     key: `inventory-location:${location.id}`,
     title: location.name.trim() || "Lagerort",
-    meta: [
-      present(location.warehouseName)
-        ? `Lager: ${location.warehouseName.trim()}`
-        : null,
-    ].filter(present),
+    meta: [],
+    code: splitLocationCode(location.name.trim() || "Lagerort"),
     qrText:
       mode === "app"
         ? inventoryLocationDeepLink(location.id)
@@ -535,6 +550,16 @@ export function buildLabelDocument(input: LabelDocumentInput): string {
   const positions = layoutLabels(format, items.length, input.skip ?? 0);
   const logoUrl = plan.showLogo ? usableLogoUrl(input.branding?.logoUrl) : null;
   const brandName = input.branding?.name?.trim() ?? "";
+  // Lagerplatz-Code: Höchstgrössen aus der Etikettenhöhe (1 pt ≈ 0.353 mm);
+  // das Skript im Dokument verkleinert, bis der Code in die Breite passt.
+  // Hochformat: Text unter dem QR-Code, also nur die Resthöhe.
+  const innerHeightMm =
+    format.labelHeightMm -
+    plan.paddingMm * 2 -
+    (plan.direction === "column" ? plan.qrMm + 1.2 : 0);
+  const codePrefixPt = round((innerHeightMm * 0.3) / 0.353);
+  const codeMainPt = round((innerHeightMm * 0.62) / 0.353);
+  const codeSinglePt = round((innerHeightMm * 0.7) / 0.353);
   const pages = new Map<number, string[]>();
   positions.forEach((position, index) => {
     const item = items[index]!;
@@ -550,7 +575,14 @@ export function buildLabelDocument(input: LabelDocumentInput): string {
               : `<span>${escapeHtml(brandName)}</span>`
           }</div>`
         : "";
-    const label = `<div class="label" style="left:${position.xMm}mm;top:${position.yMm}mm"><div class="qr">${safeSvg(input.qrSvgs.get(item.key))}</div><div class="text">${brand}<strong class="title">${escapeHtml(item.title)}</strong>${meta}</div></div>`;
+    const text = item.code
+      ? `<div class="text code">${
+          item.code.prefix
+            ? `<span class="code-prefix" data-fit="${codePrefixPt}">${escapeHtml(item.code.prefix)}</span>`
+            : ""
+        }<strong class="code-main" data-fit="${item.code.prefix ? codeMainPt : codeSinglePt}">${escapeHtml(item.code.main)}</strong></div>`
+      : `<div class="text">${brand}<strong class="title">${escapeHtml(item.title)}</strong>${meta}</div>`;
+    const label = `<div class="label" style="left:${position.xMm}mm;top:${position.yMm}mm"><div class="qr">${safeSvg(input.qrSvgs.get(item.key))}</div>${text}</div>`;
     pages.set(position.page, [...(pages.get(position.page) ?? []), label]);
   });
   const body = [...pages.entries()]
@@ -573,6 +605,10 @@ body { font-family: "Inter", "Helvetica Neue", Arial, sans-serif; -webkit-print-
 .brand span { font-size: ${plan.metaFontPt}pt; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
 .title { font-size: ${plan.titleFontPt}pt; line-height: 1.15; font-weight: 800; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .meta { font-size: ${plan.metaFontPt}pt; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.code { gap: 0; }
+.code-prefix, .code-main { display: block; width: max-content; max-width: none; white-space: nowrap; line-height: 1; }
+.code-prefix { font-weight: 700; margin-bottom: 0.6mm; }
+.code-main { font-weight: 900; letter-spacing: -0.02em; line-height: 0.95; }
 @media screen { body { background: #e5e7eb; padding: 12px; } .page { background: #fff; margin: 0 auto 12px; box-shadow: 0 1px 4px rgba(0,0,0,.25); } .label { outline: 0.2mm dashed #cbd5e1; } }
 `;
   return `<!doctype html>
@@ -584,6 +620,7 @@ body { font-family: "Inter", "Helvetica Neue", Arial, sans-serif; -webkit-print-
 </head>
 <body>
 ${body}
+<script>for(const el of document.querySelectorAll("[data-fit]")){const box=el.parentElement;let pt=Number(el.dataset.fit);el.style.fontSize=pt+"pt";while(pt>5&&el.getBoundingClientRect().width>box.clientWidth){pt-=0.5;el.style.fontSize=pt+"pt";}}</script>
 ${input.autoPrint === false ? "" : `<script>window.onload=()=>{const imgs=[...document.images];Promise.all(imgs.map(i=>i.complete?null:new Promise(r=>{i.onload=i.onerror=r;}))).then(()=>window.print());};</script>`}
 </body>
 </html>`;

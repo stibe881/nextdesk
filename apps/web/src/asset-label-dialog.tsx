@@ -301,6 +301,23 @@ export function AssetLabelDialog({
                 Für angebrochene Bögen: Die ersten {skip} Felder bleiben leer.
               </small>
             </label>
+          ) : format.id === "brother-dk22205" ? (
+            <p className="asset-label-dialog__hint">
+              {tn(
+                <>
+                  Endlosrolle: Stelle in den Druckeinstellungen des
+                  Brother-Treibers das Papierformat «62mm» mit Länge 25 mm ein
+                  und drucke über «Über das Systemdialogfeld drucken» (Strg +
+                  Umschalt + P). Sonst meldet der Drucker «Rollentyp falsch».
+                </>,
+                <>
+                  Endlosrolle: Stellen Sie in den Druckeinstellungen des
+                  Brother-Treibers das Papierformat «62mm» mit Länge 25 mm ein
+                  und drucken Sie über «Über das Systemdialogfeld drucken» (Strg
+                  + Umschalt + P). Sonst meldet der Drucker «Rollentyp falsch».
+                </>,
+              )}
+            </p>
           ) : (
             <p className="asset-label-dialog__hint">
               {tn(

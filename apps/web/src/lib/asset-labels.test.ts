@@ -9,6 +9,7 @@ import {
   inventoryLocationDeepLink,
   inventoryLocationIdFromSearch,
   inventoryLocationLabelItem,
+  splitLocationCode,
   inventoryLocationWebLink,
   labelContentPlan,
   labelFormat,
@@ -216,7 +217,7 @@ describe("repeatLabelItems", () => {
 });
 
 describe("storage location labels", () => {
-  it("show only the location (and its warehouse) and carry an app or web link", () => {
+  it("show only the location on two lines and carry an app or web link", () => {
     const location = {
       id: ID.toUpperCase(),
       name: " WSICT.01.02 ",
@@ -228,7 +229,9 @@ describe("storage location labels", () => {
       "https://app.example.ch/app/?x=1#y",
     );
     expect(web.title).toBe("WSICT.01.02");
-    expect(web.meta).toEqual(["Lager: Lager Bern"]);
+    expect(web.meta).toEqual([]);
+    expect(web.code).toEqual({ prefix: "WSICT", main: "01.02" });
+    expect(JSON.stringify(web)).not.toContain("Lager Bern");
     expect(web.key).toBe(`inventory-location:${ID.toUpperCase()}`);
     expect(web.qrText).toBe(
       `https://app.example.ch/app/?inventoryLocation=${ID}`,
@@ -251,6 +254,35 @@ describe("storage location labels", () => {
     expect(item.title).toBe("G10.2.1");
     expect(item.meta).toEqual([]);
     expect(JSON.stringify(item)).not.toContain("Wandschrank");
+  });
+
+  it("splits the code before the first dot", () => {
+    expect(splitLocationCode("HL.A.01.1")).toEqual({
+      prefix: "HL",
+      main: "A.01.1",
+    });
+    expect(splitLocationCode(" G10 ")).toEqual({ prefix: null, main: "G10" });
+    expect(splitLocationCode(".abc")).toEqual({ prefix: null, main: ".abc" });
+    expect(splitLocationCode("abc.")).toEqual({ prefix: null, main: "abc." });
+  });
+
+  it("prints a location label with both code lines and no warehouse", () => {
+    const item = inventoryLocationLabelItem(
+      { id: ID, name: "WSICT.01.02", warehouseName: "Lager Bern" },
+      "web",
+      "https://x.ch/",
+    );
+    const html = buildLabelDocument({
+      format: labelFormat("brother-dk22205"),
+      items: [item],
+      qrSvgs: new Map([[item.key, "<svg></svg>"]]),
+      autoPrint: false,
+    });
+    expect(html).toContain("@page { size: 62mm 25mm;");
+    expect(html).toContain('class="code-prefix"');
+    expect(html).toContain(">WSICT</span>");
+    expect(html).toContain(">01.02</strong>");
+    expect(html).not.toContain("Lager Bern");
   });
 
   it("reads the web link back and rejects anything but a uuid", () => {
