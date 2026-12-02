@@ -58,6 +58,10 @@ export async function recordSlaBreachReason(input: {
 
 export type RecordedSlaBreach = {
   kind: "response" | "resolution";
+  /** Frist des verletzten Ziels. */
+  dueAt: string | null;
+  /** Erklärung aus dem Ticketverlauf (Zuweisung, Teamwechsel, Antwort). */
+  facts: string[];
   reasonLabel: string | null;
   note: string | null;
 };
@@ -84,7 +88,12 @@ export async function listSlaBreachReasons(
     const breaches = Array.isArray(record.breaches)
       ? record.breaches.flatMap((entry): RecordedSlaBreach[] => {
           if (typeof entry !== "object" || entry === null) return [];
-          const row = entry as { kind?: unknown; reason?: unknown };
+          const row = entry as {
+            kind?: unknown;
+            reason?: unknown;
+            dueAt?: unknown;
+            facts?: unknown;
+          };
           if (row.kind !== "response" && row.kind !== "resolution") return [];
           const reason =
             typeof row.reason === "object" && row.reason !== null
@@ -93,6 +102,12 @@ export async function listSlaBreachReasons(
           return [
             {
               kind: row.kind,
+              dueAt: typeof row.dueAt === "string" ? row.dueAt : null,
+              facts: Array.isArray(row.facts)
+                ? row.facts.filter(
+                    (fact): fact is string => typeof fact === "string",
+                  )
+                : [],
               reasonLabel:
                 typeof reason?.label === "string" ? reason.label : null,
               note: typeof reason?.note === "string" ? reason.note : null,

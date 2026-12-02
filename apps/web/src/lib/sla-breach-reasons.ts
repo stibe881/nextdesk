@@ -22,6 +22,8 @@ export const SLA_BREACH_NOTE_MAX = 500;
 export type SlaBreach = {
   kind: SlaBreachKind;
   dueAt: string;
+  /** Erklärung aus dem Ticketverlauf (Zuweisung, Teamwechsel, Antwort). */
+  facts?: string[];
   reason: {
     code: SlaBreachReasonCode;
     label: string;

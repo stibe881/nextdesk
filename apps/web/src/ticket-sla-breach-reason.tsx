@@ -180,6 +180,17 @@ export function TicketSlaBreachReason({
             . Was war der Hauptgrund? Die Angabe fliesst in die Teamauswertung
             ein.
           </p>
+          {open.some((breach) => breach.facts?.length) ? (
+            <ul className="sla-breach-reason__facts">
+              {open.flatMap((breach) =>
+                (breach.facts ?? []).map((fact) => (
+                  <li key={`${breach.kind}:${fact}`}>
+                    <strong>{slaBreachKindLabel(breach.kind)}:</strong> {fact}
+                  </li>
+                )),
+              )}
+            </ul>
+          ) : null}
         </div>
       </div>
       <div

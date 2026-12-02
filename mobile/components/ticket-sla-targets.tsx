@@ -94,6 +94,13 @@ export function TicketSlaTargets({
               </View>
             </View>
             <Text style={styles.detail}>{target.detail}</Text>
+            {target.state === "breached"
+              ? recorded?.facts.map((fact) => (
+                  <Text key={fact} style={styles.detail}>
+                    • {fact}
+                  </Text>
+                ))
+              : null}
             {target.state === "breached" && recorded?.reasonLabel ? (
               <Text style={styles.reason}>
                 Ursache: {recorded.reasonLabel}
