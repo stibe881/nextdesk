@@ -289,7 +289,7 @@ export const FINDING_KIND_LABEL: Record<FindingKind, string> = {
   stale: "Lange nicht gesehen",
   utilization: "Subnetz oder DHCP-Bereich fast voll",
   outside_prefix: "Adresse ausserhalb der Subnetze",
-  coverage: "Wichtiges Gerät ohne PRTG-Überwachung",
+  coverage: "Wichtiges Gerät ohne Überwachung durch die Sonde",
 };
 
 /** Short group labels for the summary chips of the findings tab. */
@@ -299,7 +299,7 @@ export const FINDING_GROUPS: { label: string; kinds: FindingKind[] }[] = [
   { label: "DNS-Abweichungen", kinds: ["dns_mismatch"] },
   { label: "Veraltet", kinds: ["stale"] },
   { label: "Auslastung", kinds: ["utilization"] },
-  { label: "PRTG-Lücken", kinds: ["coverage"] },
+  { label: "Überwachungslücken", kinds: ["coverage"] },
   { label: "Weitere", kinds: ["outside_prefix"] },
 ];
 

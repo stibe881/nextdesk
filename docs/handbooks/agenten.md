@@ -4362,8 +4362,11 @@ Im Register **Funde** schaltest du oben zwischen drei Ansichten um:
   ausserdem die **Auslastung**: Ein Subnetz über seiner Warnschwelle oder ein
   DHCP-Bereich über 90 % wird zum Fund und schliesst sich von selbst, sobald
   die Auslastung wieder darunter liegt. Täglich erscheinen wichtige Geräte
-  (Server, Switches, Firewalls, Router) ohne PRTG-Überwachung als
-  **PRTG-Lücke**. Ghost-IPs übernimmst du mit **Übernehmen** als
+  (Server, Switches, Firewalls, Router) ohne Überwachung durch die
+  nextDesk-Sonde als **Überwachungslücke**. Als überwacht gilt ein Gerät, sobald
+  ein Sensor mit zugewiesener Sonde auf seinem Asset liegt oder seine
+  IP-Adresse bzw. seinen Hostnamen prüft; der Fund schliesst sich dann von
+  selbst. Ghost-IPs übernimmst du mit **Übernehmen** als
   dokumentierte Adresse, mit **Ticket** entsteht ein Ticket, mit **Erledigt**
   oder **Ignorieren** schliesst du den Fund (ignorierte Funde kommen nicht
   wieder).
