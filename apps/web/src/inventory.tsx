@@ -874,11 +874,15 @@ export function parseSourceReservationRules(
   };
 }
 
-function parseMutationReceipt(value: unknown): InventoryMutationReceipt | null {
+export function parseMutationReceipt(
+  value: unknown,
+): InventoryMutationReceipt | null {
   if (
     !isRecord(value) ||
     !isRecord(value.data) ||
-    !hasOnlyKeys(value.data, ["accepted", "id"])
+    // «area»: Wareneingang auf einen Platzbereich (z. B. «GL01.01.01–04»).
+    !hasOnlyKeys(value.data, ["accepted", "id", "area"]) ||
+    (value.data.area !== undefined && typeof value.data.area !== "string")
   )
     return null;
   return value.data.accepted === true && isUuid(value.data.id)

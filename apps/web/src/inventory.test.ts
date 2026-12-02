@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   locationCodeRange,
   parseInventoryWorkspace,
+  parseMutationReceipt,
   parseLocationCodes,
   parseSourceReservationRules,
 } from "./inventory";
@@ -298,5 +299,23 @@ describe("Lagerplätze mehrfach erfassen", () => {
     expect(locationCodeRange("A", "9", "11")).toEqual(["A9", "A10", "A11"]);
     expect(locationCodeRange("A", "5", "2")).toEqual([]);
     expect(locationCodeRange("A", "1", "500")).toEqual([]);
+  });
+});
+
+describe("Quittung einer Lagerbuchung", () => {
+  const id = "00000000-0000-4000-8000-0000000000aa";
+  it("akzeptiert den Wareneingang auf einen Platzbereich", () => {
+    expect(
+      parseMutationReceipt({
+        data: { accepted: true, id, area: "GL01.01.01–04" },
+      }),
+    ).toEqual({ accepted: true, id });
+    expect(parseMutationReceipt({ data: { accepted: true, id } })).toEqual({
+      accepted: true,
+      id,
+    });
+    expect(
+      parseMutationReceipt({ data: { accepted: true, id, other: 1 } }),
+    ).toBeNull();
   });
 });
