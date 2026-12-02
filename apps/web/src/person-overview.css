@@ -390,6 +390,41 @@
   text-align: left;
 }
 
+.person-table th,
+.person-table td:nth-child(n + 4) {
+  white-space: nowrap;
+}
+
+.person-table th button.person-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.person-table th button.person-sort:hover:not(:disabled) {
+  background: none;
+  color: var(--ink);
+}
+
+.person-table th button.person-sort.is-active {
+  color: var(--ink);
+}
+
+.person-table th button.person-sort svg {
+  opacity: 0.55;
+}
+
+.person-table th button.person-sort.is-active svg {
+  opacity: 1;
+}
+
 .person-table td {
   border-bottom: 1px solid var(--border);
   padding: 10px 18px;
@@ -844,7 +879,9 @@
   }
 
   .person-table th:nth-child(3),
-  .person-table td:nth-child(3) {
+  .person-table td:nth-child(3),
+  .person-table th:nth-child(4),
+  .person-table td:nth-child(4) {
     display: none;
   }
 }
