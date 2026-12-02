@@ -35,6 +35,9 @@ describe("Supportstufen", () => {
     expect(handoverNoteError("  kurz ")).toMatch(/mindestens 10 Zeichen/);
     expect(handoverNoteError("Neustart geprüft, Fehler bleibt")).toBeNull();
     expect(handoverNoteError("x".repeat(4001))).toMatch(/höchstens/);
+    expect(handoverNoteError("", true)).toBeNull();
+    expect(handoverNoteError("   ", true)).toBeNull();
+    expect(handoverNoteError("kurz", true)).toMatch(/mindestens 10 Zeichen/);
   });
 
   it("beschreibt Stufenwechsel und formatiert Kennzahlen", () => {
@@ -185,12 +188,17 @@ describe("Spam-/Phishing-Verdacht", () => {
       "Als Spam-/Phishing-Verdacht markiert. Das Ticket wurde an den 2nd Level (System Engineer) übergeben. Die Standardantwort an die anfragende Person ist unterwegs.",
     );
     const noMail = parseSuspicionResult({
-      data: { teamName: "System Engineer", moved: false, reply: "no_requester_email" },
+      data: {
+        teamName: "System Engineer",
+        moved: false,
+        reply: "no_requester_email",
+      },
     });
     expect(suspicionResultText(noMail!)).toMatch(/bereits beim 2nd Level/);
     expect(suspicionResultText(noMail!)).toMatch(/keine E-Mail-Adresse/);
     expect(
-      parseSuspicionResult({ data: { teamName: "X", reply: "unbekannt" } })?.reply,
+      parseSuspicionResult({ data: { teamName: "X", reply: "unbekannt" } })
+        ?.reply,
     ).toBe("failed");
     expect(parseSuspicionResult({ data: {} })).toBeNull();
   });

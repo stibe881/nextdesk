@@ -119,8 +119,13 @@ export function parseAction(value: unknown): Action | null {
       ) {
         return null;
       }
-      const note = normalizeHandoverNote(value.note);
-      if (!note) return null;
+      // Leer = ohne Notiz; zulässig nur mit ticket.support_level.skip_note
+      // bei einer Übergabe an die nächste Stufe (geprüft in handover()).
+      const note =
+        typeof value.note === "string" && value.note.trim() === ""
+          ? ""
+          : normalizeHandoverNote(value.note);
+      if (note === null) return null;
       return {
         type: "handover",
         tenantId,
@@ -320,6 +325,7 @@ async function loadTicketContext(
       permissions.has("ticket.update") &&
       permissions.has("ticket.assign"),
     canAssign: permissions.has("ticket.assign"),
+    canSkipNote: permissions.has("ticket.support_level.skip_note"),
   };
 }
 
@@ -450,6 +456,7 @@ async function getTicket(
     ticketClosed: context.closed,
     canHandover:
       context.canHandover && !context.closed && currentLevel !== null,
+    canEscalateWithoutNote: context.canHandover && context.canSkipNote,
     targets: handoverTargets(currentLevel, ticket.department_id, teams),
     currentHandover: handover,
     history: history
@@ -552,7 +559,12 @@ async function reportSuspicion(
   // The classification is stored; a failing reply must not undo it.
   let reply: SuspicionReply = "failed";
   try {
-    reply = await queueSuspicionReply(admin, actorId, action.tenantId, context.ticket.id);
+    reply = await queueSuspicionReply(
+      admin,
+      actorId,
+      action.tenantId,
+      context.ticket.id,
+    );
   } catch (replyError) {
     console.error(
       "ticket_suspicion_reply_failed",
@@ -605,7 +617,10 @@ async function queueSuspicionReply(
     .maybeSingle();
   if (requesterError) return "failed";
   let email: unknown = requester?.email;
-  if ((typeof email !== "string" || !email.trim()) && isUuid(requester?.user_id)) {
+  if (
+    (typeof email !== "string" || !email.trim()) &&
+    isUuid(requester?.user_id)
+  ) {
     // Portal contacts with an account keep the address on the account.
     const account = await admin.auth.admin.getUserById(requester.user_id);
     email = account.data?.user?.email;
@@ -731,9 +746,19 @@ async function handover(
     const [status, message] = HANDOVER_ERRORS.support_level_changed;
     throw new HttpError(status, "support_level_changed", message);
   }
-  if (!target || !handoverDirection(currentLevel, target.supportLevel)) {
+  const direction = target
+    ? handoverDirection(currentLevel, target.supportLevel)
+    : null;
+  if (!target || !direction) {
     const [status, message] = HANDOVER_ERRORS.support_level_target_invalid;
     throw new HttpError(status, "support_level_target_invalid", message);
+  }
+  if (
+    action.note === "" &&
+    (direction !== "escalated" || !context.canSkipNote)
+  ) {
+    const [status, message] = HANDOVER_ERRORS.support_level_handover_invalid;
+    throw new HttpError(status, "support_level_handover_invalid", message);
   }
   if (action.targetAgentId) {
     const agents = await listAssignableAgents(

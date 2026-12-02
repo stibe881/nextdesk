@@ -2,7 +2,7 @@
 title: Handbuch für Administratoren
 description: Mandant einrichten – Design, Funktionen, SLA, Abteilungen, Personen, Rollen, Datenschutz und Protokoll.
 audienceLabel: Administratoren
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Handbuch für Administratoren
@@ -561,6 +561,15 @@ Mehr dazu unter «Rollen und Berechtigungen».
 3. Wählen Sie **Rolle deaktivieren**, um sie abzuschalten, oder **Rolle aktivieren**, um sie wieder einzuschalten.
 
 Mehr dazu unter «Rollen und Berechtigungen».
+
+### Wie erlaube ich einer Rolle, ohne Notiz an die nächste Stufe zu übergeben?
+
+1. Öffnen Sie das Register **Rollen** und die Ansicht **Rollen definieren**.
+2. Wählen Sie die Rolle (z. B. eine eigene Rolle «Dispatcher») oder legen Sie sie mit **+ Neue Rolle** an.
+3. Setzen Sie unter **Berechtigungen** das Häkchen bei «Ohne Übergabenotiz an die nächste Supportstufe übergeben».
+4. Speichern Sie mit **Änderungen speichern** bzw. **Rolle erstellen**.
+
+Administratoren haben das Recht automatisch. Mehr dazu unter «Rollen und Berechtigungen».
 
 ### Wie erlaube ich Agenten, Bestände im Lager auszubuchen?
 
@@ -1240,6 +1249,13 @@ oben umschalten:
 - Bestehende eigene Rollen ändern Sie und speichern mit **Änderungen
   speichern**; mit **Rolle deaktivieren** bzw. **Rolle aktivieren** schalten
   Sie sie ab oder wieder ein.
+
+Das Recht «Ohne Übergabenotiz an die nächste Supportstufe übergeben» macht
+bei **An nächste Stufe übergeben** (und beim Teamwechsel in die nächste
+Stufe) die Übergabenotiz optional; die Übergabe steht trotzdem als interne
+Notiz im Ticket. Für **Zurück an Stufe …** bleibt die Notiz Pflicht.
+Administratoren haben das Recht automatisch; für Disponentinnen und
+Disponenten legen Sie z. B. eine eigene Rolle «Dispatcher» mit diesem Recht an.
 
 Die Systemrolle **Lagerverwaltung** enthält die Rechte «Lager ansehen»,
 «Wareneingänge, Umbuchungen und Reservierungen buchen» und «Bestände von Hand

@@ -115,8 +115,7 @@ const PERMISSION_HINTS: Readonly<Record<string, string>> = {
   "inventory.count.close":
     "Schliesst Inventuren ab und übernimmt die gezählten Mengen.",
   "inventory.manage": "Pflegt Lagerorte und Artikel im Lager.",
-  "inventory.issue":
-    "Bucht Bestände von Hand aus (Entnahme aus dem Lager).",
+  "inventory.issue": "Bucht Bestände von Hand aus (Entnahme aus dem Lager).",
   "inventory.move":
     "Bucht Eingänge, Umlagerungen, Reservierungen und deren Ausgabe.",
   "inventory.read": "Sieht Lagerbestände und Bewegungen, ohne zu buchen.",
@@ -156,6 +155,8 @@ const PERMISSION_HINTS: Readonly<Record<string, string>> = {
   "ticket.create": "Erstellt neue Tickets.",
   "ticket.delete": "Löscht Tickets endgültig.",
   "ticket.escalate": "Eskaliert Tickets an die nächste Stufe oder Leitung.",
+  "ticket.support_level.skip_note":
+    "Übergibt Tickets an die nächste Supportstufe, ohne eine Übergabenotiz schreiben zu müssen.",
   "ticket.export": "Exportiert Ticketlisten, z. B. als CSV.",
   "ticket.internal_notes.read":
     "Sieht interne Notizen, die Anfragende nicht sehen.",
