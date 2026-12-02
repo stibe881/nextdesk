@@ -1,7 +1,10 @@
 import { tn } from "./lib/formality";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
+  ArrowUpDown,
   BadgeCheck,
   CalendarClock,
   CircleSlash,
@@ -96,6 +99,71 @@ function relativeDate(value: string): string {
   return dateFormat.format(date);
 }
 
+type TicketSortKey = "ticket" | "status" | "agent" | "created" | "updated";
+type TicketSort = { key: TicketSortKey; direction: "asc" | "desc" };
+
+const TICKET_COLUMNS: ReadonlyArray<readonly [TicketSortKey, string]> = [
+  ["ticket", "Ticket"],
+  ["status", "Status"],
+  ["agent", "Zuständig"],
+  ["created", "Erstellt"],
+  ["updated", "Aktualisiert"],
+];
+
+const SORT_LABELS: Record<TicketSortKey, string> = {
+  ticket: "Ticketnummer",
+  status: "Status",
+  agent: "Zuständigkeit",
+  created: "Erstellung",
+  updated: "Aktualisierung",
+};
+
+/** Sortiert die Tickets der Person nach der gewählten Spalte. */
+export function sortPersonTickets(
+  tickets: readonly PersonTicket[],
+  sort: TicketSort,
+): PersonTicket[] {
+  const text = (value: string | null | undefined) =>
+    (value ?? "").toLocaleLowerCase("de-CH");
+  const time = (value: string | null | undefined) => {
+    const parsed = value ? new Date(value).getTime() : Number.NaN;
+    return Number.isNaN(parsed) ? 0 : parsed;
+  };
+  const compare = (a: PersonTicket, b: PersonTicket): number => {
+    switch (sort.key) {
+      case "ticket":
+        return text(a.ticketNumber).localeCompare(
+          text(b.ticketNumber),
+          "de-CH",
+          {
+            numeric: true,
+          },
+        );
+      case "status":
+        return (
+          Number(a.isClosed) - Number(b.isClosed) ||
+          text(a.statusLabel).localeCompare(text(b.statusLabel), "de-CH")
+        );
+      case "agent":
+        // «Nicht zugewiesen» steht bei aufsteigender Sortierung am Ende.
+        if (!a.assignedAgentName !== !b.assignedAgentName)
+          return a.assignedAgentName ? -1 : 1;
+        return text(a.assignedAgentName).localeCompare(
+          text(b.assignedAgentName),
+          "de-CH",
+        );
+      case "created":
+        return time(a.createdAt) - time(b.createdAt);
+      case "updated":
+        return time(a.updatedAt) - time(b.updatedAt);
+    }
+  };
+  const factor = sort.direction === "asc" ? 1 : -1;
+  return [...tickets].sort(
+    (a, b) => compare(a, b) * factor || time(b.updatedAt) - time(a.updatedAt),
+  );
+}
+
 function statusTone(ticket: PersonTicket): string {
   if (ticket.isClosed) {
     return ticket.statusKey === "resolved" ? "ok" : "neutral";
@@ -156,6 +224,10 @@ export function PersonOverview({
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("tickets");
   const [ticketFilter, setTicketFilter] = useState<TicketFilter>("all");
+  const [ticketSort, setTicketSort] = useState<TicketSort>({
+    key: "updated",
+    direction: "desc",
+  });
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -212,10 +284,14 @@ export function PersonOverview({
 
   const tickets = useMemo(() => {
     const all = data?.tickets ?? [];
-    if (ticketFilter === "open") return all.filter((item) => !item.isClosed);
-    if (ticketFilter === "closed") return all.filter((item) => item.isClosed);
-    return all;
-  }, [data, ticketFilter]);
+    const filtered =
+      ticketFilter === "open"
+        ? all.filter((item) => !item.isClosed)
+        : ticketFilter === "closed"
+          ? all.filter((item) => item.isClosed)
+          : all;
+    return sortPersonTickets(filtered, ticketSort);
+  }, [data, ticketFilter, ticketSort]);
   const openCount = data?.tickets.filter((item) => !item.isClosed).length ?? 0;
   const closedCount = (data?.tickets.length ?? 0) - openCount;
   const timeline = useMemo(() => (data ? personTimeline(data) : []), [data]);
@@ -557,7 +633,11 @@ export function PersonOverview({
                         ))}
                       </div>
                       <span className="person-muted">
-                        Sortiert nach Aktualisierung
+                        Sortiert nach {SORT_LABELS[ticketSort.key]} (
+                        {ticketSort.direction === "asc"
+                          ? "aufsteigend"
+                          : "absteigend"}
+                        )
                       </span>
                     </div>
                     {tickets.length === 0 ? (
@@ -574,10 +654,55 @@ export function PersonOverview({
                         <table className="person-table">
                           <thead>
                             <tr>
-                              <th>Ticket</th>
-                              <th>Status</th>
-                              <th>Zuständig</th>
-                              <th>Aktualisiert</th>
+                              {TICKET_COLUMNS.map(([key, label]) => {
+                                const active = ticketSort.key === key;
+                                const SortIcon = !active
+                                  ? ArrowUpDown
+                                  : ticketSort.direction === "asc"
+                                    ? ArrowUp
+                                    : ArrowDown;
+                                return (
+                                  <th
+                                    aria-sort={
+                                      active
+                                        ? ticketSort.direction === "asc"
+                                          ? "ascending"
+                                          : "descending"
+                                        : "none"
+                                    }
+                                    key={key}
+                                  >
+                                    <button
+                                      className={`person-sort${active ? " is-active" : ""}`}
+                                      onClick={() =>
+                                        setTicketSort((current) =>
+                                          current.key === key
+                                            ? {
+                                                key,
+                                                direction:
+                                                  current.direction === "asc"
+                                                    ? "desc"
+                                                    : "asc",
+                                              }
+                                            : {
+                                                key,
+                                                // Datum zuerst neueste, Text zuerst A–Z.
+                                                direction:
+                                                  key === "created" ||
+                                                  key === "updated"
+                                                    ? "desc"
+                                                    : "asc",
+                                              },
+                                        )
+                                      }
+                                      type="button"
+                                    >
+                                      {label}
+                                      <SortIcon aria-hidden="true" size={13} />
+                                    </button>
+                                  </th>
+                                );
+                              })}
                             </tr>
                           </thead>
                           <tbody>
@@ -625,6 +750,9 @@ export function PersonOverview({
                                 <td>
                                   {ticket.assignedAgentName ??
                                     "Nicht zugewiesen"}
+                                </td>
+                                <td className="person-muted">
+                                  {formatDate(ticket.createdAt)}
                                 </td>
                                 <td className="person-muted">
                                   {relativeDate(ticket.updatedAt)}

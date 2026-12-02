@@ -727,7 +727,8 @@ Mehr dazu unter «Personen suchen und Personenübersicht».
 1. Öffnen Sie die Personenübersicht der Person.
 2. Wählen Sie das Register **Tickets**.
 3. Filtern Sie nach _Alle_, _Offen_ oder _Geschlossen_.
-4. Es erscheinen alle Tickets der Person, auch solche, die einem anderen Team zugewiesen sind (mit «Team …»). Tickets, die nur dieses Team öffnen darf, sind mit «nur für dieses Team zu öffnen» markiert und lassen sich nicht öffnen.
+4. Klicken Sie auf eine Spaltenüberschrift (**Ticket**, **Status**, **Zuständig**, **Erstellt**, **Aktualisiert**), um danach zu sortieren; ein zweiter Klick kehrt die Reihenfolge um.
+5. Es erscheinen alle Tickets der Person, auch solche, die einem anderen Team zugewiesen sind (mit «Team …»). Tickets, die nur dieses Team öffnen darf, sind mit «nur für dieses Team zu öffnen» markiert und lassen sich nicht öffnen.
 
 Mehr dazu unter «Personen suchen und Personenübersicht».
 
@@ -2461,7 +2462,8 @@ auch im Ticket über den Namen unter **Anfragende Person** (in der App:
   letzten 12 Monate, durchschnittliche Lösungszeit im Vergleich zum Mandanten
   und die **Zufriedenheit**.
 - **Reiter**: **Tickets** (alle, auch geschlossene; filterbar nach _Alle /
-  Offen / Geschlossen_), **Geräte** aus Intune und Assets (ein Klick öffnet das Gerät), **Lizenzen**,
+  Offen / Geschlossen_, sortierbar per Klick auf die Spalten, mit Erstell- und
+  Aktualisierungsdatum), **Geräte** aus Intune und Assets (ein Klick öffnet das Gerät), **Lizenzen**,
   **Bestellungen** aus dem Shop und der **Verlauf** als Zeitleiste. Geräte,
   Lizenzen und Bestellungen erscheinen nur, wenn das Modul aktiv ist und Sie
   die Berechtigung dafür haben. Für das Sicherheitsteam kommt der Reiter
