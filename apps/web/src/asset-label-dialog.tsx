@@ -242,11 +242,19 @@ export function AssetLabelDialog({
               ref={firstFieldRef}
               value={format.id}
             >
-              {LABEL_FORMATS.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.name}
-                </option>
-              ))}
+              {[...new Set(LABEL_FORMATS.map((entry) => entry.group))].map(
+                (group) => (
+                  <optgroup key={group} label={group}>
+                    {LABEL_FORMATS.filter((entry) => entry.group === group).map(
+                      (entry) => (
+                        <option key={entry.id} value={entry.id}>
+                          {entry.name}
+                        </option>
+                      ),
+                    )}
+                  </optgroup>
+                ),
+              )}
             </select>
             <small>{format.description}</small>
           </label>

@@ -13,13 +13,18 @@ export type LabelFormatId =
   | "avery-3474"
   | "avery-l7163"
   | "roll-62x29"
-  | "roll-62x100";
+  | "roll-62x100"
+  | "brother-dk11208"
+  | "brother-dk11204"
+  | "brother-dk22205";
 
 export type LabelFormat = {
   id: LabelFormatId;
   name: string;
   description: string;
   kind: "sheet" | "roll";
+  /** Gruppe in der Formatauswahl. */
+  group: string;
   pageWidthMm: number;
   pageHeightMm: number;
   labelWidthMm: number;
@@ -48,6 +53,7 @@ function sheet(
     name,
     description,
     kind: "sheet",
+    group: "A4-Etikettenbögen",
     pageWidthMm: 210,
     pageHeightMm: 297,
     labelWidthMm: label[0],
@@ -73,6 +79,7 @@ function roll(
     name,
     description,
     kind: "roll",
+    group: "Brother QL-820NWB (DK-Rollen)",
     pageWidthMm: width,
     pageHeightMm: height,
     labelWidthMm: width,
@@ -123,17 +130,40 @@ export const LABEL_FORMATS: readonly LabelFormat[] = [
     [15.15, 4.65],
     [101.6, 38.1],
   ),
+  // Brother QL-820NWB: ein Etikett pro Seite. Im Druckdialog den Drucker,
+  // das passende Papierformat und Ränder «Keine» wählen.
   roll(
     "roll-62x29",
-    "Etikettendrucker 62 × 29 mm",
-    "Einzeletikett, z. B. Brother DK-11209",
+    "Brother QL-820NWB – DK-11209 (62 × 29 mm)",
+    "Adressetikett 62 × 29 mm. Im Druckdialog: Papierformat «62mm x 29mm», Ränder «Keine».",
     62,
     29,
   ),
   roll(
+    "brother-dk22205",
+    "Brother QL-820NWB – DK-22205 Endlos (62 × 40 mm)",
+    "Endlosrolle 62 mm, je Etikett 40 mm lang mit QR-Code und Logo. Im Druckdialog: Papierformat «62mm x 40mm» (bzw. 62 mm Endlos), Ränder «Keine».",
+    62,
+    40,
+  ),
+  roll(
+    "brother-dk11208",
+    "Brother QL-820NWB – DK-11208 (38 × 90 mm)",
+    "Grosses Adressetikett, quer bedruckt. Im Druckdialog: Papierformat «38mm x 90mm», Querformat, Ränder «Keine».",
+    90,
+    38,
+  ),
+  roll(
+    "brother-dk11204",
+    "Brother QL-820NWB – DK-11204 (17 × 54 mm)",
+    "Kleines Mehrzwecketikett, quer bedruckt, ohne Logo. Im Druckdialog: Papierformat «17mm x 54mm», Querformat, Ränder «Keine».",
+    54,
+    17,
+  ),
+  roll(
     "roll-62x100",
-    "Etikettendrucker 62 × 100 mm",
-    "Einzeletikett, z. B. Brother DK-11202",
+    "Brother QL-820NWB – DK-11202 (62 × 100 mm)",
+    "Versandetikett 62 × 100 mm, QR-Code oben. Im Druckdialog: Papierformat «62mm x 100mm», Ränder «Keine».",
     62,
     100,
   ),

@@ -1406,6 +1406,15 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
+### Wie drucke ich Etiketten mit dem Brother QL-820NWB?
+
+1. Wähle die Einträge aus und klicke auf **Etiketten drucken** (Assets, Lagerartikel oder Lagerorte).
+2. Wähle unter **Format** in der Gruppe «Brother QL-820NWB (DK-Rollen)» die eingelegte Rolle, z. B. **DK-11209 (62 × 29 mm)**.
+3. Klicke auf **Drucken / als PDF** und wähle im Druckdialog den Brother QL-820NWB.
+4. Stelle das Papierformat der Rolle ein (z. B. «62mm x 29mm»), Ränder «Keine» und bei DK-11208 und DK-11204 Querformat. Der Hinweis unter dem Format nennt die Einstellung.
+
+Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
+
 ### Wie buche ich Ware ein?
 
 1. Öffne **Lager → Artikel**.
@@ -3904,7 +3913,8 @@ Android-App.
 **Etiketten drucken** wie bei den Assets: In der Artikelliste wählst du Artikel
 mit **Für Etikett auswählen** (oder **Alle sichtbaren**) und drucken mit
 **Etiketten drucken** Etiketten mit QR-Code, Bezeichnung, Artikelnummer und
-Lagerort (Bogenformate oder Etikettendrucker). Der QR-Code enthält einen
+Lagerort (A4-Bögen von Avery oder Rollen des Etikettendruckers Brother
+QL-820NWB: DK-11209, DK-22205, DK-11208, DK-11204, DK-11202). Der QR-Code enthält einen
 Web-Link: Er öffnet den Artikel im Lager von nextDesk. Im Druckdialog legst du
 unter **Anzahl Etiketten** fest, wie viele Etiketten pro Artikel gedruckt
 werden (z. B. 10 gleiche Etiketten für ein Fach). Die Scan-Funktion der
