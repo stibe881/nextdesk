@@ -813,6 +813,33 @@ SHOTS.push(
     },
   },
   {
+    name: "ag-lagerplaetze-mehrere",
+    persona: "admin",
+    async run(h) {
+      await h.open();
+      await h.nav("Lager");
+      await h.page.getByRole("tab", { name: "Lagerorte", exact: true }).click();
+      await h.waitText("Wandschrank ICT");
+      await h.page
+        .getByRole("button", { name: /Lagerplatz$/ })
+        .first()
+        .click();
+      await h.page.getByRole("button", { name: "Mehrere auf einmal" }).click();
+      const range = h.page.locator(".inventory__location-range-fields input");
+      await range.nth(0).fill("WSICT.03.");
+      await range.nth(1).fill("01");
+      await range.nth(2).fill("06");
+      await h.page.getByRole("button", { name: "6 übernehmen" }).click();
+      await h.page
+        .locator(".inventory__store-form")
+        .first()
+        .evaluate((element) =>
+          element.scrollIntoView({ block: "center", behavior: "instant" }),
+        );
+      await h.settle(300);
+    },
+  },
+  {
     name: "in-verzeichnis",
     persona: "admin",
     async run(h) {
