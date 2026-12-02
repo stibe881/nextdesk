@@ -3248,6 +3248,12 @@ von einer Adresse ausserhalb Ihrer Organisation, stehen unter **Anfragende
 Person** zusätzlich die E-Mail-Adresse und alle Telefonnummern aus der
 Signatur; ein Klick startet Anruf oder E-Mail.
 
+Bei einer weitergeleiteten Mail bleibt der weitergeleitete Teil vollständig
+in der Beschreibung, mit dem Kopf des ursprünglichen Mails (**Von:** mit
+Absenderadresse, **Gesendet:**, **An:**, **Betreff:**). Nur die Signatur der
+weiterleitenden Person wird entfernt. So lässt sich z. B. bei der Frage «Können
+wir diesem Absender vertrauen?» der echte Absender prüfen.
+
 War bei der E-Mail jemand im **Cc**, steht diese Person unter **In Kopie (CC)**.
 Beim Schreiben einer externen Antwort können Sie sie unter **Auch antworten an
 (im CC der Anfrage)** ankreuzen: Sie erhält die Nachricht dann ebenfalls per
