@@ -137,6 +137,8 @@ import {
   type TicketPresencePerson,
 } from "@/lib/ticket-presence";
 import { NextDeskRequestError } from "@/lib/nextdesk-error-messages";
+import { SLA_BREACH_REASON_REQUIRED } from "@/lib/sla-breach-reasons";
+import { SlaBreachReasonSheet } from "@/components/sla-breach-reason-sheet";
 import {
   getMobileTicketSupportLevel,
   handOverMobileTicketLevel,
@@ -383,6 +385,12 @@ export default function TicketDetailScreen() {
   const [categoryDraftId, setCategoryDraftId] = useState<string | null>(null);
   const [categoryError, setCategoryError] = useState("");
   const [savingCategory, setSavingCategory] = useState(false);
+  // Vor dem Lösen fehlt die Ursache einer SLA-Verletzung: erst erfassen,
+  // dann den Statuswechsel wiederholen.
+  const [slaReasonFor, setSlaReasonFor] = useState<{
+    key: string;
+    label: string;
+  } | null>(null);
   const [pendingCloseStatus, setPendingCloseStatus] = useState<{
     key: string;
     label: string;
@@ -1232,6 +1240,13 @@ export default function TicketDetailScreen() {
       // ersten Statuswechsel, SLA-Pause): den aktuellen Stand nachladen.
       void load(false);
     } catch (nextError) {
+      if (
+        nextError instanceof NextDeskRequestError &&
+        nextError.code === SLA_BREACH_REASON_REQUIRED
+      ) {
+        setSlaReasonFor({ key: nextStatus.key, label: nextStatus.label });
+        return;
+      }
       hapticError();
       setError(
         nextError instanceof Error
@@ -1285,8 +1300,7 @@ export default function TicketDetailScreen() {
               currentLevel: level.currentLevel,
               noteOptional:
                 level.canEscalateWithoutNote &&
-                (level.next?.teams.some((team) => team.id === teamId) ??
-                  false),
+                (level.next?.teams.some((team) => team.id === teamId) ?? false),
             });
             setLevelHandoverNote("");
             setLevelHandoverError("");
@@ -5489,6 +5503,26 @@ export default function TicketDetailScreen() {
             </View>
           </View>
         </Modal>
+
+        {ticket && tenant ? (
+          <SlaBreachReasonSheet
+            onCancel={() => setSlaReasonFor(null)}
+            onSaved={() => {
+              const nextStatus = slaReasonFor;
+              setSlaReasonFor(null);
+              if (nextStatus) {
+                void saveChange({
+                  confirmClose: true,
+                  statusKey: nextStatus.key,
+                });
+              }
+            }}
+            statusLabel={slaReasonFor?.label ?? ""}
+            tenantId={tenant.id}
+            ticketId={ticket.id}
+            visible={slaReasonFor !== null}
+          />
+        ) : null}
 
         <Modal
           animationType="fade"

@@ -1,5 +1,6 @@
 import { loadCurrentTenant, requireNextDesk } from "@/lib/nextdesk-client";
 import { tn } from "./formality";
+import { isHttpResponse } from "@/lib/http-response";
 
 export type InboxApproval = {
   approvalId: string;
@@ -47,7 +48,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 async function errorFrom(error: unknown): Promise<ApprovalError> {
   const context =
     isRecord(error) && "context" in error ? error.context : undefined;
-  if (context instanceof Response) {
+  if (isHttpResponse(context)) {
     const payload: unknown = await context
       .clone()
       .json()
@@ -61,7 +62,8 @@ async function errorFrom(error: unknown): Promise<ApprovalError> {
     if (code) {
       return new ApprovalError(
         code,
-        errorMessages()[code] ?? "Die Freigabe konnte nicht verarbeitet werden.",
+        errorMessages()[code] ??
+          "Die Freigabe konnte nicht verarbeitet werden.",
       );
     }
   }
