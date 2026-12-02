@@ -139,6 +139,7 @@ import {
 import { NextDeskRequestError } from "@/lib/nextdesk-error-messages";
 import { SLA_BREACH_REASON_REQUIRED } from "@/lib/sla-breach-reasons";
 import { SlaBreachReasonSheet } from "@/components/sla-breach-reason-sheet";
+import { TicketSlaTargets } from "@/components/ticket-sla-targets";
 import {
   getMobileTicketSupportLevel,
   handOverMobileTicketLevel,
@@ -2635,6 +2636,25 @@ export default function TicketDetailScreen() {
                     />
                   ) : null}
                 </Pressable>
+
+                {ticket.canUpdate && tenant ? (
+                  <>
+                    <View style={styles.detailsDivider} />
+                    <TicketSlaTargets
+                      refreshKey={`${ticket.statusId}:${ticket.resolvedAt ?? ""}`}
+                      sla={{
+                        responseDueAt: ticket.responseDueAt,
+                        firstRespondedAt: ticket.firstRespondedAt,
+                        resolutionDueAt: ticket.resolutionDueAt,
+                        resolvedAt: ticket.resolvedAt,
+                        closedAt: ticket.closedAt,
+                        slaPausedAt: ticket.slaPausedAt,
+                      }}
+                      tenantId={tenant.id}
+                      ticketId={ticket.id}
+                    />
+                  </>
+                ) : null}
 
                 <View style={styles.detailsDivider} />
                 <Pressable

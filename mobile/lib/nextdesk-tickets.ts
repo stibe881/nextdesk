@@ -146,6 +146,11 @@ export type MobileTicketDetail = {
   createdAt: string | null;
   /** Start of a running SLA pause (waiting status); null while it runs. */
   slaPausedAt: string | null;
+  /** SLA deadlines computed by the server (null without SLA). */
+  responseDueAt: string | null;
+  firstRespondedAt: string | null;
+  resolutionDueAt: string | null;
+  closedAt: string | null;
   subcategoryId: string | null;
   statusId: string;
   priorityId: string;
@@ -690,6 +695,10 @@ export async function createMobileTicket(input: {
   return { ticketId: data.ticketId, ticketNumber: data.ticketNumber };
 }
 
+function optionalText(value: unknown): string | null {
+  return typeof value === "string" && value ? value : null;
+}
+
 export async function loadMobileTicketDetail(
   tenantId: string,
   ticketId: string,
@@ -780,6 +789,10 @@ export async function loadMobileTicketDetail(
       record.sla_paused_at,
       typeof record.closed_at === "string",
     ),
+    responseDueAt: optionalText(record.response_due_at),
+    firstRespondedAt: optionalText(record.first_responded_at),
+    resolutionDueAt: optionalText(record.resolution_due_at),
+    closedAt: optionalText(record.closed_at),
     subcategoryId:
       typeof record.subcategory_id === "string" ? record.subcategory_id : null,
     statusId: record.status_id,

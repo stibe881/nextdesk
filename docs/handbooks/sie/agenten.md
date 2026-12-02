@@ -593,6 +593,14 @@ Mehr dazu unter «Weitere Aktionen im Ticket».
 
 Mehr dazu unter «An Drittanbieter übergeben».
 
+### Wie sehe ich die SLA-Ziele eines Tickets in der App?
+
+1. Öffnen Sie das Ticket in der App.
+2. In den **Details** stehen unter **SLA-Ziele** die Erstreaktion und das Lösungsziel, jeweils mit Frist und Stand: **Offen**, **Erfüllt**, **Überfällig**, **Verletzt** oder **Pausiert**.
+3. Bei einer Verletzung steht darunter die erfasste Ursache bzw. der Hinweis, dass sie beim Lösen abgefragt wird.
+
+Mehr dazu unter «SLA-Pause in wartenden Status».
+
 ### Wie pausiere ich die SLA eines Tickets?
 
 1. Öffnen Sie das Ticket.
@@ -3451,6 +3459,8 @@ schliessen**, wenn die Ursache erfasst ist (auch bei der Sammelaktion). Beim
 Abschluss kann sie direkt im Bestätigungsfeld eingetragen werden.
 
 ### SLA-Pause in wartenden Status
+
+In der App stehen die **SLA-Ziele** (Erstreaktion und Lösungsziel mit Frist und Stand) in den Ticketdetails unter der Priorität. Fehlt beim Lösen die Ursache einer SLA-Verletzung, fragt die App direkt danach.
 
 In den Status **Wartend**, **Wartend auf Kunde** und **Wartend auf
 Drittanbieter** hält die SLA an (die Mandantenadministration kann das pro
