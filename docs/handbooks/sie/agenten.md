@@ -1518,7 +1518,18 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 3. Klicken Sie auf **Etiketten drucken**.
 4. Wählen Sie im Druckdialog Format, QR-Inhalt (**App** oder **Web**) und **Anzahl Etiketten** und drucken Sie.
 
-Auf dem Etikett stehen der Lagerort in grosser, fetter Schrift und sein QR-Code, auf Wunsch auch das Lager. Die Bemerkung steht nicht auf dem Etikett. Wer den Code scannt, sieht in der App unter **Lager** die Artikel an diesem Lagerort, im Web die gefilterte Artikelliste.
+Auf dem Etikett stehen der QR-Code und daneben der Lagerplatz auf zwei Zeilen: oben klein der Teil vor dem ersten Punkt, darunter sehr gross der Rest (bei «WSICT.01.02» also «WSICT» und «01.02»). Lager und Bemerkung stehen nicht auf dem Etikett. Wer den Code scannt, sieht in der App unter **Lager** die Artikel an diesem Lagerort, im Web die gefilterte Artikelliste.
+
+Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
+
+### Wie drucke ich Etiketten auf der Endlosrolle DK-22205?
+
+1. Öffnen Sie in Windows **Einstellungen → Drucker** den Brother QL-820NWB und dort die **Druckeinstellungen**.
+2. Wählen Sie das Papierformat **«62mm»** (Endlos), stellen Sie die **Länge auf 25 mm** und übernehmen Sie die Einstellung.
+3. Wählen Sie in nextDesk die Etiketten aus, klicken Sie auf **Etiketten drucken** und wählen Sie das Format **DK-22205 Endlos (62 × 25 mm)**.
+4. Klicken Sie in der Druckvorschau des Browsers auf **Über das Systemdialogfeld drucken** (oder **Strg + Umschalt + P**) und drucken Sie.
+
+Wählen Sie im Browser ein anderes Papierformat, zum Beispiel «62mm x 29mm», meldet der Drucker «Rollentyp falsch».
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
