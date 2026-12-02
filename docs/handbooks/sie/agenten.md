@@ -1447,6 +1447,7 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 1. Öffnen Sie **Lager → Artikel**.
 2. In der Spalte **Lagerort** stehen alle Lagerplätze mit Bestand, jeweils mit der Menge. Ein Bereich erscheint als ein Eintrag, zum Beispiel «G10.2.1–4».
 3. Oder öffnen Sie **Lager → Lagerorte** und klappen Sie das Lager auf. Bei jedem Lagerplatz steht, welcher Artikel dort liegt und wie viel, bei einem Bereich zusätzlich «Bereich G10.2.1–4».
+4. In der App scannen Sie den QR-Code des Lagerplatzes: Angezeigt werden alle Artikel an diesem Platz, auch wenn der Platz zu einem Bereich gehört.
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
