@@ -14,6 +14,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -281,6 +282,9 @@ export function TicketCategoriesSettings({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Fehler stehen oben im Bereich: beim Auftreten ins Bild holen, damit sie
+  // auch beim Arbeiten weiter unten in der Liste sichtbar sind.
+  const noticeRef = useRef<HTMLDivElement | null>(null);
   const [message, setMessage] = useState("");
   const [newName, setNewName] = useState("");
   const [ticketList, setTicketList] = useState<ListTarget | null>(null);
@@ -319,6 +323,14 @@ export function TicketCategoriesSettings({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!error) return;
+    noticeRef.current?.scrollIntoView?.({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [error]);
 
   const categories = useMemo(
     () =>
@@ -724,6 +736,7 @@ export function TicketCategoriesSettings({
         ) : null}
       </p>
 
+      <div ref={noticeRef} />
       {error ? (
         <p className="error" role="alert">
           {error}

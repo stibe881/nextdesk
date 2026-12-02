@@ -984,6 +984,8 @@ Abteilung; bei mehreren Abteilungen wählst du oben die **Abteilung**.
   erneut aktivieren.
 - **Löschen** (Papierkorb) ist nur möglich, solange weder Tickets noch
   Unterkategorien daran hängen.
+  Tickets im Papierkorb zählen dabei nicht; sie verlieren beim Löschen nur
+  die Kategorie bzw. Unterkategorie.
 
 Neben jeder Kategorie steht, wie viele Tickets im gewählten Zeitraum erstellt
 wurden und wie viele davon noch offen sind. Bei einer Kategorie zählen alle
