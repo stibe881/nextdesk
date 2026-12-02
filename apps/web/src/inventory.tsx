@@ -1359,6 +1359,9 @@ export function Inventory({
   const [sourceReservationRules, setSourceReservationRules] =
     useState<SourceReservationRules | null>(null);
   const [loading, setLoading] = useState(true);
+  // Suchbegriff der Artikelliste: hier gehalten, damit er das Neuladen nach
+  // dem Einbuchen oder Speichern übersteht.
+  const [articleQuery, setArticleQuery] = useState("");
   const [message, setMessage] = useState("");
   const [messageKind, setMessageKind] = useState<"error" | "success">("error");
 
@@ -1721,6 +1724,7 @@ export function Inventory({
             ) : null}
             {activeSection === "Artikel" ? (
               <InventoryItems
+                articleQuery={articleQuery}
                 canIssue={workspace.permissions.canIssue}
                 canManage={workspace.permissions.canManage}
                 canMove={workspace.permissions.canMove}
@@ -1735,6 +1739,7 @@ export function Inventory({
                   setFocusId(undefined);
                   setFocusLocation(undefined);
                 }}
+                onArticleQueryChange={setArticleQuery}
                 onChanged={onChanged}
                 onImagesChanged={load}
                 tenantId={tenantId}
@@ -2057,6 +2062,7 @@ function inventoryEditorApi(tenantId: string): StockEditor["api"] {
 }
 
 function InventoryItems({
+  articleQuery,
   canIssue,
   canManage,
   canMove,
@@ -2067,11 +2073,14 @@ function InventoryItems({
   items,
   labelBranding,
   locations,
+  onArticleQueryChange: setArticleQuery,
   onChanged,
   onImagesChanged,
   onShowAll,
   tenantId,
 }: {
+  articleQuery: string;
+  onArticleQueryChange: (query: string) => void;
   /** «Ausbuchen» by hand (role «Lagerverwaltung»). */
   canIssue: boolean;
   canManage: boolean;
@@ -2123,7 +2132,6 @@ function InventoryItems({
   );
   const [labelDialogOpen, setLabelDialogOpen] = useState(false);
   const labelItems = items.filter((item) => labelSelection.has(item.id));
-  const [articleQuery, setArticleQuery] = useState("");
   const visibleItems = useMemo(
     () => filterInventoryItems(items, articleQuery),
     [items, articleQuery],

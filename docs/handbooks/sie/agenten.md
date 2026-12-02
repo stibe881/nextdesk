@@ -1395,6 +1395,7 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
 1. Öffnen Sie **Lager → Artikel**.
 2. Tippen Sie Name, Artikelnummer oder Lagerort ins **Suchfeld**, auch mit mehreren Wörtern (zum Beispiel «logitech ergo»).
+3. Nach dem Einbuchen, Ausbuchen oder Speichern bleibt der Suchbegriff stehen.
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
