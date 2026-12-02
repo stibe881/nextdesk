@@ -383,15 +383,7 @@ Ausgeschaltet wird diese E-Mail nicht mehr gesendet. Die Vorlage bleibt als «Vo
 2. Wähle das **Team für die Alarmierung**. Nur dieses Team sieht Störungen.
 3. Lege fest, ob auch Warnungen eine Störung öffnen, wie oft unbestätigte Störungen erneut alarmieren, ob Folgestörungen gebündelt werden und ob während einer Wartung alarmiert wird.
 
-Die Karte gilt für die eigene Überwachung und für PRTG. Mehr dazu unter «Monitoring».
-
-### Wie beende ich einen hängenden PRTG-Alarm?
-
-1. Öffne das Register **Monitoring**.
-2. Suche den Bereich **Alarme aus PRTG**.
-3. Wähle beim hängenden Alarm **Alarm beenden**.
-
-Mehr dazu unter «Monitoring».
+Die Karte gilt für die eigene Überwachung mit der nextDesk-Sonde. Mehr dazu unter «Monitoring».
 
 ### Wie lese ich externe Statusquellen ein?
 
@@ -1072,16 +1064,16 @@ Lösung) gelten zusätzlich: Eine E-Mail wird nur gesendet, wenn beide aktiv sin
 
 Das Register **Monitoring** (setzt Asset-Management voraus) bündelt:
 
-- **Monitoring (PRTG)** – Störungen aus PRTG-Alarmen (ohne Tickets, im
-  Bereich **Sicherheit und Störungen**, Eintrag **Störungen**). In der Karte **Alarmierung** (gilt auch für die eigene Überwachung) wählst du das **Team für die Alarmierung**
+- **Überwachung und Alarmierung** – Sonden der eigenen Überwachung und
+  Störungen daraus (ohne Tickets, im Bereich **Sicherheit und Störungen**,
+  Eintrag **Störungen**). In der Karte **Alarmierung** wählst du das **Team für die Alarmierung**
   (nur dieses Team sieht Störungen),
   ob auch Warnungen eine Störung öffnen, wie oft unbestätigte Störungen erneut
   alarmieren, ob Folgestörungen gebündelt werden und ob während einer Wartung
   alarmiert wird. Ist die Option
   «Systemstatus des verknüpften Dienstes anpassen» aktiv, ändern Alarme den
   Status der Dienste, die am Gerät in der Infrastruktur hinterlegt sind (ein
-  Gerät kann mehrere Dienste haben). Unter **Alarme aus PRTG** beendest du
-  einen hängenden Alarm mit **Alarm beenden**.
+  Gerät kann mehrere Dienste haben).
 - **Externe Statusquellen** – offizielle Statusmeldungen von Anbietern, die
   alle 5 Minuten gelesen werden: Microsoft 365 (alle Dienste deines Mandanten,
   auch Teams, Outlook, OneDrive, SharePoint), GitHub, Claude, Google Gemini,
@@ -1105,7 +1097,7 @@ Das Register **Monitoring** (setzt Asset-Management voraus) bündelt:
   Meldung. Pro Quelle siehst du,
   wann zuletzt geprüft wurde und ob ein Fehler auftrat. WWZ und Swisscom
   bieten keine maschinenlesbare Quelle; überwache diese Anschlüsse mit
-  einem Ping- oder HTTP-Sensor in PRTG.
+  einem Ping- oder HTTP-Sensor der nextDesk-Sonde.
 - **Zertifikate und Domains** – Erinnerung vor Ablauf
 - **Backup-Überwachung** – z. B. Veeam-Jobs per E-Mail oder Webhook
 
@@ -1113,8 +1105,9 @@ Die Einrichtung ist in der _Installationsanleitung_ beschrieben.
 
 ### Eigene Überwachung
 
-Mit dem Modul **Überwachung** misst nextDesk selbst, ohne PRTG. Es kann
-parallel zu PRTG laufen; beide öffnen Störungen im selben Bereich.
+Mit dem Modul **Überwachung** misst nextDesk selbst mit einer Sonde im
+eigenen Netz. Eine Anbindung an PRTG gibt es nicht mehr; bisherige
+PRTG-Störungen bleiben im Verlauf sichtbar.
 
 1. Unter **Funktionen** das Modul _Überwachung_ aktivieren. Danach erscheint
    **Dienste und Überwachung → Überwachung**.
@@ -1137,15 +1130,14 @@ parallel zu PRTG laufen; beide öffnen Störungen im selben Bereich.
 Die Karte **Überwachung** unter **Funktionen** führt mit «Zum Tab
 Monitoring» direkt hierher.
 
-Die Karte **Alarmierung** direkt darunter gilt für die eigene Überwachung
-und für PRTG: Team für die Alarmierung, ob Warnungen eine Störung öffnen,
+Die Karte **Alarmierung** direkt darunter gilt für die eigene Überwachung:
+Team für die Alarmierung, ob Warnungen eine Störung öffnen,
 Wiederalarmierung, Folgestörungen, Ruhe während einer Wartung und die
-Anpassung des Systemstatus. Unter **Monitoring (PRTG)** stehen nur noch der
-Schalter für den Empfang von PRTG-Meldungen und der Token.
+Anpassung des Systemstatus.
 
 Der Schalter **Ausfälle mit betroffenen Diensten automatisch
 veröffentlichen** in der Karte «Alarmierung» zeigt einen Ausfall aus der
-Überwachung oder aus PRTG allen als Banner und als Meldung auf der
+Überwachung allen als Banner und als Meldung auf der
 Statusseite (mit Mail an die Abonnenten), sobald jemand aus dem Team die
 Störung **bestätigt** oder spätestens **10 Minuten** nach dem Ausfall. Ist das
 Gerät vorher wieder OK, wird nichts veröffentlicht – ein kurzer Fehlalarm
@@ -1367,7 +1359,7 @@ Monaten fest (1–120):
 
 | Bereich             | Standard  | Was bereinigt wird                                                                                        |
 | ------------------- | --------- | --------------------------------------------------------------------------------------------------------- |
-| Monitoring          | 24 Monate | gelöste PRTG-Meldungen, Verlauf gelöster und geschlossener Störungen, veraltete Sensorzustände            |
+| Monitoring          | 24 Monate | gelöste Monitoring-Meldungen, Verlauf gelöster und geschlossener Störungen, veraltete Sensorzustände      |
 | IP-Adressverwaltung | 24 Monate | Beobachtungen der Discovery, Adressverlauf, Änderungsprotokoll; zugestellte Webhooks nach 30 Tagen        |
 | Phishing-Meldungen  | 12 Monate | meldende Person und Kopfzeilen abgeschlossener Fälle werden anonymisiert; Absender, Links und IPs bleiben |
 
@@ -1414,7 +1406,7 @@ steht und kein anderes laufendes Fenster ihn betrifft. Während der Wartung
 unterdrückt die Monitoring-Anbindung Alarme für diese Dienste (sofern unter
 **Monitoring** eingeschaltet). Die Sensoren der Geräte des Fensters werden
 innerhalb einer Minute **pausiert** und am Ende wieder fortgesetzt; fällt ein
-Gerät in Wartung trotzdem aus (z. B. über PRTG), entsteht eine stille
+Gerät in Wartung trotzdem aus (z. B. ein Sensor ohne Pause), entsteht eine stille
 Störung ohne Statusmeldung. Die Wartung hat ihre **eigene** Meldung: Ein
 öffentliches Fenster (beim Planen voreingestellt) erscheint auf der
 Statusseite, Abonnenten erhalten 24 Stunden vorher eine Ankündigung (bei

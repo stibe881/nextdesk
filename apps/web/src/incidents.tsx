@@ -1348,7 +1348,7 @@ function IncidentView({
                     <dd>{detail.cause ? CAUSE_LABELS[detail.cause] : "–"}</dd>
                     <dt>Von</dt>
                     <dd>
-                      {detail.closedBy ?? "automatisch (PRTG meldet OK)"},{" "}
+                      {detail.closedBy ?? "automatisch (Überwachung meldet OK)"},{" "}
                       {dateTime(detail.closedAt)}
                     </dd>
                     {detail.closingNote ? (

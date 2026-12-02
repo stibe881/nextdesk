@@ -5,6 +5,7 @@ import {
   customerTicketEmailKindForOutbound,
   supportsInlineCustomerEmailLogo,
   tenantBrandingStoragePath,
+  missingForwardedPart,
 } from "./exchange-mail-processing.ts";
 
 Deno.test(
@@ -202,4 +203,42 @@ Deno.test("neue Tickets übernehmen den weitergeleiteten Teil der Mail", async (
     throw new Error("Antworten nutzen nur den neuen Teil");
   if (inboundBodyContent({ uniqueBody: { content: "nur neu" } }, false) !== "nur neu")
     throw new Error("Fallback auf uniqueBody fehlt");
+});
+
+Deno.test("findet den abgeschnittenen weitergeleiteten Teil einer Beschreibung", () => {
+  const fresh = `Hallo Zusammen
+
+Danke und Gruss
+Lea
+
+Von: BKZ Geschäftsstelle <rechnung@bkz-beispiel.ch>
+Gesendet: Montag, 30. November 2026 15:02
+Betreff: Neue Rechnung
+
+Guten Tag`;
+  const oldDescription = `Eingegangene E-Mail von Finanzen
+
+Hallo Zusammen
+
+Danke und Gruss
+Lea`;
+  assertEquals(
+    missingForwardedPart(fresh, oldDescription),
+    `Von: BKZ Geschäftsstelle <rechnung@bkz-beispiel.ch>
+Gesendet: Montag, 30. November 2026 15:02
+Betreff: Neue Rechnung
+
+Guten Tag`,
+  );
+  // Bereits vollständig oder ohne Weiterleitung: nichts zu ergänzen.
+  assertEquals(missingForwardedPart(fresh, `${oldDescription}\n\n${fresh}`), null);
+  assertEquals(missingForwardedPart("Hallo\n\nGruss\nLea", oldDescription), null);
+  // Kopf schon vorhanden, nur ohne die früher entfernte Adresse: nicht doppelt.
+  assertEquals(
+    missingForwardedPart(
+      fresh,
+      `${oldDescription}\n\nVon: BKZ Geschäftsstelle\nGesendet: Montag, 30. November 2026 15:02`,
+    ),
+    null,
+  );
 });

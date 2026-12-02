@@ -5,7 +5,6 @@ import {
   checklistItems,
   parseChecklist,
   parseDevice,
-  parsePrtgObjectId,
   topRackUnit,
   validIp,
   validMac,
@@ -101,21 +100,13 @@ Deno.test("checklist items are trimmed and limited", () => {
   );
 });
 
-Deno.test("PRTG object id is optional and numeric", () => {
-  assertEquals(parsePrtgObjectId(""), null);
-  assertEquals(parsePrtgObjectId(" 2045 "), "2045");
-  assertEquals(parsePrtgObjectId(2045), "2045");
-  assertEquals(parsePrtgObjectId("abc"), undefined);
-  assertEquals(
-    parseDevice({ name: "SW1", category: "switch", prtgObjectId: "1234" })
-      ?.prtgObjectId,
-    "1234",
-  );
-  assertEquals(parseDevice({ name: "SW1", category: "switch" })?.prtgObjectId, null);
-  assertEquals(
-    parseDevice({ name: "SW1", category: "switch", prtgObjectId: "12a" }),
-    null,
-  );
+Deno.test("a former PRTG object id is ignored when saving", () => {
+  const device = parseDevice({
+    name: "SW1",
+    category: "switch",
+    prtgObjectId: "1234",
+  });
+  assertEquals(device !== null && "prtgObjectId" in device, false);
 });
 
 Deno.test("a device takes several services, the old single one still works", () => {

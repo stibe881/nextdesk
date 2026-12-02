@@ -2415,7 +2415,7 @@ Das **Systemstatus-Badge** oben in der Navigation und die Seite
 **Systemstatus** aktualisieren sich selbst (alle 30 Sekunden und beim
 Zurückkehren in den Tab). In der **Infrastruktur** hat ein Gerät einen oder
 mehrere **Dienste (für Systemstatus)**, die bei einer Überwachungsstörung
-(PRTG) ihren Status ändern, **Standort** und **Rack** zum Auswählen aus den
+(Sonde) ihren Status ändern, **Standort** und **Rack** zum Auswählen aus den
 vorhandenen Einträgen (fehlt einer, legen Sie ihn direkt unter der Liste mit
 **Hinzufügen** an; ein neues Rack entsteht am gewählten Standort mit 42 HE),
 die **Höheneinheit** als «von … bis» und
@@ -2428,7 +2428,7 @@ Notizen; einen fehlenden Standort legen Sie dort mit **+ Neuer Standort …**
 an) und ändern es über den **Stift** am Rack. Ein neuer Name oder
 Standort gilt auch für die Geräte im Rack; die Höhe muss mindestens bis zum
 obersten Gerät reichen. Leere Racks lassen sich löschen. Geräte mit einer
-aktiven Störung aus PRTG erscheinen im Rack rot mit blinkender Leuchte.
+aktiven Störung der Überwachung erscheinen im Rack rot mit blinkender Leuchte.
 
 Oben rechts stehen **+ (Erfassen)**, die **globale Suche** und die
 **Benachrichtigungen**.
@@ -2678,9 +2678,9 @@ Massnahmen selbst lösen Sie im Web aus.
 ## Störungen
 
 **Störungen** sehen nur die Mitglieder des Teams für die Alarmierung aus den
-PRTG-Einstellungen. Ohne gewähltes Team sehen sie alle Agenten.
+Monitoring-Einstellungen. Ohne gewähltes Team sehen sie alle Agenten.
 
-Meldungen aus PRTG landen nicht in der Ticketliste, sondern unter
+Meldungen der Überwachung (nextDesk-Sonde) landen nicht in der Ticketliste, sondern unter
 **Störungen** im Arbeitsbereich. Ein Ticket braucht es dafür nicht: Sie
 bearbeiten die Störung vollständig dort.
 
@@ -2705,7 +2705,7 @@ beim Anbieter hängen bleibt.
   Gerät hängt (Uplink in der Infrastruktur), erscheint es eingerückt als
   Folgestörung und wird nicht separat alarmiert. Es behebt sich mit der
   Ursache.
-- **Alarmierung**: Sobald PRTG eine Störung meldet, erhält das in den
+- **Alarmierung**: Sobald die Überwachung eine Störung meldet, erhält das in den
   Monitoring-Einstellungen gewählte Team (ohne Team alle Agenten) sofort eine
   Push-Mitteilung und eine E-Mail. Solange niemand die Störung bestätigt, wird
   in dem eingestellten Abstand (Standard 15 Minuten) erneut alarmiert. Wird
@@ -2720,7 +2720,7 @@ beim Anbieter hängen bleibt.
   Meldungen erscheinen ohne Neuladen. Im Suchfeld finden Sie Störungen nach
   Nummer, Gerät oder Titel; ältere Störungen laden Sie mit **Weitere Störungen
   laden** nach.
-- **Nur von Hand abgeschlossen**: Meldet die Überwachung (nextDesk oder PRTG)
+- **Nur von Hand abgeschlossen**: Meldet die Überwachung
   für alle Sensoren wieder OK, wird die Störung **nicht** automatisch
   abgeschlossen. Sie steht dann auf **Wieder OK – offen**, bleibt unter
   _Aktiv_ und in der Zahl im Menü, und die Alarmierung hört auf. Abgeschlossen
@@ -2740,7 +2740,7 @@ Ein Klick öffnet die Störung:
 1. **Bestätigen: ich kümmere mich** stoppt die erneute Alarmierung und weist
    Ihnen die Störung zu, falls noch niemand zuständig ist. Unter
    **Zuständig** ändern Sie die Person (oder **Mir zuweisen**).
-2. Der **Verlauf** zeigt alle PRTG-Meldungen und was in nextDesk geschah
+2. Der **Verlauf** zeigt alle Meldungen der Überwachung und was in nextDesk geschah
    (geöffnet, alarmiert, bestätigt, Notizen). Mit **Notiz zum Verlauf
    hinzufügen** halten Sie fest, was Sie geprüft oder veranlasst haben.
 3. **Letzte 24 Stunden** zeigt, wann das Gerät gestört war, und warnt, wenn
@@ -2752,7 +2752,7 @@ Ein Klick öffnet die Störung:
    Zuordnung (Gerät, Dienst, im Text, von Hand). Mit **Ticketnummer
    zuordnen** ergänzen Sie ein Ticket, mit **×** lösen Sie eines wieder; ein
    gelöstes Ticket wird nicht erneut automatisch zugeordnet.
-5. Rechts sehen Sie **Gerät** (Ort, Adresse, PRTG-Objekt), **Netzwerk** (zu
+5. Rechts sehen Sie **Gerät** (Ort, Adresse), **Netzwerk** (zu
    Beginn eingeklappt, mit IP und Anzahl Nachbarn; ein Klick klappt auf: IP,
    Subnetz, VLAN, Standort und Switch-Port aus der IP-Adressverwaltung sowie
    weitere Geräte im selben Subnetz bzw. am selben Switch mit ihrem aktuellen
@@ -2791,8 +2791,8 @@ Ein Klick öffnet die Störung:
    einer SLA-Verletzung noch fehlt, werden ausgelassen und nach dem Abschluss
    aufgeführt. Mit **Fall eröffnen** legen Sie gleichzeitig einen Fall
    (Problem-Management) mit Tickets und Diensten der Störung an. Eine noch
-   aktive Störung schliessen Sie ebenso ab, etwa wenn ein «Up» von PRTG
-   verloren ging; Folgestörungen werden mit abgeschlossen.
+   aktive Störung schliessen Sie ebenso ab, etwa wenn die Ursache bereits
+   behoben ist; Folgestörungen werden mit abgeschlossen.
 8. War das Gerät in 30 Tagen mindestens dreimal gestört (oder trat dieselbe
    Ursache dreimal auf), schlägt die Karte **Fall** mit **Fall vorschlagen**
    einen Fall vor; frühere Störungen des Geräts werden auf Wunsch verknüpft.
@@ -4405,12 +4405,12 @@ des Subnetzes, doppelte Geräte). Bestehende Einträge werden nur ergänzt, nich
 werden nie übernommen. Danach lohnt sich ein Durchgang mit dem
 Bereinigungs-Assistenten.
 
-**Abgleich mit Intune und PRTG**
+**Abgleich mit Intune**
 
 Jede Nacht gleicht nextDesk die dokumentierten Adressen mit den Geräten aus
-Intune und den Sensoren aus PRTG ab: Hostname, MAC und zuletzt gesehen werden
+Intune ab: Hostname, MAC und zuletzt gesehen werden
 ergänzt, Geräte ohne dokumentierte IP erscheinen als Fund. In der Adresse
-sehen Sie die Verknüpfung zum Intune-Gerät bzw. zum PRTG-Sensor.
+sehen Sie die Verknüpfung zum Intune-Gerät.
 
 **Netzwerkkarte der Infrastruktur**
 

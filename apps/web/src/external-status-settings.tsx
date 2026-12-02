@@ -299,7 +299,7 @@ export function ExternalStatusSettings({ tenantId }: { tenantId: string }) {
             nextDesk liest alle 5 Minuten die offiziellen Statusmeldungen der
             gewählten Anbieter. Meldet ein Anbieter eine Störung, erscheint sie
             unter «Störungen» als «Extern» und das Team für die Alarmierung
-            (siehe PRTG oben) wird benachrichtigt, ebenso bei jedem Update des
+            (siehe «Alarmierung» oben) wird benachrichtigt, ebenso bei jedem Update des
             Anbieters. Meldet der Anbieter die Störung als behoben, schliesst
             sie sich automatisch. Sind einer Quelle Dienste zugeordnet,
             erscheint die Störung sofort als öffentliche Meldung im Banner und
@@ -389,8 +389,8 @@ export function ExternalStatusSettings({ tenantId }: { tenantId: string }) {
           </ul>
           <p className="asset-intune-settings__help">
             {tn(
-              "WWZ und Swisscom bieten keine maschinenlesbare Statusquelle. Für diese überwachst du deinen Anschluss am besten mit einem Ping- oder HTTP-Sensor in PRTG.",
-              "WWZ und Swisscom bieten keine maschinenlesbare Statusquelle. Für diese überwachen Sie Ihren Anschluss am besten mit einem Ping- oder HTTP-Sensor in PRTG.",
+              "WWZ und Swisscom bieten keine maschinenlesbare Statusquelle. Für diese überwachst du deinen Anschluss am besten mit einem Ping- oder HTTP-Sensor der nextDesk-Sonde.",
+              "WWZ und Swisscom bieten keine maschinenlesbare Statusquelle. Für diese überwachen Sie Ihren Anschluss am besten mit einem Ping- oder HTTP-Sensor der nextDesk-Sonde.",
             )}
           </p>
           {error ? (

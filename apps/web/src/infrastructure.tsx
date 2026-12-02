@@ -110,7 +110,8 @@ type Device = {
   serviceIds: string[];
   maintenanceChecklist: ChecklistItem[];
   serviceTaskTemplateId: string | null;
-  prtgObjectId: string | null;
+  /** Von der nextDesk-Sonde überwacht (mindestens ein Sensor). */
+  monitored?: boolean;
 };
 type Location = { id: string; name: string };
 
@@ -312,7 +313,6 @@ const EMPTY_FORM: Omit<
   serviceId: null,
   serviceIds: [],
   maintenanceChecklist: [],
-  prtgObjectId: null,
 };
 type Form = typeof EMPTY_FORM;
 
@@ -469,7 +469,7 @@ export function Infrastructure({
     void load();
   }, [load]);
 
-  // Live PRTG state: refresh quietly every minute while the map is shown
+  // Live monitoring state: refresh quietly every minute while the map is shown
   // and the tab is visible.
   useVisibleInterval(
     () => {
@@ -1311,7 +1311,6 @@ function DeviceDetail({
                 {field("MAC-Adresse", device.macAddress)}
                 {field("Hostname", device.hostname)}
                 {field("Firmware / Version", device.firmwareVersion)}
-                {field("PRTG-Objekt-ID", device.prtgObjectId ?? null)}
                 {field(
                   "Uplink",
                   device.uplinkName
@@ -1962,7 +1961,6 @@ function DeviceEditor({
           {text("ipAddress", "IP-Adresse", "10.0.0.21")}
           {text("macAddress", "MAC-Adresse", "00:1A:2B:3C:4D:5E")}
           {text("firmwareVersion", "Firmware / Version")}
-          {text("prtgObjectId", "PRTG-Objekt-ID", "z. B. 2045")}
           <FormField label="Uplink (hängt an)">
             <select
               onChange={(event) =>
@@ -2063,7 +2061,7 @@ function DeviceEditor({
             ))
           )}
           <p className="infrastructure__hint">
-            Meldet die Überwachung (PRTG) eine Störung, ändern alle gewählten
+            Meldet die Überwachung (Sonde) eine Störung, ändern alle gewählten
             Dienste ihren Status.
           </p>
         </fieldset>

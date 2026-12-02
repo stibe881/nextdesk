@@ -706,7 +706,7 @@ export default function IncidentDetailScreen() {
             <View style={styles.kv}>
               <Text style={styles.kvLabel}>Von</Text>
               <Text style={styles.kvValue}>
-                {detail.closedBy ?? "automatisch (PRTG meldet OK)"}
+                {detail.closedBy ?? "automatisch (Überwachung meldet OK)"}
                 {detail.closedAt
                   ? `, ${DATE_TIME.format(new Date(detail.closedAt))}`
                   : ""}

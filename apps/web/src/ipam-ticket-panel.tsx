@@ -344,18 +344,11 @@ export function IpamTicketPanel({
                     </>
                   ) : null}
                 </dl>
-                {entry.intuneDeviceId || entry.prtgDeviceId ? (
+                {entry.intuneDeviceId ? (
                   <p className="ipam-ticket-panel__chips">
-                    {entry.intuneDeviceId ? (
-                      <span className="ipam-badge ipam-badge--neutral">
-                        Intune
-                      </span>
-                    ) : null}
-                    {entry.prtgDeviceId ? (
-                      <span className="ipam-badge ipam-badge--neutral">
-                        PRTG
-                      </span>
-                    ) : null}
+                    <span className="ipam-badge ipam-badge--neutral">
+                      Intune
+                    </span>
                   </p>
                 ) : null}
                 {canUpdate && lookup ? (
