@@ -47,43 +47,48 @@ type Action =
   | { type: "overview"; tenantId: string }
   | { type: "liveBoard"; tenantId: string }
   | { type: "skills"; tenantId: string }
-  | { type: "saveSkill"; tenantId: string; skillId: string | null; name: string }
+  | {
+      type: "saveSkill";
+      tenantId: string;
+      skillId: string | null;
+      name: string;
+    }
   | { type: "deleteSkill"; tenantId: string; skillId: string }
   | {
-    type: "setSkillLevel";
-    tenantId: string;
-    skillId: string;
-    agentId: string;
-    level: number;
-  }
+      type: "setSkillLevel";
+      tenantId: string;
+      skillId: string;
+      agentId: string;
+      level: number;
+    }
   | {
-    type: "reassign";
-    tenantId: string;
-    ticketIds: string[];
-    agentId: string | null;
-  }
+      type: "reassign";
+      tenantId: string;
+      ticketIds: string[];
+      agentId: string | null;
+    }
   | { type: "reviewQueue"; tenantId: string }
   | {
-    type: "saveReview";
-    tenantId: string;
-    ticketId: string;
-    rating: number;
-    solutionCorrect: boolean;
-    toneAppropriate: boolean;
-    documentationOk: boolean | null;
-    comment: string | null;
-  }
+      type: "saveReview";
+      tenantId: string;
+      ticketId: string;
+      rating: number;
+      solutionCorrect: boolean;
+      toneAppropriate: boolean;
+      documentationOk: boolean | null;
+      comment: string | null;
+    }
   | { type: "monthlyReport"; tenantId: string; month: string }
   | { type: "slaBreachCauses"; tenantId: string; month: string }
   | { type: "kudosBoard"; tenantId: string }
   | { type: "coachingNotes"; tenantId: string; agentId: string }
   | {
-    type: "addCoachingNote";
-    tenantId: string;
-    agentId: string;
-    body: string;
-    kind: CoachingKind;
-  }
+      type: "addCoachingNote";
+      tenantId: string;
+      agentId: string;
+      body: string;
+      kind: CoachingKind;
+    }
   | { type: "deleteCoachingNote"; tenantId: string; noteId: string };
 
 type CoachingKind = "note" | "praise" | "goal" | "concern";
@@ -102,9 +107,13 @@ function parseAction(value: unknown): Action | null {
     case "saveSkill": {
       const name = typeof value.name === "string" ? value.name.trim() : "";
       if (
-        !name || name.length > 80 ||
-        !(value.skillId === null || value.skillId === undefined ||
-          isUuid(value.skillId))
+        !name ||
+        name.length > 80 ||
+        !(
+          value.skillId === null ||
+          value.skillId === undefined ||
+          isUuid(value.skillId)
+        )
       ) {
         return null;
       }
@@ -117,19 +126,26 @@ function parseAction(value: unknown): Action | null {
     }
     case "deleteSkill":
       return isUuid(value.skillId)
-        ? { type: "deleteSkill", tenantId, skillId: value.skillId.toLowerCase() }
+        ? {
+            type: "deleteSkill",
+            tenantId,
+            skillId: value.skillId.toLowerCase(),
+          }
         : null;
     case "setSkillLevel": {
       const level = value.level;
       // Pre-assigned Entra agents without account: "entra:<object id>".
-      const pendingId = typeof value.agentId === "string" &&
-          value.agentId.startsWith(PENDING_PREFIX)
-        ? value.agentId.slice(PENDING_PREFIX.length)
-        : null;
+      const pendingId =
+        typeof value.agentId === "string" &&
+        value.agentId.startsWith(PENDING_PREFIX)
+          ? value.agentId.slice(PENDING_PREFIX.length)
+          : null;
       if (
         !isUuid(value.skillId) ||
         !(isUuid(value.agentId) || (pendingId !== null && isUuid(pendingId))) ||
-        typeof level !== "number" || !Number.isInteger(level) || level < 0 ||
+        typeof level !== "number" ||
+        !Number.isInteger(level) ||
+        level < 0 ||
         level > 3
       ) {
         return null;
@@ -147,7 +163,9 @@ function parseAction(value: unknown): Action | null {
     case "reassign": {
       const ids = value.ticketIds;
       if (
-        !Array.isArray(ids) || ids.length === 0 || ids.length > MAX_REASSIGN ||
+        !Array.isArray(ids) ||
+        ids.length === 0 ||
+        ids.length > MAX_REASSIGN ||
         !ids.every(isUuid) ||
         !(value.agentId === null || isUuid(value.agentId))
       ) {
@@ -157,9 +175,10 @@ function parseAction(value: unknown): Action | null {
         type: "reassign",
         tenantId,
         ticketIds: [...new Set(ids.map((id) => (id as string).toLowerCase()))],
-        agentId: value.agentId === null
-          ? null
-          : (value.agentId as string).toLowerCase(),
+        agentId:
+          value.agentId === null
+            ? null
+            : (value.agentId as string).toLowerCase(),
       };
     }
     case "saveReview": {
@@ -167,14 +186,22 @@ function parseAction(value: unknown): Action | null {
       const comment = value.comment;
       if (
         !isUuid(value.ticketId) ||
-        typeof rating !== "number" || !Number.isInteger(rating) ||
-        rating < 1 || rating > 5 ||
+        typeof rating !== "number" ||
+        !Number.isInteger(rating) ||
+        rating < 1 ||
+        rating > 5 ||
         typeof value.solutionCorrect !== "boolean" ||
         typeof value.toneAppropriate !== "boolean" ||
-        !(value.documentationOk === undefined || value.documentationOk === null ||
-          typeof value.documentationOk === "boolean") ||
-        !(comment === null || comment === undefined ||
-          (typeof comment === "string" && comment.length <= 2000))
+        !(
+          value.documentationOk === undefined ||
+          value.documentationOk === null ||
+          typeof value.documentationOk === "boolean"
+        ) ||
+        !(
+          comment === null ||
+          comment === undefined ||
+          (typeof comment === "string" && comment.length <= 2000)
+        )
       ) {
         return null;
       }
@@ -185,12 +212,12 @@ function parseAction(value: unknown): Action | null {
         rating,
         solutionCorrect: value.solutionCorrect,
         toneAppropriate: value.toneAppropriate,
-        documentationOk: typeof value.documentationOk === "boolean"
-          ? value.documentationOk
-          : null,
-        comment: typeof comment === "string" && comment.trim()
-          ? comment.trim()
-          : null,
+        documentationOk:
+          typeof value.documentationOk === "boolean"
+            ? value.documentationOk
+            : null,
+        comment:
+          typeof comment === "string" && comment.trim() ? comment.trim() : null,
       };
     }
     case "monthlyReport":
@@ -212,10 +239,10 @@ function parseAction(value: unknown): Action | null {
     case "coachingNotes":
       return isUuid(value.agentId)
         ? {
-          type: "coachingNotes",
-          tenantId,
-          agentId: value.agentId.toLowerCase(),
-        }
+            type: "coachingNotes",
+            tenantId,
+            agentId: value.agentId.toLowerCase(),
+          }
         : null;
     case "addCoachingNote": {
       const body = typeof value.body === "string" ? value.body.trim() : "";
@@ -224,21 +251,21 @@ function parseAction(value: unknown): Action | null {
         : "note";
       return isUuid(value.agentId) && body.length >= 1 && body.length <= 4000
         ? {
-          type: "addCoachingNote",
-          tenantId,
-          agentId: value.agentId.toLowerCase(),
-          body,
-          kind,
-        }
+            type: "addCoachingNote",
+            tenantId,
+            agentId: value.agentId.toLowerCase(),
+            body,
+            kind,
+          }
         : null;
     }
     case "deleteCoachingNote":
       return isUuid(value.noteId)
         ? {
-          type: "deleteCoachingNote",
-          tenantId,
-          noteId: value.noteId.toLowerCase(),
-        }
+            type: "deleteCoachingNote",
+            tenantId,
+            noteId: value.noteId.toLowerCase(),
+          }
         : null;
     default:
       return null;
@@ -248,7 +275,8 @@ function parseAction(value: unknown): Action | null {
 async function readBody(request: Request): Promise<unknown> {
   const text = await request.text().catch(() => null);
   if (
-    text === null || new TextEncoder().encode(text).length > MAX_REQUEST_BYTES
+    text === null ||
+    new TextEncoder().encode(text).length > MAX_REQUEST_BYTES
   ) {
     throw new HttpError(413, "payload_too_large", "Die Anfrage ist zu gross.");
   }
@@ -260,7 +288,11 @@ async function readBody(request: Request): Promise<unknown> {
 }
 
 const dbFailure = () =>
-  new HttpError(503, "database_failure", "Die Teamdaten sind gerade nicht verfügbar.");
+  new HttpError(
+    503,
+    "database_failure",
+    "Die Teamdaten sind gerade nicht verfügbar.",
+  );
 
 type Scope = {
   departments: { id: string; name: string }[];
@@ -318,7 +350,7 @@ async function loadScope(
     })),
     departmentIds,
     agents: [...agentsById.values()].sort((a, b) =>
-      a.displayName.localeCompare(b.displayName, "de-CH")
+      a.displayName.localeCompare(b.displayName, "de-CH"),
     ),
     agentDepartments,
   };
@@ -336,7 +368,12 @@ const average = (values: number[]) =>
     ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)
     : null;
 
-async function overview(request: Request, admin: Admin, action: Action, actorId: string) {
+async function overview(
+  request: Request,
+  admin: Admin,
+  action: Action,
+  actorId: string,
+) {
   const scope = await loadScope(admin, action.tenantId, actorId);
   const now = Date.now();
   const [tickets, resolved] = await Promise.all([
@@ -381,7 +418,9 @@ async function overview(request: Request, admin: Admin, action: Action, actorId:
       endsAt: row.ends_at as string,
     });
   }
-  const names = new Map(scope.agents.map((agent) => [agent.id, agent.displayName]));
+  const names = new Map(
+    scope.agents.map((agent) => [agent.id, agent.displayName]),
+  );
   const resolvedCounts = new Map<string, number>();
   for (const row of (resolved.data ?? []) as Row[]) {
     const id = row.assigned_agent_id as string | null;
@@ -390,9 +429,10 @@ async function overview(request: Request, admin: Admin, action: Action, actorId:
   const rows = ((tickets.data ?? []) as Row[]).map((row) => {
     // A paused SLA (waiting status) is neither overdue nor at risk.
     const paused = typeof row.sla_paused_at === "string";
-    const due = typeof row.resolution_due_at === "string" && !paused
-      ? Date.parse(row.resolution_due_at)
-      : NaN;
+    const due =
+      typeof row.resolution_due_at === "string" && !paused
+        ? Date.parse(row.resolution_due_at)
+        : NaN;
     const created = Date.parse(row.created_at as string);
     const status = isRecord(row.status) ? row.status : {};
     const priority = isRecord(row.priority) ? row.priority : {};
@@ -410,8 +450,8 @@ async function overview(request: Request, admin: Admin, action: Action, actorId:
       slaPausedAt: paused ? row.sla_paused_at : null,
       overdue: Number.isFinite(due) && due < now,
       atRisk: Number.isFinite(due) && due >= now && due - now <= 4 * 3_600_000,
-      noFirstResponse: row.first_responded_at === null &&
-        now - created >= 24 * 3_600_000,
+      noFirstResponse:
+        row.first_responded_at === null && now - created >= 24 * 3_600_000,
     };
   });
   const agents = scope.agents.map((agent) => {
@@ -429,10 +469,10 @@ async function overview(request: Request, admin: Admin, action: Action, actorId:
       loadScore: loadScore(own),
       absence: away
         ? {
-          endsAt: away.endsAt,
-          delegateId: away.delegateId,
-          delegateName: names.get(away.delegateId) ?? null,
-        }
+            endsAt: away.endsAt,
+            delegateId: away.delegateId,
+            delegateName: names.get(away.delegateId) ?? null,
+          }
         : null,
     };
   });
@@ -465,8 +505,8 @@ async function reassign(
   const tickets = (data ?? []) as Row[];
   if (
     tickets.length !== action.ticketIds.length ||
-    tickets.some((ticket) =>
-      !scope.departmentIds.includes(ticket.department_id as string)
+    tickets.some(
+      (ticket) => !scope.departmentIds.includes(ticket.department_id as string),
     )
   ) {
     throw new HttpError(
@@ -481,7 +521,9 @@ async function reassign(
   if (action.agentId) {
     const departments = scope.agentDepartments.get(action.agentId) ?? [];
     if (
-      tickets.some((ticket) => !departments.includes(ticket.department_id as string))
+      tickets.some(
+        (ticket) => !departments.includes(ticket.department_id as string),
+      )
     ) {
       throw new HttpError(
         422,
@@ -509,13 +551,20 @@ async function reassign(
   return json(request, { data: { reassigned: action.ticketIds.length } });
 }
 
-async function reviewQueue(request: Request, admin: Admin, action: Action, actorId: string) {
+async function reviewQueue(
+  request: Request,
+  admin: Admin,
+  action: Action,
+  actorId: string,
+) {
   const scope = await loadScope(admin, action.tenantId, actorId);
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const [tickets, reviewed] = await Promise.all([
     admin
       .from("tickets")
-      .select("id, ticket_number, subject, description, assigned_agent_id, resolved_at")
+      .select(
+        "id, ticket_number, subject, description, assigned_agent_id, resolved_at",
+      )
       .is("deleted_at", null)
       .eq("tenant_id", action.tenantId)
       .in("department_id", scope.departmentIds)
@@ -530,31 +579,44 @@ async function reviewQueue(request: Request, admin: Admin, action: Action, actor
       .gte("created_at", new Date(Date.now() - 60 * 86_400_000).toISOString()),
   ]);
   if (tickets.error || reviewed.error) throw dbFailure();
-  const done = new Set(((reviewed.data ?? []) as Row[]).map((row) => row.ticket_id));
-  const names = new Map(scope.agents.map((agent) => [agent.id, agent.displayName]));
-  const candidates = ((tickets.data ?? []) as Row[]).filter((row) =>
-    !done.has(row.id)
+  const done = new Set(
+    ((reviewed.data ?? []) as Row[]).map((row) => row.ticket_id),
+  );
+  const names = new Map(
+    scope.agents.map((agent) => [agent.id, agent.displayName]),
+  );
+  const candidates = ((tickets.data ?? []) as Row[]).filter(
+    (row) => !done.has(row.id),
   );
   // Random sample of up to five tickets.
   for (let index = candidates.length - 1; index > 0; index--) {
     const swap = Math.floor(Math.random() * (index + 1));
-    [candidates[index], candidates[swap]] = [candidates[swap], candidates[index]];
+    [candidates[index], candidates[swap]] = [
+      candidates[swap],
+      candidates[index],
+    ];
   }
   const sample = candidates.slice(0, 5);
   const replies = sample.length
     ? await admin
-      .from("ticket_comments")
-      .select("ticket_id, body, created_at")
-      .in("ticket_id", sample.map((row) => row.id))
-      .eq("visibility", "external")
-      .order("created_at", { ascending: false })
-      .limit(200)
+        .from("ticket_comments")
+        .select("ticket_id, body, created_at")
+        .in(
+          "ticket_id",
+          sample.map((row) => row.id),
+        )
+        .eq("visibility", "external")
+        .order("created_at", { ascending: false })
+        .limit(200)
     : { data: [], error: null };
   if (replies.error) throw dbFailure();
   const lastReply = new Map<string, string>();
   for (const reply of (replies.data ?? []) as Row[]) {
     if (!lastReply.has(reply.ticket_id as string)) {
-      lastReply.set(reply.ticket_id as string, String(reply.body ?? "").slice(0, 600));
+      lastReply.set(
+        reply.ticket_id as string,
+        String(reply.body ?? "").slice(0, 600),
+      );
     }
   }
   return json(request, {
@@ -592,7 +654,10 @@ async function saveReview(
     throw new HttpError(
       403,
       "ticket_outside_supervision",
-      msg("Das Ticket gehört nicht zu deinen Teams.", "Das Ticket gehört nicht zu Ihren Teams."),
+      msg(
+        "Das Ticket gehört nicht zu deinen Teams.",
+        "Das Ticket gehört nicht zu Ihren Teams.",
+      ),
     );
   }
   const { error: saveError } = await admin
@@ -646,13 +711,13 @@ async function monthlyReport(
           ...agent,
           previous: before
             ? {
-              ticketsResolved: before.ticketsResolved,
-              averageResolutionMinutes: before.averageResolutionMinutes,
-              averageFirstResponseMinutes: before.averageFirstResponseMinutes,
-              slaCompliancePercent: before.slaCompliancePercent,
-              satisfactionAverage: before.satisfactionAverage,
-              qualityAverage: before.qualityAverage,
-            }
+                ticketsResolved: before.ticketsResolved,
+                averageResolutionMinutes: before.averageResolutionMinutes,
+                averageFirstResponseMinutes: before.averageFirstResponseMinutes,
+                slaCompliancePercent: before.slaCompliancePercent,
+                satisfactionAverage: before.satisfactionAverage,
+                qualityAverage: before.qualityAverage,
+              }
             : null,
         };
       }),
@@ -671,7 +736,10 @@ async function requireSupervisedAgent(
     throw new HttpError(
       403,
       "agent_not_supervised",
-      msg("Diese Person gehört nicht zu deinem Team.", "Diese Person gehört nicht zu Ihrem Team."),
+      msg(
+        "Diese Person gehört nicht zu deinem Team.",
+        "Diese Person gehört nicht zu Ihrem Team.",
+      ),
     );
   }
 }
@@ -719,7 +787,8 @@ async function loadKudos(
     .order("created_at", { ascending: false })
     .limit(filter.limit);
   if (filter.agentIds) query = query.in("agent_id", filter.agentIds);
-  if (filter.departmentIds) query = query.in("department_id", filter.departmentIds);
+  if (filter.departmentIds)
+    query = query.in("department_id", filter.departmentIds);
   const kudos = await query;
   if (kudos.error) throw dbFailure();
   const rows = (kudos.data ?? []) as Row[];
@@ -731,9 +800,15 @@ async function loadKudos(
     admin
       .from("ticket_satisfaction")
       .select("ticket_id, comment")
-      .in("ticket_id", rows.map((row) => row.ticket_id)),
+      .in(
+        "ticket_id",
+        rows.map((row) => row.ticket_id),
+      ),
     requesterIds.length
-      ? admin.from("user_profiles").select("id, display_name").in("id", requesterIds)
+      ? admin
+          .from("user_profiles")
+          .select("id, display_name")
+          .in("id", requesterIds)
       : { data: [], error: null },
   ]);
   if (comments.error || profiles.error) throw dbFailure();
@@ -746,16 +821,18 @@ async function loadKudos(
   const nameById = new Map<unknown, string>(
     ((profiles.data ?? []) as Row[])
       // A display name that is an e-mail address is not shown.
-      .filter((row) =>
-        typeof row.display_name === "string" && row.display_name.trim() &&
-        !row.display_name.includes("@")
+      .filter(
+        (row) =>
+          typeof row.display_name === "string" &&
+          row.display_name.trim() &&
+          !row.display_name.includes("@"),
       )
       .map((row) => [row.id, (row.display_name as string).trim()]),
   );
   return rows.map((row) => {
-    const ticket = (Array.isArray(row.tickets) ? row.tickets[0] : row.tickets) as
-      | Row
-      | null;
+    const ticket = (
+      Array.isArray(row.tickets) ? row.tickets[0] : row.tickets
+    ) as Row | null;
     return {
       ticketId: row.ticket_id as string,
       ticketNumber: (ticket?.ticket_number as string | undefined) ?? null,
@@ -787,7 +864,9 @@ async function kudosBoard(
     sinceDays: 90,
     limit: 300,
   });
-  const names = new Map(scope.agents.map((agent) => [agent.id, agent.displayName]));
+  const names = new Map(
+    scope.agents.map((agent) => [agent.id, agent.displayName]),
+  );
   const departments = scope.departments.map((department) => {
     const own = entries.filter((entry) => entry.departmentId === department.id);
     const perAgent = new Map<string, number>();
@@ -806,14 +885,16 @@ async function kudosBoard(
           agentName: names.get(agentId) ?? "Ehemalige Person",
           count,
         }))
-        .sort((a, b) =>
-          b.count - a.count || a.agentName.localeCompare(b.agentName, "de-CH")
+        .sort(
+          (a, b) =>
+            b.count - a.count ||
+            a.agentName.localeCompare(b.agentName, "de-CH"),
         )
         .slice(0, 3),
       entries: own.slice(0, 30).map((entry) => ({
         ...entry,
         agentName: entry.agentId
-          ? names.get(entry.agentId) ?? "Ehemalige Person"
+          ? (names.get(entry.agentId) ?? "Ehemalige Person")
           : null,
       })),
     };
@@ -836,7 +917,7 @@ async function slaBreachCauses(
   const tickets = await admin
     .from("tickets")
     .select(
-      "id, department_id, assigned_team_id, response_due_at, first_responded_at, resolution_due_at, resolved_at, closed_at, sla_paused_at",
+      "id, ticket_number, subject, department_id, assigned_team_id, assigned_agent_id, response_due_at, first_responded_at, resolution_due_at, resolved_at, closed_at, sla_paused_at",
     )
     .is("deleted_at", null)
     .eq("tenant_id", action.tenantId)
@@ -871,11 +952,25 @@ async function slaBreachCauses(
       events.set(id, [...(events.get(id) ?? []), String(row.event_type)]);
     }
     for (const row of (reasonResult.data ?? []) as Row[]) {
-      reasons.set(`${row.ticket_id}:${row.breach_kind}`, String(row.reason_code));
+      reasons.set(
+        `${row.ticket_id}:${row.breach_kind}`,
+        String(row.reason_code),
+      );
     }
   }
   const now = Date.now();
   const breaches: BreachForReport[] = [];
+  // Verletzungen ohne Ursache: zum Nachtragen durch die Teamleitung.
+  const missing: {
+    departmentId: string;
+    ticketId: string;
+    ticketNumber: string;
+    subject: string;
+    kind: string;
+    dueAt: string;
+    teamId: string | null;
+    agentId: string | null;
+  }[] = [];
   for (const row of rows) {
     const detected = detectBreaches(
       {
@@ -892,6 +987,18 @@ async function slaBreachCauses(
     for (const breach of detected) {
       if (zurichMonth(breach.dueAt) !== action.month) continue;
       const code = reasons.get(`${row.id}:${breach.kind}`);
+      if (!isSlaBreachReasonCode(code)) {
+        missing.push({
+          departmentId: row.department_id as string,
+          ticketId: row.id as string,
+          ticketNumber: String(row.ticket_number ?? ""),
+          subject: String(row.subject ?? ""),
+          kind: breach.kind,
+          dueAt: breach.dueAt,
+          teamId: (row.assigned_team_id as string | null) ?? null,
+          agentId: (row.assigned_agent_id as string | null) ?? null,
+        });
+      }
       breaches.push({
         departmentId: row.department_id as string,
         teamId: (row.assigned_team_id as string | null) ?? null,
@@ -901,21 +1008,47 @@ async function slaBreachCauses(
     }
   }
   const teamIds = [
-    ...new Set(breaches.map((breach) => breach.teamId).filter(isUuid)),
+    ...new Set(
+      [
+        ...breaches.map((breach) => breach.teamId),
+        ...missing.map((entry) => entry.teamId),
+      ].filter(isUuid),
+    ),
   ];
+  const agentIds = [
+    ...new Set(missing.map((entry) => entry.agentId).filter(isUuid)),
+  ];
+  const agentNames = new Map<string, string>();
+  if (agentIds.length) {
+    const agents = await admin
+      .from("user_profiles")
+      .select("id, display_name")
+      .in("id", agentIds);
+    if (agents.error) throw dbFailure();
+    for (const row of (agents.data ?? []) as Row[]) {
+      if (typeof row.display_name === "string" && row.display_name.trim()) {
+        agentNames.set(row.id as string, row.display_name.trim());
+      }
+    }
+  }
   const teams = teamIds.length
     ? await admin
-      .from("teams")
-      .select("id, name")
-      .eq("tenant_id", action.tenantId)
-      .in("id", teamIds)
+        .from("teams")
+        .select("id, name")
+        .eq("tenant_id", action.tenantId)
+        .in("id", teamIds)
     : { data: [], error: null };
   if (teams.error) throw dbFailure();
   const teamNames = new Map(
-    ((teams.data ?? []) as Row[]).map((row) => [row.id as string, row.name as string]),
+    ((teams.data ?? []) as Row[]).map((row) => [
+      row.id as string,
+      row.name as string,
+    ]),
   );
   const departments = scope.departments.map((department) => {
-    const own = breaches.filter((breach) => breach.departmentId === department.id);
+    const own = breaches.filter(
+      (breach) => breach.departmentId === department.id,
+    );
     const teamKeys = [...new Set(own.map((breach) => breach.teamId))];
     return {
       id: department.id,
@@ -923,10 +1056,27 @@ async function slaBreachCauses(
       ...summarizeCauses(own),
       response: own.filter((breach) => breach.kind === "response").length,
       resolution: own.filter((breach) => breach.kind === "resolution").length,
+      missing: missing
+        .filter((entry) => entry.departmentId === department.id)
+        .sort((a, b) => Date.parse(b.dueAt) - Date.parse(a.dueAt))
+        .slice(0, 50)
+        .map((entry) => ({
+          ticketId: entry.ticketId,
+          ticketNumber: entry.ticketNumber,
+          subject: entry.subject,
+          kind: entry.kind,
+          dueAt: entry.dueAt,
+          teamName: entry.teamId
+            ? (teamNames.get(entry.teamId) ?? "Team")
+            : null,
+          agentName: entry.agentId
+            ? (agentNames.get(entry.agentId) ?? "Ehemalige Person")
+            : null,
+        })),
       teams: teamKeys
         .map((teamId) => ({
           id: teamId,
-          name: teamId ? teamNames.get(teamId) ?? "Team" : "Ohne Team",
+          name: teamId ? (teamNames.get(teamId) ?? "Team") : "Ohne Team",
           ...summarizeCauses(own.filter((breach) => breach.teamId === teamId)),
         }))
         .sort((a, b) => b.total - a.total),
@@ -988,9 +1138,9 @@ async function coachingNotes(
         createdAt: row.created_at,
       })),
       reviews: ((reviews.data ?? []) as Row[]).map((row) => {
-        const ticket = (Array.isArray(row.tickets) ? row.tickets[0] : row.tickets) as
-          | Row
-          | null;
+        const ticket = (
+          Array.isArray(row.tickets) ? row.tickets[0] : row.tickets
+        ) as Row | null;
         return {
           id: row.id,
           rating: row.rating,
@@ -1068,7 +1218,9 @@ async function monthStats(
       .limit(10000),
     admin
       .from("tickets")
-      .select("id, assigned_agent_id, created_at, resolved_at, resolution_due_at")
+      .select(
+        "id, assigned_agent_id, created_at, resolved_at, resolution_due_at",
+      )
       .is("deleted_at", null)
       .eq("tenant_id", action.tenantId)
       .in("department_id", scope.departmentIds)
@@ -1102,7 +1254,10 @@ async function monthStats(
       .limit(20000),
   ]);
   if (
-    created.error || resolved.error || reviews.error || articles.error ||
+    created.error ||
+    resolved.error ||
+    reviews.error ||
+    articles.error ||
     replies.error
   ) {
     throw dbFailure();
@@ -1110,21 +1265,29 @@ async function monthStats(
   const resolvedRows = (resolved.data ?? []) as Row[];
   const satisfaction = resolvedRows.length
     ? await admin
-      .from("ticket_satisfaction")
-      .select("ticket_id, score")
-      .in("ticket_id", resolvedRows.map((row) => row.id))
+        .from("ticket_satisfaction")
+        .select("ticket_id, score")
+        .in(
+          "ticket_id",
+          resolvedRows.map((row) => row.id),
+        )
     : { data: [], error: null };
   if (satisfaction.error) throw dbFailure();
   const scoreByTicket = new Map(
-    ((satisfaction.data ?? []) as Row[]).map((row) => [row.ticket_id, Number(row.score)]),
+    ((satisfaction.data ?? []) as Row[]).map((row) => [
+      row.ticket_id,
+      Number(row.score),
+    ]),
   );
   const agents = scope.agents.map((agent) => {
-    const mineCreated = ((created.data ?? []) as Row[]).filter((row) =>
-      row.assigned_agent_id === agent.id
+    const mineCreated = ((created.data ?? []) as Row[]).filter(
+      (row) => row.assigned_agent_id === agent.id,
     );
-    const mineResolved = resolvedRows.filter((row) => row.assigned_agent_id === agent.id);
-    const mineReviews = ((reviews.data ?? []) as Row[]).filter((row) =>
-      row.agent_id === agent.id
+    const mineResolved = resolvedRows.filter(
+      (row) => row.assigned_agent_id === agent.id,
+    );
+    const mineReviews = ((reviews.data ?? []) as Row[]).filter(
+      (row) => row.agent_id === agent.id,
     );
     const firstResponse = mineCreated
       .map((row) => minutesBetween(row.created_at, row.first_responded_at))
@@ -1132,13 +1295,20 @@ async function monthStats(
     const resolution = mineResolved
       .map((row) => minutesBetween(row.created_at, row.resolved_at))
       .filter((value): value is number => value !== null);
-    const withDue = mineResolved.filter((row) => typeof row.resolution_due_at === "string");
-    const slaMet = withDue.filter((row) =>
-      Date.parse(row.resolved_at as string) <= Date.parse(row.resolution_due_at as string)
+    const withDue = mineResolved.filter(
+      (row) => typeof row.resolution_due_at === "string",
+    );
+    const slaMet = withDue.filter(
+      (row) =>
+        Date.parse(row.resolved_at as string) <=
+        Date.parse(row.resolution_due_at as string),
     ).length;
     const scores = mineResolved
       .map((row) => scoreByTicket.get(row.id))
-      .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+      .filter(
+        (value): value is number =>
+          typeof value === "number" && Number.isFinite(value),
+      );
     return {
       id: agent.id,
       displayName: agent.displayName,
@@ -1150,21 +1320,25 @@ async function monthStats(
         ? Math.round((slaMet / withDue.length) * 100)
         : null,
       satisfactionAverage: scores.length
-        ? Math.round((scores.reduce((sum, value) => sum + value, 0) / scores.length) * 10) / 10
+        ? Math.round(
+            (scores.reduce((sum, value) => sum + value, 0) / scores.length) *
+              10,
+          ) / 10
         : null,
       satisfactionResponses: scores.length,
       qualityAverage: mineReviews.length
         ? Math.round(
-          (mineReviews.reduce((sum, row) => sum + Number(row.rating), 0) /
-            mineReviews.length) * 10,
-        ) / 10
+            (mineReviews.reduce((sum, row) => sum + Number(row.rating), 0) /
+              mineReviews.length) *
+              10,
+          ) / 10
         : null,
       qualityReviews: mineReviews.length,
-      externalReplies: ((replies.data ?? []) as Row[]).filter((row) =>
-        row.author_id === agent.id
+      externalReplies: ((replies.data ?? []) as Row[]).filter(
+        (row) => row.author_id === agent.id,
       ).length,
-      knowledgeArticles: ((articles.data ?? []) as Row[]).filter((row) =>
-        row.created_by === agent.id
+      knowledgeArticles: ((articles.data ?? []) as Row[]).filter(
+        (row) => row.created_by === agent.id,
       ).length,
     };
   });
@@ -1194,7 +1368,9 @@ type LoadTicket = {
 function loadScore(tickets: LoadTicket[]): number {
   return tickets.reduce(
     (sum, ticket) =>
-      sum + ticket.priorityWeight + (ticket.overdue ? 3 : ticket.atRisk ? 2 : 0),
+      sum +
+      ticket.priorityWeight +
+      (ticket.overdue ? 3 : ticket.atRisk ? 2 : 0),
     0,
   );
 }
@@ -1214,13 +1390,15 @@ function overloadWarnings(agents: LoadAgent[]) {
   const present = agents.filter((agent) => !agent.absence);
   const holding = present.filter((agent) => agent.openTickets > 0);
   const averageOpen = holding.length
-    ? holding.reduce((sum, agent) => sum + agent.openTickets, 0) / holding.length
+    ? holding.reduce((sum, agent) => sum + agent.openTickets, 0) /
+      holding.length
     : 0;
   return present
-    .filter((agent) =>
-      (agent.openTickets >= 6 && agent.openTickets >= averageOpen * 1.5) ||
-      agent.openTickets >= 12 ||
-      agent.overdue >= 3
+    .filter(
+      (agent) =>
+        (agent.openTickets >= 6 && agent.openTickets >= averageOpen * 1.5) ||
+        agent.openTickets >= 12 ||
+        agent.overdue >= 3,
     )
     .map((agent) => ({
       agentId: agent.id,
@@ -1251,8 +1429,9 @@ function planRebalance(agents: LoadAgent[], tickets: LoadTicket[], limit = 20) {
   }[] = [];
   const donors = [...agents]
     .filter((agent) =>
-      agent.absence ? agent.openTickets > 0 : agent.loadScore > average * 1.3 &&
-        agent.openTickets >= 3
+      agent.absence
+        ? agent.openTickets > 0
+        : agent.loadScore > average * 1.3 && agent.openTickets >= 3,
     )
     .sort((a, b) => b.loadScore - a.loadScore);
   for (const donor of donors) {
@@ -1262,16 +1441,17 @@ function planRebalance(agents: LoadAgent[], tickets: LoadTicket[], limit = 20) {
     for (const ticket of own) {
       if (moves.length >= limit) return moves;
       if (!donor.absence && (load.get(donor.id) ?? 0) <= average) break;
-      const weight = ticket.priorityWeight +
-        (ticket.overdue ? 3 : ticket.atRisk ? 2 : 0);
+      const weight =
+        ticket.priorityWeight + (ticket.overdue ? 3 : ticket.atRisk ? 2 : 0);
       const receiver = present
-        .filter((agent) =>
-          agent.id !== donor.id &&
-          agent.departmentIds.includes(String(ticket.departmentId)) &&
-          // Tickets of absent agents always move; otherwise the receiver must
-          // stay at or below the average.
-          (Boolean(donor.absence) ||
-            (load.get(agent.id) ?? 0) + weight <= Math.max(average, weight))
+        .filter(
+          (agent) =>
+            agent.id !== donor.id &&
+            agent.departmentIds.includes(String(ticket.departmentId)) &&
+            // Tickets of absent agents always move; otherwise the receiver must
+            // stay at or below the average.
+            (Boolean(donor.absence) ||
+              (load.get(agent.id) ?? 0) + weight <= Math.max(average, weight)),
         )
         .sort((a, b) => (load.get(a.id) ?? 0) - (load.get(b.id) ?? 0))[0];
       if (!receiver) continue;
@@ -1289,64 +1469,74 @@ function planRebalance(agents: LoadAgent[], tickets: LoadTicket[], limit = 20) {
 }
 
 /** Live board: who works on what right now and where tickets pile up. */
-async function liveBoard(request: Request, admin: Admin, action: Action, actorId: string) {
+async function liveBoard(
+  request: Request,
+  admin: Admin,
+  action: Action,
+  actorId: string,
+) {
   const scope = await loadScope(admin, action.tenantId, actorId);
   const now = Date.now();
   const agentIds = scope.agents.map((agent) => agent.id);
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" })
-    .format(new Date(now));
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Zurich",
+  }).format(new Date(now));
   const dayStart = new Date(`${today}T00:00:00Z`).getTime() - 2 * 3_600_000;
-  const [tickets, presence, checkins, delegations, resolvedToday] = await Promise.all([
-    admin
-      .from("tickets")
-      .select(
-        "id, ticket_number, subject, department_id, assigned_agent_id, created_at, resolution_due_at, sla_paused_at, status:ticket_statuses!inner(is_closed)",
-      )
-      .is("deleted_at", null)
-      // Phishing-/Junk-Fälle bearbeitet das Sicherheitsteam unter «Phishing / Junk».
-      .eq("is_security_case", false)
-      .eq("tenant_id", action.tenantId)
-      .in("department_id", scope.departmentIds)
-      .eq("status.is_closed", false)
-      .is("merged_into_ticket_id", null)
-      .limit(OPEN_TICKET_LIMIT),
-    agentIds.length
-      ? admin
-        .from("ticket_presence_sessions")
-        .select("ticket_id, user_id, is_editing, last_seen_at")
-        .eq("tenant_id", action.tenantId)
-        .in("user_id", agentIds)
-        .gte("last_seen_at", new Date(now - 3 * 60_000).toISOString())
-        .order("last_seen_at", { ascending: false })
-      : { data: [], error: null },
-    agentIds.length
-      ? admin
-        .from("push_work_checkins")
-        .select("user_id, checked_in_at, checked_out_at")
-        .eq("tenant_id", action.tenantId)
-        .eq("work_date", today)
-        .in("user_id", agentIds)
-      : { data: [], error: null },
-    admin
-      .from("agent_delegations")
-      .select("agent_id, ends_at")
-      .eq("tenant_id", action.tenantId)
-      .is("ended_at", null)
-      .lte("starts_at", new Date(now).toISOString())
-      .gt("ends_at", new Date(now).toISOString()),
-    agentIds.length
-      ? admin
+  const [tickets, presence, checkins, delegations, resolvedToday] =
+    await Promise.all([
+      admin
         .from("tickets")
-        .select("assigned_agent_id")
+        .select(
+          "id, ticket_number, subject, department_id, assigned_agent_id, created_at, resolution_due_at, sla_paused_at, status:ticket_statuses!inner(is_closed)",
+        )
         .is("deleted_at", null)
+        // Phishing-/Junk-Fälle bearbeitet das Sicherheitsteam unter «Phishing / Junk».
+        .eq("is_security_case", false)
         .eq("tenant_id", action.tenantId)
-        .in("assigned_agent_id", agentIds)
-        .gte("resolved_at", new Date(dayStart).toISOString())
-        .limit(5000)
-      : { data: [], error: null },
-  ]);
+        .in("department_id", scope.departmentIds)
+        .eq("status.is_closed", false)
+        .is("merged_into_ticket_id", null)
+        .limit(OPEN_TICKET_LIMIT),
+      agentIds.length
+        ? admin
+            .from("ticket_presence_sessions")
+            .select("ticket_id, user_id, is_editing, last_seen_at")
+            .eq("tenant_id", action.tenantId)
+            .in("user_id", agentIds)
+            .gte("last_seen_at", new Date(now - 3 * 60_000).toISOString())
+            .order("last_seen_at", { ascending: false })
+        : { data: [], error: null },
+      agentIds.length
+        ? admin
+            .from("push_work_checkins")
+            .select("user_id, checked_in_at, checked_out_at")
+            .eq("tenant_id", action.tenantId)
+            .eq("work_date", today)
+            .in("user_id", agentIds)
+        : { data: [], error: null },
+      admin
+        .from("agent_delegations")
+        .select("agent_id, ends_at")
+        .eq("tenant_id", action.tenantId)
+        .is("ended_at", null)
+        .lte("starts_at", new Date(now).toISOString())
+        .gt("ends_at", new Date(now).toISOString()),
+      agentIds.length
+        ? admin
+            .from("tickets")
+            .select("assigned_agent_id")
+            .is("deleted_at", null)
+            .eq("tenant_id", action.tenantId)
+            .in("assigned_agent_id", agentIds)
+            .gte("resolved_at", new Date(dayStart).toISOString())
+            .limit(5000)
+        : { data: [], error: null },
+    ]);
   if (
-    tickets.error || presence.error || checkins.error || delegations.error ||
+    tickets.error ||
+    presence.error ||
+    checkins.error ||
+    delegations.error ||
     resolvedToday.error
   ) {
     throw dbFailure();
@@ -1358,23 +1548,27 @@ async function liveBoard(request: Request, admin: Admin, action: Action, actorId
   ].filter((id) => !ticketById.has(id));
   const extra = presenceIds.length
     ? await admin
-      .from("tickets")
-      .select("id, ticket_number, subject")
-      .is("deleted_at", null)
-      .eq("tenant_id", action.tenantId)
-      .in("id", presenceIds)
+        .from("tickets")
+        .select("id, ticket_number, subject")
+        .is("deleted_at", null)
+        .eq("tenant_id", action.tenantId)
+        .in("id", presenceIds)
     : { data: [], error: null };
   if (extra.error) throw dbFailure();
   for (const row of (extra.data ?? []) as Row[]) ticketById.set(row.id, row);
   const current = new Map<string, Row>();
   for (const row of (presence.data ?? []) as Row[]) {
-    if (!current.has(row.user_id as string)) current.set(row.user_id as string, row);
+    if (!current.has(row.user_id as string))
+      current.set(row.user_id as string, row);
   }
   const checkedIn = new Map(
     ((checkins.data ?? []) as Row[]).map((row) => [row.user_id as string, row]),
   );
   const away = new Map(
-    ((delegations.data ?? []) as Row[]).map((row) => [row.agent_id as string, row.ends_at]),
+    ((delegations.data ?? []) as Row[]).map((row) => [
+      row.agent_id as string,
+      row.ends_at,
+    ]),
   );
   const resolvedCount = new Map<string, number>();
   for (const row of (resolvedToday.data ?? []) as Row[]) {
@@ -1383,12 +1577,15 @@ async function liveBoard(request: Request, admin: Admin, action: Action, actorId
   }
   // A paused SLA (waiting status) is neither overdue nor at risk.
   const isOverdue = (row: Row) =>
-    typeof row.resolution_due_at === "string" && typeof row.sla_paused_at !== "string" &&
+    typeof row.resolution_due_at === "string" &&
+    typeof row.sla_paused_at !== "string" &&
     Date.parse(row.resolution_due_at) < now;
   const isAtRisk = (row: Row) => {
-    const due = typeof row.resolution_due_at === "string" && typeof row.sla_paused_at !== "string"
-      ? Date.parse(row.resolution_due_at)
-      : NaN;
+    const due =
+      typeof row.resolution_due_at === "string" &&
+      typeof row.sla_paused_at !== "string"
+        ? Date.parse(row.resolution_due_at)
+        : NaN;
     return Number.isFinite(due) && due >= now && due - now <= 4 * 3_600_000;
   };
   const agents = scope.agents.map((agent) => {
@@ -1399,10 +1596,10 @@ async function liveBoard(request: Request, admin: Admin, action: Action, actorId
     const state = away.has(agent.id)
       ? "away"
       : session
-      ? "working"
-      : checkin?.checked_in_at && !checkin.checked_out_at
-      ? "available"
-      : "offline";
+        ? "working"
+        : checkin?.checked_in_at && !checkin.checked_out_at
+          ? "available"
+          : "offline";
     return {
       id: agent.id,
       displayName: agent.displayName,
@@ -1411,11 +1608,11 @@ async function liveBoard(request: Request, admin: Admin, action: Action, actorId
       awayUntil: away.get(agent.id) ?? null,
       currentTicket: ticket
         ? {
-          id: ticket.id,
-          ticketNumber: ticket.ticket_number,
-          subject: ticket.subject,
-          editing: session?.is_editing === true,
-        }
+            id: ticket.id,
+            ticketNumber: ticket.ticket_number,
+            subject: ticket.subject,
+            editing: session?.is_editing === true,
+          }
         : null,
       openTickets: own.length,
       overdue: own.filter(isOverdue).length,
@@ -1436,10 +1633,13 @@ async function liveBoard(request: Request, admin: Admin, action: Action, actorId
       unassigned: unassigned.length,
       overdue: own.filter(isOverdue).length,
       atRisk: own.filter(isAtRisk).length,
-      oldestUnassignedMinutes: oldest ? Math.round((now - oldest) / 60_000) : null,
-      agentsWorking: agents.filter((agent) =>
-        agent.departmentIds.includes(department.id) &&
-        (agent.state === "working" || agent.state === "available")
+      oldestUnassignedMinutes: oldest
+        ? Math.round((now - oldest) / 60_000)
+        : null,
+      agentsWorking: agents.filter(
+        (agent) =>
+          agent.departmentIds.includes(department.id) &&
+          (agent.state === "working" || agent.state === "available"),
       ).length,
     };
   });
@@ -1474,16 +1674,28 @@ async function pendingAgents(
   }));
 }
 
-async function skills(request: Request, admin: Admin, action: Action, actorId: string) {
+async function skills(
+  request: Request,
+  admin: Admin,
+  action: Action,
+  actorId: string,
+) {
   const scope = await loadScope(admin, action.tenantId, actorId);
   const agentIds = scope.agents.map((agent) => agent.id);
-  const pending = await pendingAgents(admin, action.tenantId, scope.departmentIds);
+  const pending = await pendingAgents(
+    admin,
+    action.tenantId,
+    scope.departmentIds,
+  );
   const pendingLevels = pending.length
     ? await admin
-      .from("pending_agent_skill_levels")
-      .select("skill_id, entra_object_id, level")
-      .eq("tenant_id", action.tenantId)
-      .in("entra_object_id", pending.map((agent) => agent.entraObjectId))
+        .from("pending_agent_skill_levels")
+        .select("skill_id, entra_object_id, level")
+        .eq("tenant_id", action.tenantId)
+        .in(
+          "entra_object_id",
+          pending.map((agent) => agent.entraObjectId),
+        )
     : { data: [], error: null };
   if (pendingLevels.error) throw dbFailure();
   const [catalog, levels] = await Promise.all([
@@ -1494,10 +1706,10 @@ async function skills(request: Request, admin: Admin, action: Action, actorId: s
       .order("name"),
     agentIds.length
       ? admin
-        .from("agent_skill_levels")
-        .select("skill_id, user_id, level")
-        .eq("tenant_id", action.tenantId)
-        .in("user_id", agentIds)
+          .from("agent_skill_levels")
+          .select("skill_id, user_id, level")
+          .eq("tenant_id", action.tenantId)
+          .in("user_id", agentIds)
       : { data: [], error: null },
   ]);
   if (catalog.error || levels.error) throw dbFailure();
@@ -1541,23 +1753,28 @@ async function saveSkill(
   await loadScope(admin, action.tenantId, actorId);
   const query = action.skillId
     ? admin
-      .from("team_skills")
-      .update({ name: action.name })
-      .eq("tenant_id", action.tenantId)
-      .eq("id", action.skillId)
-      .select("id, name")
-      .maybeSingle()
+        .from("team_skills")
+        .update({ name: action.name })
+        .eq("tenant_id", action.tenantId)
+        .eq("id", action.skillId)
+        .select("id, name")
+        .maybeSingle()
     : admin
-      .from("team_skills")
-      .insert({ tenant_id: action.tenantId, name: action.name })
-      .select("id, name")
-      .single();
+        .from("team_skills")
+        .insert({ tenant_id: action.tenantId, name: action.name })
+        .select("id, name")
+        .single();
   const { data, error } = await query;
   if (error?.code === "23505") {
-    throw new HttpError(409, "skill_exists", "Diese Fähigkeit gibt es bereits.");
+    throw new HttpError(
+      409,
+      "skill_exists",
+      "Diese Fähigkeit gibt es bereits.",
+    );
   }
   if (error) throw dbFailure();
-  if (!data) throw new HttpError(404, "skill_not_found", "Fähigkeit nicht gefunden.");
+  if (!data)
+    throw new HttpError(404, "skill_not_found", "Fähigkeit nicht gefunden.");
   return json(request, { data: { skill: data } }, action.skillId ? 200 : 201);
 }
 
@@ -1588,16 +1805,28 @@ async function setSkillLevel(
     : null;
   if (pendingId) {
     const scope = await loadScope(admin, action.tenantId, actorId);
-    const pending = await pendingAgents(admin, action.tenantId, scope.departmentIds);
+    const pending = await pendingAgents(
+      admin,
+      action.tenantId,
+      scope.departmentIds,
+    );
     if (!pending.some((agent) => agent.entraObjectId === pendingId)) {
       throw new HttpError(
         403,
         "agent_not_supervised",
-        msg("Diese Person gehört nicht zu deinem Team.", "Diese Person gehört nicht zu Ihrem Team."),
+        msg(
+          "Diese Person gehört nicht zu deinem Team.",
+          "Diese Person gehört nicht zu Ihrem Team.",
+        ),
       );
     }
   } else {
-    await requireSupervisedAgent(admin, action.tenantId, actorId, action.agentId);
+    await requireSupervisedAgent(
+      admin,
+      action.tenantId,
+      actorId,
+      action.agentId,
+    );
   }
   const { data: skill, error: skillError } = await admin
     .from("team_skills")
@@ -1606,46 +1835,49 @@ async function setSkillLevel(
     .eq("id", action.skillId)
     .maybeSingle();
   if (skillError) throw dbFailure();
-  if (!skill) throw new HttpError(404, "skill_not_found", "Fähigkeit nicht gefunden.");
+  if (!skill)
+    throw new HttpError(404, "skill_not_found", "Fähigkeit nicht gefunden.");
   if (pendingId) {
-    const { error: pendingError } = action.level === 0
-      ? await admin
-        .from("pending_agent_skill_levels")
-        .delete()
-        .eq("tenant_id", action.tenantId)
-        .eq("entra_object_id", pendingId)
-        .eq("skill_id", action.skillId)
-      : await admin.from("pending_agent_skill_levels").upsert(
-        {
-          tenant_id: action.tenantId,
-          entra_object_id: pendingId,
-          skill_id: action.skillId,
-          level: action.level,
-          updated_at: new Date().toISOString(),
-          updated_by: actorId,
-        },
-        { onConflict: "tenant_id,entra_object_id,skill_id" },
-      );
+    const { error: pendingError } =
+      action.level === 0
+        ? await admin
+            .from("pending_agent_skill_levels")
+            .delete()
+            .eq("tenant_id", action.tenantId)
+            .eq("entra_object_id", pendingId)
+            .eq("skill_id", action.skillId)
+        : await admin.from("pending_agent_skill_levels").upsert(
+            {
+              tenant_id: action.tenantId,
+              entra_object_id: pendingId,
+              skill_id: action.skillId,
+              level: action.level,
+              updated_at: new Date().toISOString(),
+              updated_by: actorId,
+            },
+            { onConflict: "tenant_id,entra_object_id,skill_id" },
+          );
     if (pendingError) throw dbFailure();
     return json(request, { data: { saved: true } });
   }
-  const { error } = action.level === 0
-    ? await admin
-      .from("agent_skill_levels")
-      .delete()
-      .eq("skill_id", action.skillId)
-      .eq("user_id", action.agentId)
-    : await admin.from("agent_skill_levels").upsert(
-      {
-        tenant_id: action.tenantId,
-        skill_id: action.skillId,
-        user_id: action.agentId,
-        level: action.level,
-        updated_at: new Date().toISOString(),
-        updated_by: actorId,
-      },
-      { onConflict: "skill_id,user_id" },
-    );
+  const { error } =
+    action.level === 0
+      ? await admin
+          .from("agent_skill_levels")
+          .delete()
+          .eq("skill_id", action.skillId)
+          .eq("user_id", action.agentId)
+      : await admin.from("agent_skill_levels").upsert(
+          {
+            tenant_id: action.tenantId,
+            skill_id: action.skillId,
+            user_id: action.agentId,
+            level: action.level,
+            updated_at: new Date().toISOString(),
+            updated_by: actorId,
+          },
+          { onConflict: "skill_id,user_id" },
+        );
   if (error) throw dbFailure();
   return json(request, { data: { saved: true } });
 }
@@ -1665,7 +1897,12 @@ const handler = withSupabase(
       if (!action) {
         return json(
           request,
-          { error: { code: "invalid_request", message: "Die Anfrage ist ungültig." } },
+          {
+            error: {
+              code: "invalid_request",
+              message: "Die Anfrage ist ungültig.",
+            },
+          },
           422,
         );
       }

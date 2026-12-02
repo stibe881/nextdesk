@@ -593,6 +593,16 @@ type CauseReport = {
     response: number;
     resolution: number;
     teams: (CauseSummary & { id: string | null; name: string })[];
+    /** Verletzungen ohne Ursache (neueste zuerst, höchstens 50). */
+    missing?: {
+      ticketId: string;
+      ticketNumber: string;
+      subject: string;
+      kind: "response" | "resolution";
+      dueAt: string;
+      teamName: string | null;
+      agentName: string | null;
+    }[];
   })[];
 };
 
@@ -664,7 +674,14 @@ function MissingShare({ summary }: { summary: CauseSummary }) {
 }
 
 /** Top causes of SLA breaches per department and team for one month. */
-export function SlaBreachCauses({ tenantId }: { tenantId: string }) {
+export function SlaBreachCauses({
+  tenantId,
+  onOpenTicket,
+}: {
+  tenantId: string;
+  /** Öffnet ein Ticket, um die fehlende Ursache nachzutragen. */
+  onOpenTicket?: (ticketId: string) => void;
+}) {
   const [month, setMonth] = useState(thisMonth);
   const [report, setReport] = useState<CauseReport | null>(null);
   const [error, setError] = useState("");
@@ -700,7 +717,8 @@ export function SlaBreachCauses({ tenantId }: { tenantId: string }) {
           <h3>Ursachen für SLA-Verletzungen</h3>
           <p className="data-caption">
             Verletzungen nach Fälligkeit im gewählten Monat. Ursachen erfassen
-            Agent:innen direkt im Ticket.
+            Agent:innen direkt im Ticket; fehlende Ursachen stehen pro Abteilung
+            unter «Ohne Ursache» zum Nachtragen.
           </p>
         </div>
         <label>
@@ -749,6 +767,46 @@ export function SlaBreachCauses({ tenantId }: { tenantId: string }) {
                   <MissingShare summary={department} />
                 </header>
                 <CauseBars summary={department} />
+                {department.missing && department.missing.length > 0 ? (
+                  <details className="sla-causes__missing-list" open>
+                    <summary>
+                      Ohne Ursache ({department.missing.length}
+                      {department.missing.length >= 50 ? "+" : ""})
+                    </summary>
+                    <ul>
+                      {department.missing.map((entry) => (
+                        <li key={`${entry.ticketId}:${entry.kind}`}>
+                          <button
+                            className="text-button"
+                            disabled={!onOpenTicket}
+                            onClick={() => onOpenTicket?.(entry.ticketId)}
+                            type="button"
+                          >
+                            {entry.ticketNumber}
+                          </button>
+                          <span className="sla-causes__missing-subject">
+                            {entry.subject}
+                          </span>
+                          <span className="data-caption">
+                            {entry.kind === "response"
+                              ? "Erstreaktion"
+                              : "Lösungsziel"}{" "}
+                            fällig{" "}
+                            {new Intl.DateTimeFormat("de-CH", {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                              timeZone: "Europe/Zurich",
+                            }).format(new Date(entry.dueAt))}
+                            {entry.agentName
+                              ? ` · ${entry.agentName}`
+                              : " · nicht zugewiesen"}
+                            {entry.teamName ? ` · ${entry.teamName}` : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : null}
                 {department.teams.length > 1 ||
                 (department.teams[0] && department.teams[0].id !== null) ? (
                   <details className="sla-causes__teams">

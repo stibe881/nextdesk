@@ -96,3 +96,24 @@
   display: grid;
   gap: 2px;
 }
+
+/* Erklärung aus dem Ticketverlauf: wo und weshalb die SLA verletzt wurde. */
+.sla-breach-reason__facts {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+/* Eigenes Fenster direkt nach der verspäteten ersten Antwort / Übernahme. */
+.sla-breach-reason-dialog {
+  max-width: 560px;
+  padding: 0;
+}
+.sla-breach-reason-dialog .sla-breach-reason {
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+}

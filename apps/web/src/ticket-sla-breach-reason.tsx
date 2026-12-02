@@ -9,6 +9,7 @@ import {
   slaBreachKindLabel,
   validateReasonDraft,
   type SlaBreach,
+  type SlaBreachKind,
   type SlaBreachReasonCode,
 } from "./lib/sla-breach-reasons";
 import "./ticket-sla-breach-reason.css";
@@ -55,13 +56,20 @@ export function TicketSlaBreachReason({
   variant = "prompt",
   refreshKey,
   onOpenCountChange,
+  kinds,
+  onDone,
 }: {
   tenantId: string;
   ticketId: string;
-  variant?: "prompt" | "closing";
+  /** «dialog»: eigenes Fenster direkt nach der ersten Antwort/Übernahme. */
+  variant?: "prompt" | "closing" | "dialog";
   refreshKey?: string | number;
   /** Number of breaches without a reason (null while unknown). */
   onOpenCountChange?: (count: number | null) => void;
+  /** Nur nach diesen Zielen fragen (z. B. nur die Erstreaktion). */
+  kinds?: SlaBreachKind[];
+  /** Dialog: nach dem Speichern, «Später» oder wenn nichts offen ist. */
+  onDone?: () => void;
 }) {
   const [result, setResult] = useState<ListResult | null>(null);
   const [code, setCode] = useState<SlaBreachReasonCode | "">("");
@@ -89,18 +97,24 @@ export function TicketSlaBreachReason({
     void load();
   }, [load, refreshKey]);
 
+  const relevant = (breaches: SlaBreach[]) =>
+    kinds ? breaches.filter((breach) => kinds.includes(breach.kind)) : breaches;
   const openCount =
     result === null
       ? null
       : result.canRecord
-        ? breachesWithoutReason(result.breaches).length
+        ? relevant(breachesWithoutReason(result.breaches)).length
         : 0;
   useEffect(() => {
     onOpenCountChange?.(openCount);
   }, [onOpenCountChange, openCount]);
+  // Dialog: nichts zu erfassen (oder keine Berechtigung) → still schliessen.
+  useEffect(() => {
+    if (variant === "dialog" && openCount === 0) onDone?.();
+  }, [variant, openCount, onDone]);
 
   if (!result?.canRecord || result.breaches.length === 0) return null;
-  const open = breachesWithoutReason(result.breaches);
+  const open = relevant(breachesWithoutReason(result.breaches));
   const recorded = result.breaches.filter((breach) => breach.reason);
 
   async function save() {
@@ -119,10 +133,12 @@ export function TicketSlaBreachReason({
           ticketId,
           reasonCode: code,
           note: note.trim() || null,
+          ...(kinds ? { kinds: open.map((breach) => breach.kind) } : {}),
         }),
       );
       setCode("");
       setNote("");
+      if (variant === "dialog") onDone?.();
     } catch (nextError) {
       setError(
         nextError instanceof Error
@@ -135,7 +151,7 @@ export function TicketSlaBreachReason({
   }
 
   if (open.length === 0) {
-    if (variant === "closing") return null;
+    if (variant === "closing" || variant === "dialog") return null;
     return (
       <div className="sla-breach-reason sla-breach-reason--done">
         <AlarmClockOff aria-hidden="true" size={15} />
@@ -157,7 +173,7 @@ export function TicketSlaBreachReason({
   if (dismissed && variant === "prompt") return null;
 
   const fieldId = `sla-breach-reason-${variant}-${ticketId}`;
-  return (
+  const content = (
     <section
       aria-labelledby={`${fieldId}-title`}
       className={`sla-breach-reason sla-breach-reason--${variant}`}
@@ -168,7 +184,9 @@ export function TicketSlaBreachReason({
           <strong id={`${fieldId}-title`}>
             {variant === "closing"
               ? "Ursache der SLA-Verletzung (erforderlich)"
-              : `SLA verletzt: ${describeBreachKinds(open)}`}
+              : variant === "dialog"
+                ? "Die Erstreaktion war verspätet. Was war der Hauptgrund?"
+                : `SLA verletzt: ${describeBreachKinds(open)}`}
           </strong>
           <p>
             {open
@@ -180,6 +198,17 @@ export function TicketSlaBreachReason({
             . Was war der Hauptgrund? Die Angabe fliesst in die Teamauswertung
             ein.
           </p>
+          {open.some((breach) => breach.facts?.length) ? (
+            <ul className="sla-breach-reason__facts">
+              {open.flatMap((breach) =>
+                (breach.facts ?? []).map((fact) => (
+                  <li key={`${breach.kind}:${fact}`}>
+                    <strong>{slaBreachKindLabel(breach.kind)}:</strong> {fact}
+                  </li>
+                )),
+              )}
+            </ul>
+          ) : null}
         </div>
       </div>
       <div
@@ -226,11 +255,14 @@ export function TicketSlaBreachReason({
         >
           {busy ? "Wird gespeichert …" : "Ursache speichern"}
         </button>
-        {variant === "prompt" ? (
+        {variant === "prompt" || variant === "dialog" ? (
           <button
             className="secondary-button"
             disabled={busy}
-            onClick={() => setDismissed(true)}
+            onClick={() => {
+              setDismissed(true);
+              if (variant === "dialog") onDone?.();
+            }}
             type="button"
           >
             Später
@@ -238,5 +270,18 @@ export function TicketSlaBreachReason({
         ) : null}
       </div>
     </section>
+  );
+  if (variant !== "dialog") return content;
+  return (
+    <div className="app-dialog__backdrop">
+      <div
+        aria-labelledby={`${fieldId}-title`}
+        aria-modal="true"
+        className="app-dialog sla-breach-reason-dialog"
+        role="dialog"
+      >
+        {content}
+      </div>
+    </div>
   );
 }

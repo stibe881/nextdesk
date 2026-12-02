@@ -1,12 +1,23 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
-import { Modal, Pressable, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 import { tn } from "@/lib/formality";
+import { formatSlaDate } from "@/lib/ticket-sla-model";
 import {
   SLA_BREACH_NOTE_MAX,
   SLA_BREACH_REASON_OPTIONS,
+  listSlaBreachReasons,
   recordSlaBreachReason,
+  type RecordedSlaBreach,
   validateSlaBreachReason,
   type SlaBreachReasonCode,
 } from "@/lib/sla-breach-reasons";
@@ -21,6 +32,7 @@ export function SlaBreachReasonSheet({
   tenantId,
   ticketId,
   statusLabel,
+  mode = "resolve",
   onCancel,
   onSaved,
 }: {
@@ -28,6 +40,12 @@ export function SlaBreachReasonSheet({
   tenantId: string;
   ticketId: string;
   statusLabel: string;
+  /**
+   * «resolve»: Pflicht vor dem Lösen/Schliessen. «response»: direkt nach der
+   * verspäteten ersten Antwort bzw. Übernahme, nur die Erstreaktion, mit
+   * «Später».
+   */
+  mode?: "resolve" | "response";
   onCancel: () => void;
   onSaved: () => void;
 }) {
@@ -37,13 +55,36 @@ export function SlaBreachReasonSheet({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [breaches, setBreaches] = useState<RecordedSlaBreach[] | null>(null);
 
   useEffect(() => {
     if (!visible) return;
     setCode("");
     setNote("");
     setError("");
-  }, [visible]);
+    setBreaches(null);
+    let cancelled = false;
+    void listSlaBreachReasons(tenantId, ticketId).then((result) => {
+      if (cancelled) return;
+      const open = result.breaches.filter(
+        (breach) =>
+          !breach.reasonLabel &&
+          (mode === "resolve" || breach.kind === "response"),
+      );
+      // Nach der ersten Antwort: nichts offen (oder keine Berechtigung) →
+      // gar nicht erst nachfragen.
+      if (mode === "response" && (!result.canRecord || open.length === 0)) {
+        onCancel();
+        return;
+      }
+      setBreaches(open);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // onCancel stammt aus dem Bildschirm und ändert sich bei jedem Rendern.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, tenantId, ticketId, mode]);
 
   async function save() {
     const message = validateSlaBreachReason(code, note);
@@ -59,6 +100,7 @@ export function SlaBreachReasonSheet({
         ticketId,
         reasonCode: code,
         note,
+        ...(mode === "response" ? { kinds: ["response" as const] } : {}),
       });
       onSaved();
     } catch (nextError) {
@@ -86,16 +128,52 @@ export function SlaBreachReasonSheet({
           onPress={busy ? undefined : onCancel}
           style={styles.backdrop}
         />
-        <View accessibilityViewIsModal style={styles.card}>
+        <ScrollView
+          accessibilityViewIsModal
+          bounces={false}
+          contentContainerStyle={styles.card}
+          keyboardShouldPersistTaps="handled"
+          style={styles.scroll}
+        >
           <View style={styles.icon}>
             <Ionicons color={colors.warning} name="alarm-outline" size={22} />
           </View>
-          <Text style={styles.title}>Ursache der SLA-Verletzung</Text>
+          <Text style={styles.title}>
+            {mode === "response"
+              ? "Die Erstreaktion war verspätet"
+              : "Ursache der SLA-Verletzung"}
+          </Text>
+          {breaches && breaches.length > 0 ? (
+            breaches.map((breach) => (
+              <View key={breach.kind} style={styles.breach}>
+                <Text style={styles.breachTitle}>
+                  {breach.kind === "response" ? "Erstreaktion" : "Lösungsziel"}{" "}
+                  verletzt
+                  {breach.dueAt
+                    ? ` · fällig ${formatSlaDate(Date.parse(breach.dueAt))}`
+                    : ""}
+                </Text>
+                {breach.facts.map((fact) => (
+                  <View key={fact} style={styles.fact}>
+                    <Text style={styles.factBullet}>•</Text>
+                    <Text style={styles.factText}>{fact}</Text>
+                  </View>
+                ))}
+              </View>
+            ))
+          ) : breaches === null ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : null}
           <Text style={styles.text}>
-            {tn(
-              `Bei diesem Ticket wurde ein SLA-Ziel verletzt. Wähle den Hauptgrund, dann wird das Ticket auf «${statusLabel}» gesetzt. Die Angabe fliesst in die Teamauswertung ein.`,
-              `Bei diesem Ticket wurde ein SLA-Ziel verletzt. Wählen Sie den Hauptgrund, dann wird das Ticket auf «${statusLabel}» gesetzt. Die Angabe fliesst in die Teamauswertung ein.`,
-            )}
+            {mode === "response"
+              ? tn(
+                  "Was war der Hauptgrund? Die Antwort ist bereits gesendet. Die Angabe fliesst in die Teamauswertung ein; mit «Später» wird spätestens beim Lösen danach gefragt.",
+                  "Was war der Hauptgrund? Die Antwort ist bereits gesendet. Die Angabe fliesst in die Teamauswertung ein; mit «Später» wird spätestens beim Lösen danach gefragt.",
+                )
+              : tn(
+                  `Wähle den Hauptgrund, dann wird das Ticket auf «${statusLabel}» gesetzt. Die Angabe fliesst in die Teamauswertung ein.`,
+                  `Wählen Sie den Hauptgrund, dann wird das Ticket auf «${statusLabel}» gesetzt. Die Angabe fliesst in die Teamauswertung ein.`,
+                )}
           </Text>
           <View accessibilityRole="radiogroup" style={styles.options}>
             {SLA_BREACH_REASON_OPTIONS.map((option) => {
@@ -147,7 +225,11 @@ export function SlaBreachReasonSheet({
             style={[styles.primary, (busy || !code) && styles.disabled]}
           >
             <Text style={styles.primaryText}>
-              {busy ? "Wird gespeichert …" : `Speichern und «${statusLabel}»`}
+              {busy
+                ? "Wird gespeichert …"
+                : mode === "response"
+                  ? "Ursache speichern"
+                  : `Speichern und «${statusLabel}»`}
             </Text>
           </Pressable>
           <Pressable
@@ -156,9 +238,11 @@ export function SlaBreachReasonSheet({
             onPress={onCancel}
             style={styles.cancel}
           >
-            <Text style={styles.cancelText}>Abbrechen</Text>
+            <Text style={styles.cancelText}>
+              {mode === "response" ? "Später" : "Abbrechen"}
+            </Text>
           </Pressable>
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -178,9 +262,7 @@ const useStyles = makeThemedStyles((c) => ({
     backgroundColor: c.surface,
     borderRadius: 24,
     gap: 12,
-    maxWidth: 440,
     padding: 22,
-    width: "100%",
   },
   icon: {
     alignItems: "center",
@@ -190,7 +272,18 @@ const useStyles = makeThemedStyles((c) => ({
     justifyContent: "center",
     width: 44,
   },
+  scroll: { flexGrow: 0, maxHeight: "90%", maxWidth: 440, width: "100%" },
   title: { color: c.foreground, fontSize: 21, fontWeight: "900" },
+  breach: {
+    backgroundColor: c.errorSoft,
+    borderRadius: 14,
+    gap: 4,
+    padding: 12,
+  },
+  breachTitle: { color: c.error, fontSize: 14, fontWeight: "900" },
+  fact: { flexDirection: "row", gap: 6 },
+  factBullet: { color: c.foreground, fontSize: 13, lineHeight: 19 },
+  factText: { color: c.foreground, flex: 1, fontSize: 13, lineHeight: 19 },
   text: { color: c.muted, fontSize: 14, lineHeight: 21 },
   options: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   option: {

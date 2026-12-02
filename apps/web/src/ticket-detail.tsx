@@ -460,7 +460,20 @@ type TicketRecord = {
   requester_id?: string;
   affected_user_id?: string | null;
   resolved_at?: string | null;
+  /** SLA der Erstreaktion (vom Server berechnet). */
+  response_due_at?: string | null;
+  first_responded_at?: string | null;
 };
+
+/**
+ * Erstreaktion bereits verpasst und noch keine Antwort: nach der ersten
+ * Antwort bzw. der Übernahme wird nach der Ursache gefragt.
+ */
+function firstResponseOverdue(ticket: TicketRecord): boolean {
+  if (ticket.first_responded_at) return false;
+  const due = ticket.response_due_at ? Date.parse(ticket.response_due_at) : NaN;
+  return Number.isFinite(due) && due < Date.now();
+}
 
 type TicketComment = {
   id: string;
@@ -4244,6 +4257,9 @@ export function TicketDetail({
   const [pendingCloseConfirmation, setPendingCloseConfirmation] =
     useState<PendingCloseConfirmation | null>(null);
   const [solutionPromptOpen, setSolutionPromptOpen] = useState(false);
+  // Nach der verspäteten ersten Antwort bzw. Übernahme: Ursache abfragen.
+  const [responseReasonPrompt, setResponseReasonPrompt] = useState(false);
+  const [slaReasonRefresh, setSlaReasonRefresh] = useState(0);
   const [priorityKey, setPriorityKey] = useState("");
   // Der gewählte Status wird sofort angezeigt, bis die Ansicht neu geladen ist.
   const [optimisticStatusKey, setOptimisticStatusKey] = useState<string | null>(
@@ -6574,6 +6590,14 @@ export function TicketDetail({
           ticketId,
           assignedAgentId: change.assignedAgentId ?? null,
         });
+        // Übernahme nach abgelaufener Frist: gleich nach der Ursache fragen.
+        if (
+          change.assignedAgentId &&
+          change.assignedAgentId === currentUserId &&
+          firstResponseOverdue(detail.ticket)
+        ) {
+          setResponseReasonPrompt(true);
+        }
       }
       onChanged();
       // Gespeichert: die Auswahl sofort wieder freigeben, die Ansicht lädt im
@@ -6982,6 +7006,14 @@ export function TicketDetail({
           : {}),
       });
       commentSaved = true;
+      if (
+        commentVisibility === "external" &&
+        !resolveAfter &&
+        detail &&
+        firstResponseOverdue(detail.ticket)
+      ) {
+        setResponseReasonPrompt(true);
+      }
       if (commentVisibility === "external" && copyRecipients.length > 0) {
         const copies = asRecord(asRecord(sendResult)?.data);
         setCopyRecipients([]);
@@ -8871,9 +8903,21 @@ export function TicketDetail({
                 </div>
               </div>
             )}
+            {!requesterView && responseReasonPrompt ? (
+              <TicketSlaBreachReason
+                kinds={["response"]}
+                onDone={() => {
+                  setResponseReasonPrompt(false);
+                  setSlaReasonRefresh((value) => value + 1);
+                }}
+                tenantId={tenantId}
+                ticketId={ticketId}
+                variant="dialog"
+              />
+            ) : null}
             {!requesterView && !pendingCloseConfirmation && (
               <TicketSlaBreachReason
-                refreshKey={`${detail.ticket.status_id}:${detail.ticket.resolved_at ?? ""}`}
+                refreshKey={`${detail.ticket.status_id}:${detail.ticket.resolved_at ?? ""}:${slaReasonRefresh}`}
                 tenantId={tenantId}
                 ticketId={ticketId}
               />

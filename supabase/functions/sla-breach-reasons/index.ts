@@ -8,6 +8,11 @@ import {
   type SlaBreachKind,
   type SlaBreachReasonCode,
 } from "../_shared/sla-breach-causes.ts";
+import {
+  breachFacts,
+  factsActorIds,
+  type FactsEvent,
+} from "../_shared/sla-breach-facts.ts";
 
 /**
  * Causes of SLA breaches per ticket. Agents who may work tickets in the
@@ -25,13 +30,13 @@ const MAX_REQUEST_BYTES = 8 * 1024;
 type Action =
   | { type: "list"; tenantId: string; ticketId: string }
   | {
-    type: "record";
-    tenantId: string;
-    ticketId: string;
-    kinds: SlaBreachKind[] | null;
-    reasonCode: SlaBreachReasonCode;
-    note: string | null;
-  };
+      type: "record";
+      tenantId: string;
+      ticketId: string;
+      kinds: SlaBreachKind[] | null;
+      reasonCode: SlaBreachReasonCode;
+      note: string | null;
+    };
 
 export function parseAction(value: unknown): Action | null {
   if (!isRecord(value) || !isUuid(value.tenantId) || !isUuid(value.ticketId)) {
@@ -46,22 +51,25 @@ export function parseAction(value: unknown): Action | null {
   let kinds: SlaBreachKind[] | null = null;
   if (value.kinds !== undefined && value.kinds !== null) {
     if (
-      !Array.isArray(value.kinds) || value.kinds.length === 0 ||
+      !Array.isArray(value.kinds) ||
+      value.kinds.length === 0 ||
       !value.kinds.every((kind) => kind === "response" || kind === "resolution")
     ) {
       return null;
     }
     kinds = [...new Set(value.kinds as SlaBreachKind[])];
   }
-  if (
-    !(value.note === undefined || value.note === null ||
-      typeof value.note === "string")
-  ) {
+  if (!(
+    value.note === undefined ||
+    value.note === null ||
+    typeof value.note === "string"
+  )) {
     return null;
   }
-  const note = typeof value.note === "string"
-    ? value.note.replace(/\s+/g, " ").trim()
-    : "";
+  const note =
+    typeof value.note === "string"
+      ? value.note.replace(/\s+/g, " ").trim()
+      : "";
   if ([...note].length > SLA_BREACH_NOTE_MAX || note.includes("\u0000")) {
     return null;
   }
@@ -76,8 +84,17 @@ export function parseAction(value: unknown): Action | null {
   };
 }
 
-function errorResponse(request: Request, status: number, code: string, message?: string) {
-  return json(request, { error: message ? { code, message } : { code } }, status);
+function errorResponse(
+  request: Request,
+  status: number,
+  code: string,
+  message?: string,
+) {
+  return json(
+    request,
+    { error: message ? { code, message } : { code } },
+    status,
+  );
 }
 
 async function loadBreaches(admin: Client, ticket: Row) {
@@ -129,16 +146,66 @@ async function loadBreaches(admin: Client, ticket: Row) {
       dueAt: breach.dueAt,
       reason: reason
         ? {
-          code: reason.reason_code,
-          label: SLA_BREACH_REASON_LABELS[reason.reason_code as SlaBreachReasonCode] ??
-            String(reason.reason_code),
-          note: reason.note ?? null,
-          recordedAt: reason.recorded_at,
-          recordedByName: names.get(reason.recorded_by as string) ?? null,
-        }
+            code: reason.reason_code,
+            label:
+              SLA_BREACH_REASON_LABELS[
+                reason.reason_code as SlaBreachReasonCode
+              ] ?? String(reason.reason_code),
+            note: reason.note ?? null,
+            recordedAt: reason.recorded_at,
+            recordedByName: names.get(reason.recorded_by as string) ?? null,
+          }
         : null,
     };
   });
+}
+
+/**
+ * Ergänzt jede Verletzung um die Erklärung aus dem Ticketverlauf («wo» und
+ * «weshalb»). Fehlt der Verlauf, bleibt die Liste ohne Erklärung.
+ */
+async function withFacts(
+  admin: Client,
+  ticket: Row,
+  breaches: { kind: SlaBreachKind; dueAt: string }[],
+) {
+  if (breaches.length === 0) return breaches;
+  const { data, error } = await admin
+    .from("ticket_events")
+    .select("event_type, actor_id, created_at, payload")
+    .eq("ticket_id", ticket.id)
+    .order("created_at")
+    .limit(500);
+  if (error) return breaches;
+  const events: FactsEvent[] = ((data ?? []) as Row[]).map((row) => ({
+    eventType: String(row.event_type),
+    actorId: isUuid(row.actor_id) ? (row.actor_id as string) : null,
+    createdAt: String(row.created_at),
+    payload: isRecord(row.payload) ? row.payload : null,
+  }));
+  const ids = factsActorIds(events);
+  const names = new Map<string, string>();
+  if (ids.length) {
+    const profiles = await admin
+      .from("user_profiles")
+      .select("id, display_name")
+      .in("id", ids);
+    for (const row of (profiles.data ?? []) as Row[]) {
+      if (typeof row.display_name === "string" && row.display_name.trim()) {
+        names.set(row.id as string, row.display_name.trim());
+      }
+    }
+  }
+  const times = {
+    createdAt: (ticket.created_at as string | null) ?? null,
+    firstRespondedAt: (ticket.first_responded_at as string | null) ?? null,
+    resolvedAt: (ticket.resolved_at as string | null) ?? null,
+    closedAt: (ticket.closed_at as string | null) ?? null,
+  };
+  return breaches.map((breach) => ({
+    ...breach,
+    ...breachFacts(breach.kind, breach.dueAt, times, events, names),
+  }));
 }
 
 const handler = withSupabase(
@@ -150,7 +217,10 @@ const handler = withSupabase(
     const actorId = context.userClaims?.id;
     if (!isUuid(actorId)) return errorResponse(request, 401, "unauthorized");
     const text = await request.text().catch(() => null);
-    if (text === null || new TextEncoder().encode(text).length > MAX_REQUEST_BYTES) {
+    if (
+      text === null ||
+      new TextEncoder().encode(text).length > MAX_REQUEST_BYTES
+    ) {
       return errorResponse(request, 413, "payload_too_large");
     }
     let body: unknown = null;
@@ -161,7 +231,12 @@ const handler = withSupabase(
     }
     const action = parseAction(body);
     if (!action) {
-      return errorResponse(request, 422, "invalid_request", "Die Anfrage ist ungültig.");
+      return errorResponse(
+        request,
+        422,
+        "invalid_request",
+        "Die Anfrage ist ungültig.",
+      );
     }
     const admin = context.supabaseAdmin;
 
@@ -170,7 +245,7 @@ const handler = withSupabase(
       context.supabase
         .from("tickets")
         .select(
-          "id, tenant_id, ticket_number, department_id, response_due_at, first_responded_at, resolution_due_at, resolved_at, closed_at, sla_paused_at",
+          "id, tenant_id, ticket_number, department_id, created_at, response_due_at, first_responded_at, resolution_due_at, resolved_at, closed_at, sla_paused_at",
         )
         .eq("tenant_id", action.tenantId)
         .eq("id", action.ticketId)
@@ -179,7 +254,8 @@ const handler = withSupabase(
         p_tenant_id: action.tenantId,
       }),
     ]);
-    if (ticketResult.error) return errorResponse(request, 503, "ticket_lookup_failed");
+    if (ticketResult.error)
+      return errorResponse(request, 503, "ticket_lookup_failed");
     const ticket = ticketResult.data as Row | null;
     if (!ticket) return errorResponse(request, 403, "ticket_access_denied");
     const canRecord = !staffCheck.error && staffCheck.data === true;
@@ -199,11 +275,14 @@ const handler = withSupabase(
     const breaches = await loadBreaches(admin, ticket);
     if (!breaches) return errorResponse(request, 503, "database_failure");
     if (action.type === "list") {
-      return json(request, { data: { breaches, canRecord } });
+      return json(request, {
+        data: { breaches: await withFacts(admin, ticket, breaches), canRecord },
+      });
     }
 
     const breachedKinds = new Set(breaches.map((breach) => breach.kind));
-    const targetKinds = action.kinds ??
+    const targetKinds =
+      action.kinds ??
       breaches.filter((breach) => !breach.reason).map((breach) => breach.kind);
     if (
       targetKinds.length === 0 ||
@@ -252,7 +331,12 @@ const handler = withSupabase(
       },
     });
     const updated = await loadBreaches(admin, ticket);
-    return json(request, { data: { breaches: updated ?? [], canRecord } });
+    return json(request, {
+      data: {
+        breaches: await withFacts(admin, ticket, updated ?? []),
+        canRecord,
+      },
+    });
   },
 );
 

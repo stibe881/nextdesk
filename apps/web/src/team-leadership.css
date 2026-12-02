@@ -573,7 +573,9 @@
 .skill-matrix thead th:first-child,
 .skill-matrix tbody th {
   background: var(--surface);
-  box-shadow: 1px 0 0 var(--border), 6px 0 8px -6px rgb(15 23 42 / 18%);
+  box-shadow:
+    1px 0 0 var(--border),
+    6px 0 8px -6px rgb(15 23 42 / 18%);
   left: 0;
   min-width: 180px;
   position: sticky;
@@ -623,4 +625,32 @@
 }
 .skill-matrix thead th:first-child {
   vertical-align: bottom;
+}
+
+/* Verletzungen ohne Ursache: zum Nachtragen durch die Teamleitung. */
+.sla-causes__missing-list summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.sla-causes__missing-list ul {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.sla-causes__missing-list li {
+  display: grid;
+  gap: 1px;
+  font-size: 0.82rem;
+}
+.sla-causes__missing-list li > .text-button {
+  justify-self: start;
+  font-variant-numeric: tabular-nums;
+}
+.sla-causes__missing-subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
