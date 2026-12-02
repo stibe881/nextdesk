@@ -1496,9 +1496,14 @@ export function Inventory({
         if (error) throw error;
         const receipt = parseMutationReceipt(data);
         if (!receipt) {
-          throw new Error(
-            "Die Lagerantwort hat keinen bestätigten Vorgang enthalten.",
+          // Der Server hat erfolgreich geantwortet: Liste trotzdem neu laden,
+          // damit niemand die Buchung wiederholt und doppelt bucht.
+          await load();
+          setMessageKind("error");
+          setMessage(
+            "Die Aktion wurde ausgeführt, die Bestätigung war aber unvollständig. Bitte den Bestand prüfen und die Aktion nicht wiederholen.",
           );
+          return null;
         }
 
         const refreshed = await load();
