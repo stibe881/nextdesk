@@ -1,4 +1,5 @@
 import {
+  areaLabel,
   corsHeaders,
   createItemDepartment,
   inspectInventoryItemImage,
@@ -77,19 +78,31 @@ const permissions = {
   canIssue: false,
 };
 
-Deno.test("manual issue needs inventory.issue, reservation issue stays with inventory.move", () => {
-  assertEquals(movementPermission({ movementType: "issue" }), "inventory.issue");
-  assertEquals(
-    movementPermission({ movementType: "issue", reservationId: "r" }),
-    "inventory.move",
-  );
-  assertEquals(movementPermission({ movementType: "receipt" }), "inventory.move");
-  assertEquals(movementPermission({ movementType: "transfer" }), "inventory.move");
-  assertEquals(
-    movementPermission({ movementType: "adjustment_out" }),
-    "inventory.adjust",
-  );
-});
+Deno.test(
+  "manual issue needs inventory.issue, reservation issue stays with inventory.move",
+  () => {
+    assertEquals(
+      movementPermission({ movementType: "issue" }),
+      "inventory.issue",
+    );
+    assertEquals(
+      movementPermission({ movementType: "issue", reservationId: "r" }),
+      "inventory.move",
+    );
+    assertEquals(
+      movementPermission({ movementType: "receipt" }),
+      "inventory.move",
+    );
+    assertEquals(
+      movementPermission({ movementType: "transfer" }),
+      "inventory.move",
+    );
+    assertEquals(
+      movementPermission({ movementType: "adjustment_out" }),
+      "inventory.adjust",
+    );
+  },
+);
 
 Deno.test(
   "inventory uses only the real migration 0068 mutation RPC names",
@@ -1145,6 +1158,7 @@ Deno.test(
       "name",
       "physicalQuantity",
       "reservedQuantity",
+      "stock",
       "targetQuantity",
       "trackingMode",
       "unit",
@@ -1196,6 +1210,15 @@ Deno.test(
           minQuantity: 5,
           targetQuantity: 12,
           locationName: "Hauptlager",
+          stock: [
+            {
+              locationId: LOCATION_ID,
+              label: "Hauptlager",
+              physicalQuantity: 4,
+              availableQuantity: 3,
+              locationIds: [LOCATION_ID],
+            },
+          ],
           active: true,
           loanItem: false,
           departmentId: null,
@@ -1238,6 +1261,15 @@ Deno.test(
           minQuantity: 5,
           targetQuantity: 12,
           locationName: "Hauptlager",
+          stock: [
+            {
+              locationId: LOCATION_ID,
+              label: "Hauptlager",
+              physicalQuantity: 4,
+              availableQuantity: 3,
+              locationIds: [LOCATION_ID],
+            },
+          ],
           active: true,
           loanItem: false,
           departmentId: null,
@@ -1691,35 +1723,38 @@ Deno.test(
   },
 );
 
-Deno.test("item RPC parameters keep optional fields as null when not sent", () => {
-  const params = upsertItemRpcParameters(
-    TENANT_ID,
-    TENANT_ID,
-    REQUEST_ID,
-    null,
-    {
-      articleNumber: "1105050",
-      name: "Presenter",
-      category: "Presenter",
-      unit: "stk",
-      trackingMode: "quantity",
-      minimumStock: 3,
-      targetStock: 3,
-      // Not sent by the create form: undefined, which JSON would drop.
-      manufacturer: undefined,
-      model: undefined,
-      supplier: undefined,
-      privateNote: undefined,
-      active: true,
-    } as unknown as Parameters<typeof upsertItemRpcParameters>[4],
-  );
-  // PostgREST needs every parameter without a default to be present.
-  const body = JSON.parse(JSON.stringify(params));
-  for (const key of ["p_manufacturer", "p_model", "p_supplier", "p_note"]) {
-    assertEquals(key in body, true, key);
-    assertEquals(body[key], null, key);
-  }
-});
+Deno.test(
+  "item RPC parameters keep optional fields as null when not sent",
+  () => {
+    const params = upsertItemRpcParameters(
+      TENANT_ID,
+      TENANT_ID,
+      REQUEST_ID,
+      null,
+      {
+        articleNumber: "1105050",
+        name: "Presenter",
+        category: "Presenter",
+        unit: "stk",
+        trackingMode: "quantity",
+        minimumStock: 3,
+        targetStock: 3,
+        // Not sent by the create form: undefined, which JSON would drop.
+        manufacturer: undefined,
+        model: undefined,
+        supplier: undefined,
+        privateNote: undefined,
+        active: true,
+      } as unknown as Parameters<typeof upsertItemRpcParameters>[4],
+    );
+    // PostgREST needs every parameter without a default to be present.
+    const body = JSON.parse(JSON.stringify(params));
+    for (const key of ["p_manufacturer", "p_model", "p_supplier", "p_note"]) {
+      assertEquals(key in body, true, key);
+      assertEquals(body[key], null, key);
+    }
+  },
+);
 
 Deno.test("cancelCount is parsed strictly", () => {
   const tenantId = "11111111-1111-4111-8111-111111111111";
@@ -1797,193 +1832,38 @@ Deno.test(
   },
 );
 
-Deno.test("location codes may contain dots and are stored in lower case", () => {
-  const parsedCode = (code: string) => {
-    const action = parseAction({
-      type: "manageLocation",
-      tenantId: TENANT_ID,
-      operation: "create",
-      values: { code, note: "Wandschrank ICT" },
-      clientRequestId: REQUEST_ID,
-    });
-    return action && action.type === "manageLocation" &&
+Deno.test(
+  "location codes may contain dots and are stored in lower case",
+  () => {
+    const parsedCode = (code: string) => {
+      const action = parseAction({
+        type: "manageLocation",
+        tenantId: TENANT_ID,
+        operation: "create",
+        values: { code, note: "Wandschrank ICT" },
+        clientRequestId: REQUEST_ID,
+      });
+      return action &&
+        action.type === "manageLocation" &&
         action.operation === "create"
-      ? action.values.code
-      : null;
-  };
-  assertEquals(parsedCode("WSICT.01.01"), "wsict.01.01");
-  assertEquals(parsedCode("G10.2.1"), "g10.2.1");
-  assertEquals(parsedCode("h-01"), "h-01");
-  // Still rejected: leading dot, spaces, other characters.
-  for (const code of [".abc", "a b", "a/b", "ä1", "a,b", ""]) {
-    assertEquals(parsedCode(code), null);
-  }
-});
+        ? action.values.code
+        : null;
+    };
+    assertEquals(parsedCode("WSICT.01.01"), "wsict.01.01");
+    assertEquals(parsedCode("G10.2.1"), "g10.2.1");
+    assertEquals(parsedCode("h-01"), "h-01");
+    // Still rejected: leading dot, spaces, other characters.
+    for (const code of [".abc", "a b", "a/b", "ä1", "a,b", ""]) {
+      assertEquals(parsedCode(code), null);
+    }
+  },
+);
 
-Deno.test("workspace: a place may only point to a warehouse of the same workspace", () => {
-  const base = {
-    items: [],
-    balances: [],
-    events: [],
-    eventLines: [],
-    primaryImages: [],
-    recentEventsHasMore: false,
-    openReservationCount: 0,
-    activeCountSessionCount: 0,
-    departments: [],
-  };
-  const location = {
-    id: LOCATION_ID,
-    name: "Hauptlager",
-    code: "h-01",
-    active: true,
-    warehouse_id: WAREHOUSE_ID,
-  };
-  // No warehouse rows for the referenced id: the whole response is refused.
-  assertEquals(
-    toWorkspaceContract(
-      { ...base, locations: [location], warehouses: [] },
-      permissions,
-    ),
-    null,
-  );
-  // Places without a warehouse (or an old server without the column) are fine.
-  const without = toWorkspaceContract(
-    {
-      ...base,
-      locations: [{ ...location, warehouse_id: undefined }],
-      warehouses: [],
-    },
-    permissions,
-  );
-  assertEquals(without?.locations[0]?.warehouseId, null);
-});
-
-Deno.test("manageWarehouse and the warehouse of a place are parsed strictly", () => {
-  const base = { type: "manageWarehouse", tenantId: TENANT_ID };
-  const created = parseAction({
-    ...base,
-    operation: "create",
-    values: { name: " Lager Bern ", site: "Bern, Hauptstrasse 1" },
-    clientRequestId: REQUEST_ID,
-  });
-  assertEquals(
-    created &&
-      created.type === "manageWarehouse" &&
-      created.values?.name === "Lager Bern" &&
-      created.values?.site === "Bern, Hauptstrasse 1",
-    true,
-  );
-  // An empty site clears it; a warehouse needs a name; unknown keys are refused.
-  const cleared = parseAction({
-    ...base,
-    operation: "update",
-    warehouseId: WAREHOUSE_ID,
-    values: { site: "" },
-  });
-  assertEquals(
-    cleared && cleared.type === "manageWarehouse" && cleared.values?.site,
-    null,
-  );
-  assertEquals(
-    parseAction({ ...base, operation: "create", values: { site: "Bern" } }),
-    null,
-  );
-  assertEquals(
-    parseAction({
-      ...base,
-      operation: "create",
-      values: { name: "X", tenantId: TENANT_ID },
-    }),
-    null,
-  );
-  assertEquals(
-    parseAction({ ...base, operation: "update", values: { name: "X" } }),
-    null,
-  );
-  assertEquals(
-    parseAction({ ...base, operation: "archive", warehouseId: "nope" }),
-    null,
-  );
-  const archived = parseAction({
-    ...base,
-    operation: "archive",
-    warehouseId: WAREHOUSE_ID.toUpperCase(),
-  });
-  assertEquals(
-    archived && archived.type === "manageWarehouse" && archived.warehouseId,
-    WAREHOUSE_ID,
-  );
-
-  // A place: the warehouse is a uuid or null (remove), nothing else.
-  const place = (warehouseId: unknown) =>
-    parseAction({
-      type: "manageLocation",
-      tenantId: TENANT_ID,
-      operation: "create",
-      values: { code: "g10.2.1", warehouseId },
-      clientRequestId: REQUEST_ID,
-    });
-  const inWarehouse = place(WAREHOUSE_ID);
-  assertEquals(
-    inWarehouse &&
-      inWarehouse.type === "manageLocation" &&
-      inWarehouse.values?.warehouseId,
-    WAREHOUSE_ID,
-  );
-  const removed = place(null);
-  assertEquals(
-    removed &&
-      removed.type === "manageLocation" &&
-      removed.values?.warehouseId === null,
-    true,
-  );
-  assertEquals(place("not-a-uuid"), null);
-  assertEquals(place(7), null);
-});
-
-Deno.test("location: the code is the location, the former designation is an optional remark", () => {
-  const parsed = (values: Record<string, unknown>) => {
-    const action = parseAction({
-      type: "manageLocation",
-      tenantId: TENANT_ID,
-      operation: "create",
-      values,
-      clientRequestId: REQUEST_ID,
-    });
-    return action && action.type === "manageLocation" ? action.values : null;
-  };
-  // The display name follows the code as typed; the stored code is lower case.
-  const created = parsed({ code: "WSICT.01.02", note: "Wandschrank im Flur" });
-  assertEquals(created?.code, "wsict.01.02");
-  assertEquals(created?.label, "WSICT.01.02");
-  assertEquals(created?.note, "Wandschrank im Flur");
-  // The remark is optional and can be cleared; it needs no text.
-  assertEquals(parsed({ code: "a1" })?.note, undefined);
-  assertEquals(parsed({ code: "a1", note: "" })?.note, null);
-  assertEquals(parsed({ code: "a1", note: null })?.note, null);
-  // The old «name» key no longer exists, and a remark is limited to 500 chars.
-  assertEquals(parsed({ code: "a1", name: "Hauptlager" }), null);
-  assertEquals(parsed({ code: "a1", note: "x".repeat(501) }), null);
-  assertEquals(parsed({ note: "nur Bemerkung" }), null);
-});
-
-Deno.test("workspace: an article without a minimum (0) is never low on stock", () => {
-  const item = (id: string, minimum: string) => ({
-    id,
-    name: `Artikel ${id}`,
-    article_number: `a-${id}`,
-    unit: "each",
-    tracking_mode: "quantity",
-    minimum_quantity: minimum,
-    target_quantity: minimum,
-    active: true,
-  });
-  const ITEM_B = "00000000-0000-4000-8000-0000000000b1";
-  const workspace = toWorkspaceContract(
-    {
-      items: [item(ITEM_ID, "5.000"), item(ITEM_B, "0.000")],
-      locations: [],
+Deno.test(
+  "workspace: a place may only point to a warehouse of the same workspace",
+  () => {
+    const base = {
+      items: [],
       balances: [],
       events: [],
       eventLines: [],
@@ -1992,14 +1872,296 @@ Deno.test("workspace: an article without a minimum (0) is never low on stock", (
       openReservationCount: 0,
       activeCountSessionCount: 0,
       departments: [],
-    },
-    permissions,
-  );
-  assert(workspace !== null, "workspace must map");
-  // No stock at all: only the article with a minimum counts as low.
-  assertEquals(
-    workspace.lowStockItems.map((entry) => entry.id),
-    [ITEM_ID],
-  );
-  assertEquals(workspace.summary.criticalItemCount, 1);
+    };
+    const location = {
+      id: LOCATION_ID,
+      name: "Hauptlager",
+      code: "h-01",
+      active: true,
+      warehouse_id: WAREHOUSE_ID,
+    };
+    // No warehouse rows for the referenced id: the whole response is refused.
+    assertEquals(
+      toWorkspaceContract(
+        { ...base, locations: [location], warehouses: [] },
+        permissions,
+      ),
+      null,
+    );
+    // Places without a warehouse (or an old server without the column) are fine.
+    const without = toWorkspaceContract(
+      {
+        ...base,
+        locations: [{ ...location, warehouse_id: undefined }],
+        warehouses: [],
+      },
+      permissions,
+    );
+    assertEquals(without?.locations[0]?.warehouseId, null);
+  },
+);
+
+Deno.test(
+  "manageWarehouse and the warehouse of a place are parsed strictly",
+  () => {
+    const base = { type: "manageWarehouse", tenantId: TENANT_ID };
+    const created = parseAction({
+      ...base,
+      operation: "create",
+      values: { name: " Lager Bern ", site: "Bern, Hauptstrasse 1" },
+      clientRequestId: REQUEST_ID,
+    });
+    assertEquals(
+      created &&
+        created.type === "manageWarehouse" &&
+        created.values?.name === "Lager Bern" &&
+        created.values?.site === "Bern, Hauptstrasse 1",
+      true,
+    );
+    // An empty site clears it; a warehouse needs a name; unknown keys are refused.
+    const cleared = parseAction({
+      ...base,
+      operation: "update",
+      warehouseId: WAREHOUSE_ID,
+      values: { site: "" },
+    });
+    assertEquals(
+      cleared && cleared.type === "manageWarehouse" && cleared.values?.site,
+      null,
+    );
+    assertEquals(
+      parseAction({ ...base, operation: "create", values: { site: "Bern" } }),
+      null,
+    );
+    assertEquals(
+      parseAction({
+        ...base,
+        operation: "create",
+        values: { name: "X", tenantId: TENANT_ID },
+      }),
+      null,
+    );
+    assertEquals(
+      parseAction({ ...base, operation: "update", values: { name: "X" } }),
+      null,
+    );
+    assertEquals(
+      parseAction({ ...base, operation: "archive", warehouseId: "nope" }),
+      null,
+    );
+    const archived = parseAction({
+      ...base,
+      operation: "archive",
+      warehouseId: WAREHOUSE_ID.toUpperCase(),
+    });
+    assertEquals(
+      archived && archived.type === "manageWarehouse" && archived.warehouseId,
+      WAREHOUSE_ID,
+    );
+
+    // A place: the warehouse is a uuid or null (remove), nothing else.
+    const place = (warehouseId: unknown) =>
+      parseAction({
+        type: "manageLocation",
+        tenantId: TENANT_ID,
+        operation: "create",
+        values: { code: "g10.2.1", warehouseId },
+        clientRequestId: REQUEST_ID,
+      });
+    const inWarehouse = place(WAREHOUSE_ID);
+    assertEquals(
+      inWarehouse &&
+        inWarehouse.type === "manageLocation" &&
+        inWarehouse.values?.warehouseId,
+      WAREHOUSE_ID,
+    );
+    const removed = place(null);
+    assertEquals(
+      removed &&
+        removed.type === "manageLocation" &&
+        removed.values?.warehouseId === null,
+      true,
+    );
+    assertEquals(place("not-a-uuid"), null);
+    assertEquals(place(7), null);
+  },
+);
+
+Deno.test(
+  "location: the code is the location, the former designation is an optional remark",
+  () => {
+    const parsed = (values: Record<string, unknown>) => {
+      const action = parseAction({
+        type: "manageLocation",
+        tenantId: TENANT_ID,
+        operation: "create",
+        values,
+        clientRequestId: REQUEST_ID,
+      });
+      return action && action.type === "manageLocation" ? action.values : null;
+    };
+    // The display name follows the code as typed; the stored code is lower case.
+    const created = parsed({
+      code: "WSICT.01.02",
+      note: "Wandschrank im Flur",
+    });
+    assertEquals(created?.code, "wsict.01.02");
+    assertEquals(created?.label, "WSICT.01.02");
+    assertEquals(created?.note, "Wandschrank im Flur");
+    // The remark is optional and can be cleared; it needs no text.
+    assertEquals(parsed({ code: "a1" })?.note, undefined);
+    assertEquals(parsed({ code: "a1", note: "" })?.note, null);
+    assertEquals(parsed({ code: "a1", note: null })?.note, null);
+    // The old «name» key no longer exists, and a remark is limited to 500 chars.
+    assertEquals(parsed({ code: "a1", name: "Hauptlager" }), null);
+    assertEquals(parsed({ code: "a1", note: "x".repeat(501) }), null);
+    assertEquals(parsed({ note: "nur Bemerkung" }), null);
+  },
+);
+
+Deno.test(
+  "workspace: an article without a minimum (0) is never low on stock",
+  () => {
+    const item = (id: string, minimum: string) => ({
+      id,
+      name: `Artikel ${id}`,
+      article_number: `a-${id}`,
+      unit: "each",
+      tracking_mode: "quantity",
+      minimum_quantity: minimum,
+      target_quantity: minimum,
+      active: true,
+    });
+    const ITEM_B = "00000000-0000-4000-8000-0000000000b1";
+    const workspace = toWorkspaceContract(
+      {
+        items: [item(ITEM_ID, "5.000"), item(ITEM_B, "0.000")],
+        locations: [],
+        balances: [],
+        events: [],
+        eventLines: [],
+        primaryImages: [],
+        recentEventsHasMore: false,
+        openReservationCount: 0,
+        activeCountSessionCount: 0,
+        departments: [],
+      },
+      permissions,
+    );
+    assert(workspace !== null, "workspace must map");
+    // No stock at all: only the article with a minimum counts as low.
+    assertEquals(
+      workspace.lowStockItems.map((entry) => entry.id),
+      [ITEM_ID],
+    );
+    assertEquals(workspace.summary.criticalItemCount, 1);
+  },
+);
+
+Deno.test("areaLabel kürzt einen Bereich mit gemeinsamem Präfix", () => {
+  assertEquals(areaLabel("GL01.01.01", "GL01.01.04"), "GL01.01.01–04");
+  assertEquals(areaLabel("A1", "B2"), "A1–B2");
+  assertEquals(areaLabel("GL01", "GL01"), "GL01");
 });
+
+Deno.test(
+  "Bestand auf einem Bereich erscheint als ein Eintrag mit allen Plätzen",
+  () => {
+    const item = "00000000-0000-4000-8000-0000000000c1";
+    const places = [1, 2, 3, 4].map(
+      (n) => `00000000-0000-4000-8000-00000000010${n}`,
+    );
+    const other = "00000000-0000-4000-8000-000000000109";
+    const workspace = toWorkspaceContract(
+      {
+        items: [
+          {
+            id: item,
+            name: "Monitor",
+            article_number: "2015507",
+            unit: "stk",
+            tracking_mode: "quantity",
+            minimum_quantity: 0,
+            target_quantity: 0,
+            active: true,
+            loan_item: false,
+            department_id: null,
+          },
+        ],
+        locations: [
+          ...places.map((id, index) => ({
+            id,
+            name: `GL01.01.0${index + 1}`,
+            code: null,
+            active: true,
+            warehouse_id: null,
+            note: null,
+          })),
+          {
+            id: other,
+            name: "WSICT.01.01",
+            code: null,
+            active: true,
+            warehouse_id: null,
+            note: null,
+          },
+        ],
+        balances: [
+          {
+            item_id: item,
+            location_id: places[0],
+            physical_quantity: 8,
+            reserved_quantity: 1,
+          },
+          {
+            item_id: item,
+            location_id: other,
+            physical_quantity: 2,
+            reserved_quantity: 0,
+          },
+        ],
+        placements: [
+          {
+            itemId: item,
+            anchorLocationId: places[0],
+            slotLocationIds: places,
+          },
+        ],
+        events: [],
+        eventLines: [],
+        primaryImages: [],
+        recentEventsHasMore: false,
+        openReservationCount: 0,
+        activeCountSessionCount: 0,
+        departments: [],
+        warehouses: [],
+      },
+      {
+        canRead: true,
+        canManage: true,
+        canMove: true,
+        canAdjust: false,
+        canCloseCounts: false,
+        canIssue: true,
+      } as never,
+    );
+    const monitor = workspace?.items[0];
+    assertEquals(monitor?.locationName, null);
+    assertEquals(monitor?.stock, [
+      {
+        locationId: places[0],
+        label: "GL01.01.01–04",
+        physicalQuantity: 8,
+        availableQuantity: 7,
+        locationIds: places,
+      },
+      {
+        locationId: other,
+        label: "WSICT.01.01",
+        physicalQuantity: 2,
+        availableQuantity: 2,
+        locationIds: [other],
+      },
+    ]);
+  },
+);

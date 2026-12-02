@@ -144,6 +144,11 @@ export type WorkspaceItem = {
   minQuantity: number;
   targetQuantity: number;
   locationName: string | null;
+  /**
+   * Bestand je Lagerort (nur mit Bestand). Ein Bereich («GL01.01.01–04»)
+   * erscheint als ein Eintrag mit allen belegten Plätzen.
+   */
+  stock: WorkspaceItemStock[];
   active: boolean;
   /** Is handed out and returned (shop offers it as a loan article). */
   loanItem: boolean;
@@ -151,7 +156,53 @@ export type WorkspaceItem = {
   departmentId: string | null;
 };
 
+export type WorkspaceItemStock = {
+  /** Lagerort der Buchung (beim Bereich der erste Platz). */
+  locationId: string;
+  /** «GL01.01.01» oder beim Bereich «GL01.01.01–04». */
+  label: string;
+  physicalQuantity: number;
+  availableQuantity: number;
+  /** Alle belegten Plätze; beim einzelnen Platz nur dieser. */
+  locationIds: string[];
+};
+
 export type WorkspaceDepartment = { id: string; name: string };
+
+/** «GL01.01.01» bis «GL01.01.04» → «GL01.01.01–04» (sonst beide Namen). */
+export function areaLabel(first: string, last: string): string {
+  if (first === last) return first;
+  const a = /^(.*?)(\d+)$/u.exec(first.trim());
+  const b = /^(.*?)(\d+)$/u.exec(last.trim());
+  return a && b && a[1] === b[1]
+    ? `${first.trim()}–${b[2]}`
+    : `${first.trim()}–${last.trim()}`;
+}
+
+type PlacementSeed = {
+  itemId: string;
+  anchorLocationId: string;
+  slotLocationIds: string[];
+};
+
+function placementSeed(value: unknown): PlacementSeed | typeof INVALID {
+  if (!isRecord(value)) return INVALID;
+  const itemId = requiredUuid(value.itemId);
+  const anchorLocationId = requiredUuid(value.anchorLocationId);
+  if (
+    itemId === INVALID ||
+    anchorLocationId === INVALID ||
+    !Array.isArray(value.slotLocationIds)
+  )
+    return INVALID;
+  const slotLocationIds: string[] = [];
+  for (const slot of value.slotLocationIds) {
+    const id = requiredUuid(slot);
+    if (id === INVALID) return INVALID;
+    slotLocationIds.push(id);
+  }
+  return { itemId, anchorLocationId, slotLocationIds };
+}
 
 export type WorkspaceLocation = {
   id: string;
@@ -2047,6 +2098,11 @@ export function toWorkspaceContract(
     MAX_LOCATIONS,
   );
   const balances = safeArray(value.balances, balanceSeed, MAX_BALANCES);
+  const placements = safeArray(
+    value.placements ?? [],
+    placementSeed,
+    MAX_BALANCES,
+  );
   const events = safeArray(value.events, eventSeed, MAX_EVENTS);
   const eventLines = safeArray(
     value.eventLines,
@@ -2075,6 +2131,7 @@ export function toWorkspaceContract(
     items === INVALID ||
     locations === INVALID ||
     balances === INVALID ||
+    placements === INVALID ||
     events === INVALID ||
     eventLines === INVALID ||
     primaryImages === INVALID ||
@@ -2135,8 +2192,47 @@ export function toWorkspaceContract(
     totals.set(balance.itemId, total);
   }
 
+  // Bereiche: Platz der Buchung (Anker) je Artikel → alle belegten Plätze.
+  const areaByAnchor = new Map<string, string[]>();
+  for (const placement of placements) {
+    const slots = placement.slotLocationIds.filter((id) =>
+      locationById.has(id),
+    );
+    if (slots.length > 1) {
+      areaByAnchor.set(
+        `${placement.itemId}:${placement.anchorLocationId}`,
+        slots,
+      );
+    }
+  }
+  const stockByItem = new Map<string, WorkspaceItemStock[]>();
+  for (const balance of balances) {
+    if (balance.physicalQuantity <= 0) continue;
+    const slots = areaByAnchor.get(
+      `${balance.itemId}:${balance.locationId}`,
+    ) ?? [balance.locationId];
+    const names = slots.map((id) => locationById.get(id)?.name ?? "");
+    const entry: WorkspaceItemStock = {
+      locationId: balance.locationId,
+      label: areaLabel(names[0] ?? "", names[names.length - 1] ?? ""),
+      physicalQuantity: balance.physicalQuantity,
+      availableQuantity: balance.physicalQuantity - balance.reservedQuantity,
+      locationIds: slots,
+    };
+    stockByItem.set(balance.itemId, [
+      ...(stockByItem.get(balance.itemId) ?? []),
+      entry,
+    ]);
+  }
+  for (const entries of stockByItem.values()) {
+    entries.sort((left, right) =>
+      left.label.localeCompare(right.label, "de-CH", { numeric: true }),
+    );
+  }
+
   const publicItems: WorkspaceItem[] = items.map((item) => {
     const total = totals.get(item.id);
+    const stock = stockByItem.get(item.id) ?? [];
     const physicalQuantity = total?.physicalQuantity ?? 0;
     const reservedQuantity = total?.reservedQuantity ?? 0;
     const locationId =
@@ -2153,9 +2249,13 @@ export function toWorkspaceContract(
       availableQuantity: physicalQuantity - reservedQuantity,
       minQuantity: item.minQuantity,
       targetQuantity: item.targetQuantity,
-      locationName: locationId
-        ? (locationById.get(locationId)?.name ?? null)
-        : null,
+      locationName:
+        stock.length === 1
+          ? stock[0]!.label
+          : stock.length === 0 && locationId
+            ? (locationById.get(locationId)?.name ?? null)
+            : null,
+      stock,
       active: item.active,
       loanItem: item.loanItem,
       departmentId: item.departmentId,
@@ -2432,6 +2532,8 @@ async function workspace(
     activeCountSessionCount,
     departments,
     warehouses,
+    placementRows,
+    placementSlotRows,
   ] = await Promise.all([
     serviceRows(
       applyDepartmentScope(
@@ -2537,7 +2639,51 @@ async function workspace(
         .order("name", { ascending: true })
         .limit(MAX_LOCATIONS + 1),
     ),
+    // Bereiche (Migration 0368): Buchung auf mehrere Lagerplätze.
+    serviceRows(
+      admin
+        .from("inventory_placements")
+        .select("id,item_id,anchor_location_id")
+        .eq("tenant_id", action.tenantId)
+        .limit(MAX_BALANCES),
+    ),
+    serviceRows(
+      admin
+        .from("inventory_placement_slots")
+        .select("placement_id,location_id,slot_no")
+        .eq("tenant_id", action.tenantId)
+        .order("slot_no", { ascending: true })
+        .limit(MAX_BALANCES * 4),
+    ),
   ]);
+  const slotsByPlacement = new Map<string, string[]>();
+  for (const slot of placementSlotRows) {
+    if (
+      !isRecord(slot) ||
+      !isUuid(slot.placement_id) ||
+      !isUuid(slot.location_id)
+    )
+      continue;
+    const key = slot.placement_id.toLowerCase();
+    slotsByPlacement.set(key, [
+      ...(slotsByPlacement.get(key) ?? []),
+      slot.location_id.toLowerCase(),
+    ]);
+  }
+  const placements = placementRows.flatMap((row) =>
+    isRecord(row) &&
+    isUuid(row.id) &&
+    isUuid(row.item_id) &&
+    isUuid(row.anchor_location_id)
+      ? [
+          {
+            itemId: row.item_id.toLowerCase(),
+            anchorLocationId: row.anchor_location_id.toLowerCase(),
+            slotLocationIds: slotsByPlacement.get(row.id.toLowerCase()) ?? [],
+          },
+        ]
+      : [],
+  );
   if (
     itemCount > MAX_ITEMS ||
     items.length > MAX_ITEMS ||
@@ -2605,6 +2751,9 @@ async function workspace(
       activeCountSessionCount,
       departments,
       warehouses: warehouses.slice(0, MAX_LOCATIONS),
+      placements: placements.filter((placement) =>
+        visibleItemIds.has(placement.itemId),
+      ),
     },
     permissions,
   );

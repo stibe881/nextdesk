@@ -1437,7 +1437,15 @@ Dabei gilt:
 - Nur die letzte Zahl darf sich unterscheiden. G10.2.1 bis G10.2.4 geht, G10.2.1 bis G11.2.4 nicht.
 - Alle Plätze dazwischen müssen als aktive Lagerorte existieren. Fehlt einer, wird nichts gebucht und die fehlenden Plätze werden genannt.
 - Der Bereich gilt als ein Lagerplatz. Solange dort Bestand liegt, kann auf keinem der Plätze etwas anderes gebucht werden, und ein neuer Bereich ist nur auf vollständig freien Plätzen möglich. Sobald der Bestand ausgebucht ist, sind alle Plätze wieder frei.
-- Mehr vom selben Artikel kannst du auf denselben Bereich einbuchen. Ausbuchen und Umlagern wählst du beim ersten Platz des Bereichs (hier G10.2.1).
+- Mehr vom selben Artikel kannst du auf denselben Bereich einbuchen. Beim Ausbuchen wählst du den Bereich (hier «G10.2.1–4»), beim Umlagern den ersten Platz des Bereichs (hier G10.2.1).
+
+Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
+
+### Wie sehe ich, auf welchen Lagerplätzen ein Artikel liegt?
+
+1. Öffne **Lager → Artikel**.
+2. In der Spalte **Lagerort** stehen alle Lagerplätze mit Bestand, jeweils mit der Menge. Ein Bereich erscheint als ein Eintrag, zum Beispiel «G10.2.1–4».
+3. Oder öffne **Lager → Lagerorte** und klappe das Lager auf. Bei jedem Lagerplatz steht, welcher Artikel dort liegt und wie viel, bei einem Bereich zusätzlich «Bereich G10.2.1–4».
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
@@ -1445,8 +1453,9 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
 1. Öffne **Lager → Artikel**. **Ausbuchen** sehen nur Personen mit der Rolle **Lagerverwaltung** (oder dem Recht «Bestände von Hand ausbuchen»).
 2. Klicke beim Artikel auf **Ausbuchen**.
-3. Wähle Menge und Lagerort. Möglich ist höchstens der verfügbare Bestand.
-4. Bestätige die Rückfrage.
+3. Wähle den **Lagerort**. Zur Auswahl stehen nur Lagerplätze und Bereiche, auf denen der Artikel liegt, jeweils mit der verfügbaren Menge.
+4. Gib die Menge ein. Möglich ist höchstens der verfügbare Bestand am gewählten Lagerort.
+5. Bestätige die Rückfrage.
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
@@ -3936,17 +3945,28 @@ Artikel.
 **Einbuchen und ausbuchen:** In der Artikelliste stehen unter dem Namen die
 Knöpfe **Einbuchen** (Wareneingang) und **Ausbuchen**; in der iOS- und
 Android-App tippst du in der Bestandsliste auf einen Artikel. Du wählst die
-Menge und den Lagerort. Ausbuchen fragt vorher nach und ist höchstens bis zum
-verfügbaren Bestand möglich. **Ausbuchen** sehen nur Personen mit der Rolle
+Menge und den Lagerort. Beim Ausbuchen stehen nur die Lagerplätze und Bereiche
+zur Auswahl, auf denen der Artikel liegt, jeweils mit der verfügbaren Menge.
+Ausbuchen fragt vorher nach und ist höchstens bis zum verfügbaren Bestand am
+gewählten Lagerort möglich. **Ausbuchen** sehen nur Personen mit der Rolle
 **Lagerverwaltung** (oder dem Recht «Bestände von Hand ausbuchen»); Ausgaben über
 Reservationen und den Shop bleiben davon unberührt. Seriengeführte Artikel
 buchst du weiterhin unter **Bewegungen**.
+
+![Ausbuchen: Lagerort mit verfügbarer Menge wählen](images/ag-lager-ausbuchen-bereich.jpg)
+
+**Mehrere Lagerplätze:** Liegt ein Artikel auf mehreren Lagerplätzen, listet die
+Spalte **Lagerort** in der Artikelliste alle Plätze mit ihrer Menge auf. Ein
+Bereich (eine Buchung über mehrere Plätze) erscheint als ein Eintrag wie
+«WSICT.01.01–03».
 
 Mit **Löschen** im Formular entfernst du einen Artikel endgültig (auch aus dem
 Shop). Hat er schon Bewegungen oder Reservationen, lässt er sich nicht löschen;
 nextDesk bietet dann an, ihn zu **archivieren**.
 
-Unter **Lagerorte** steht jedes Lager als eigene Karte mit Standort und Anzahl Lagerplätze; darin sind die Lagerplätze als Liste aufgeführt, sortiert nach Code. **Lager erfassen** (oben rechts) legt ein neues Lager an, **Lagerplatz** in der Karte einen neuen Platz in diesem Lager; mit **Mehrere auf einmal** erfasst du eine ganze Liste oder einen Bereich wie «WSICT.03.01» bis «WSICT.03.12» in einem Schritt. **Bestand** zeigt die Artikel an einem Lagerplatz.
+Unter **Lagerorte** steht jedes Lager als eigene Karte mit Standort und Anzahl Lagerplätze; darin sind die Lagerplätze als Liste aufgeführt, sortiert nach Code. **Lager erfassen** (oben rechts) legt ein neues Lager an, **Lagerplatz** in der Karte einen neuen Platz in diesem Lager; mit **Mehrere auf einmal** erfasst du eine ganze Liste oder einen Bereich wie «WSICT.03.01» bis «WSICT.03.12» in einem Schritt. **Bestand** zeigt die Artikel an einem Lagerplatz. Neben jedem Lagerplatz steht zudem, welcher Artikel dort liegt und wie viel; gehört der Platz zu einem Bereich, steht dahinter «Bereich …» – so erkennst du, dass derselbe Bestand auch die anderen Plätze belegt.
+
+![Lagerplätze mit eingelagerten Artikeln und Bereich](images/ag-lagerorte-belegt.jpg)
 
 ![Lager als Karten mit ihren Lagerplätzen](images/ag-lagerorte.jpg)
 

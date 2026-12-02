@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   locationCodeRange,
+  locationOccupants,
   parseInventoryWorkspace,
   parseMutationReceipt,
   parseLocationCodes,
@@ -317,5 +318,43 @@ describe("Quittung einer Lagerbuchung", () => {
     expect(
       parseMutationReceipt({ data: { accepted: true, id, other: 1 } }),
     ).toBeNull();
+  });
+});
+
+describe("Bestand auf mehreren Lagerplätzen", () => {
+  it("zeigt einen Bereich auf allen belegten Plätzen", () => {
+    const occupants = locationOccupants([
+      {
+        active: true,
+        articleNumber: "2015507",
+        availableQuantity: 8,
+        departmentId: null,
+        hasPrimaryImage: false,
+        id: "item",
+        locationName: "GL01.01.01–04",
+        minQuantity: 0,
+        name: "Monitor",
+        physicalQuantity: 8,
+        reservedQuantity: 0,
+        stock: [
+          {
+            locationId: "a",
+            label: "GL01.01.01–04",
+            physicalQuantity: 8,
+            availableQuantity: 8,
+            locationIds: ["a", "b", "c", "d"],
+          },
+        ],
+        targetQuantity: 0,
+        trackingMode: "quantity",
+        unit: "stk",
+      },
+    ]);
+    expect([...occupants.keys()]).toEqual(["a", "b", "c", "d"]);
+    expect(occupants.get("c")?.[0]).toMatchObject({
+      itemName: "Monitor",
+      label: "GL01.01.01–04",
+      area: true,
+    });
   });
 });

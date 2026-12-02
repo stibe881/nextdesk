@@ -813,6 +813,39 @@ SHOTS.push(
     },
   },
   {
+    name: "ag-lagerorte-belegt",
+    persona: "admin",
+    async run(h) {
+      await h.open();
+      await h.nav("Lager");
+      await h.page.getByRole("tab", { name: "Lagerorte", exact: true }).click();
+      await h.waitText("Wandschrank ICT");
+      await h.page
+        .getByText("Wandschrank ICT", { exact: true })
+        .first()
+        .click();
+      await h.waitText("Bereich WSICT.01.01–03");
+      await h.scrollToText("Wandschrank ICT", 120);
+      await h.settle(300);
+    },
+  },
+  {
+    name: "ag-lager-ausbuchen-bereich",
+    persona: "admin",
+    async run(h) {
+      await h.open();
+      await h.nav("Lager");
+      await h.page.getByRole("tab", { name: "Artikel", exact: true }).click();
+      await h.waitText("WSICT.01.01–03");
+      await h.page
+        .getByRole("button", { name: /Ausbuchen/ })
+        .nth(1)
+        .click();
+      await h.waitText("verfügbar");
+      await h.settle(300);
+    },
+  },
+  {
     name: "ag-lagerplaetze-mehrere",
     persona: "admin",
     async run(h) {

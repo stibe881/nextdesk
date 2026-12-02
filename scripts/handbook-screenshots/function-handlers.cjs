@@ -684,6 +684,46 @@ const HANDLERS = {
       note,
       warehouseId,
     });
+    const inventoryItem = (id, name, article, stock) => {
+      const physical = stock.reduce((sum, entry) => sum + entry[2], 0);
+      return {
+        id,
+        name,
+        hasPrimaryImage: false,
+        articleNumber: article,
+        unit: "stk",
+        trackingMode: "quantity",
+        physicalQuantity: physical,
+        reservedQuantity: 0,
+        availableQuantity: physical,
+        minQuantity: 2,
+        targetQuantity: 10,
+        locationName: stock.length === 1 ? stock[0][1] : null,
+        stock: stock.map(([ids, label, quantity]) => ({
+          locationId: ids[0],
+          label,
+          physicalQuantity: quantity,
+          availableQuantity: quantity,
+          locationIds: ids,
+        })),
+        active: true,
+        loanItem: false,
+        departmentId: null,
+      };
+    };
+    // Monitor auf einem Bereich, Maus auf zwei Lagerplätzen.
+    const inventoryDemoItems = [
+      inventoryItem(
+        "item-monitor",
+        "Lenovo Monitor ThinkVision T24-4v",
+        "2015507",
+        [[["loc-1", "loc-2", "loc-3"], "WSICT.01.01–03", 8]],
+      ),
+      inventoryItem("item-maus", "Lenovo Maus Essential USB", "810618", [
+        [["loc-4"], "HL.A.01.1", 12],
+        [["loc-6"], "HL.B.02.1", 5],
+      ]),
+    ];
     const locations = [
       place("loc-1", "WSICT.01.01", "wh-ict", "Oberes Fach, Kabel"),
       place("loc-2", "WSICT.01.02", "wh-ict"),
@@ -707,7 +747,7 @@ const HANDLERS = {
         openReservationCount: 0,
         activeCountSessionCount: 0,
       },
-      items: [],
+      items: inventoryDemoItems,
       locations,
       recentEvents: [],
       recentEventsHasMore: false,

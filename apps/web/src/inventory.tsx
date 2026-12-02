@@ -1,7 +1,9 @@
 import { tn } from "./lib/formality";
 import {
+  createContext,
   type FormEvent,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -92,10 +94,86 @@ export type InventoryItemSummary = {
   name: string;
   physicalQuantity: number;
   reservedQuantity: number;
+  /** Bestand je Lagerort; ein Bereich ist ein Eintrag mit allen Plätzen. */
+  stock: InventoryItemStock[];
   targetQuantity: number;
   trackingMode: TrackingMode;
   unit: string;
 };
+
+export type InventoryItemStock = {
+  /** Lagerort der Buchung (beim Bereich der erste Platz). */
+  locationId: string;
+  /** «GL01.01.01» oder beim Bereich «GL01.01.01–04». */
+  label: string;
+  physicalQuantity: number;
+  availableQuantity: number;
+  /** Alle belegten Plätze. */
+  locationIds: string[];
+};
+
+/** Was an einem Lagerplatz liegt (für die Liste der Lagerorte). */
+type LocationOccupant = {
+  itemName: string;
+  label: string;
+  quantity: string;
+  /** Teil eines Bereichs (mehrere Plätze). */
+  area: boolean;
+};
+
+const LocationOccupantsContext = createContext<
+  ReadonlyMap<string, LocationOccupant[]>
+>(new Map());
+
+/** Lagerplatz → Artikel mit Bestand dort, Bereiche auf allen Plätzen. */
+export function locationOccupants(
+  items: readonly InventoryItemSummary[],
+): Map<string, LocationOccupant[]> {
+  const result = new Map<string, LocationOccupant[]>();
+  for (const item of items) {
+    if (!item.active) continue;
+    for (const entry of item.stock) {
+      for (const locationId of entry.locationIds) {
+        result.set(locationId, [
+          ...(result.get(locationId) ?? []),
+          {
+            itemName: item.name,
+            label: entry.label,
+            quantity: quantity(entry.physicalQuantity, item.unit),
+            area: entry.locationIds.length > 1,
+          },
+        ]);
+      }
+    }
+  }
+  return result;
+}
+
+function parseItemStock(value: unknown): InventoryItemStock[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) return null;
+  const entries: InventoryItemStock[] = [];
+  for (const entry of value) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.locationId !== "string" ||
+      typeof entry.label !== "string" ||
+      typeof entry.physicalQuantity !== "number" ||
+      typeof entry.availableQuantity !== "number" ||
+      !Array.isArray(entry.locationIds) ||
+      !entry.locationIds.every((id) => typeof id === "string")
+    )
+      return null;
+    entries.push({
+      locationId: entry.locationId,
+      label: entry.label,
+      physicalQuantity: entry.physicalQuantity,
+      availableQuantity: entry.availableQuantity,
+      locationIds: entry.locationIds as string[],
+    });
+  }
+  return entries;
+}
 
 /** Lagerort (Lagerplatz): heisst wie sein Code, z. B. «WSICT.01.02». */
 type InventoryLocation = {
@@ -479,12 +557,15 @@ function parseItem(value: unknown): InventoryItemSummary | null {
       "minQuantity",
       "targetQuantity",
       "locationName",
+      "stock",
       "active",
       "loanItem",
       "departmentId",
     ])
   )
     return null;
+  const stock = parseItemStock(value.stock);
+  if (stock === null) return null;
   if (value.loanItem !== undefined && typeof value.loanItem !== "boolean")
     return null;
   if (
@@ -529,6 +610,7 @@ function parseItem(value: unknown): InventoryItemSummary | null {
     name: value.name,
     physicalQuantity,
     reservedQuantity,
+    stock,
     targetQuantity,
     trackingMode: value.trackingMode,
     unit: value.unit,
@@ -1201,6 +1283,9 @@ function quantity(value: number, unit: string): string {
   );
 }
 
+/** Wie quantity(); für Stellen, an denen «quantity» ein Zustand ist. */
+const formatQuantity = quantity;
+
 function dateTime(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
@@ -1473,9 +1558,18 @@ export function Inventory({
         (item) =>
           item.active &&
           (!focusId || item.id === focusId) &&
-          (!focusedLocation || item.locationName === focusedLocation.name),
+          (!focusedLocation ||
+            item.locationName === focusedLocation.name ||
+            item.stock.some((entry) =>
+              entry.locationIds.includes(focusedLocation.id),
+            )),
       ) ?? [],
     [focusId, focusedLocation, workspace],
+  );
+
+  const occupants = useMemo(
+    () => locationOccupants(workspace?.items ?? []),
+    [workspace],
   );
 
   const onChanged = useCallback<InventoryChangedHandler>(
@@ -1532,184 +1626,187 @@ export function Inventory({
   );
 
   return (
-    <section className="inventory" aria-labelledby="inventory-heading">
-      <header className="inventory__header panel">
-        <div>
-          <span className="eyebrow">LAGER</span>
-          <h1 id="inventory-heading">Bestände sicher bewirtschaften</h1>
-          <p>
-            Bestände, Reservationen und Inventuren werden serverseitig geprüft
-            und nachvollziehbar als Bewegungen festgehalten.
-          </p>
-        </div>
-      </header>
+    <LocationOccupantsContext.Provider value={occupants}>
+      <section className="inventory" aria-labelledby="inventory-heading">
+        <header className="inventory__header panel">
+          <div>
+            <span className="eyebrow">LAGER</span>
+            <h1 id="inventory-heading">Bestände sicher bewirtschaften</h1>
+            <p>
+              Bestände, Reservationen und Inventuren werden serverseitig geprüft
+              und nachvollziehbar als Bewegungen festgehalten.
+            </p>
+          </div>
+        </header>
 
-      <nav
-        aria-label="Lagerbereiche"
-        className="section-tabs inventory__section-tabs"
-        role="tablist"
-      >
-        {sectionGroups
-          .map((group) => ({
-            ...group,
-            // Beschaffung und Automatik nur für die Lagerverwaltung.
-            sections: group.sections.filter(
-              (section) =>
-                (section !== "Beschaffung" && section !== "Automatik") ||
-                workspace?.permissions.canManage === true,
-            ),
-          }))
-          .filter((group) => group.sections.length > 0)
-          .map((group) => (
-            <div
-              className="section-tabs__group"
-              key={group.label}
-              role="presentation"
-            >
-              <span aria-hidden="true" className="section-tabs__label">
-                {group.label}
-              </span>
-              <div className="section-tabs__row" role="presentation">
-                {group.sections.map((section) => (
-                  <button
-                    aria-selected={activeSection === section}
-                    className={
-                      activeSection === section
-                        ? "section-tabs__tab is-active"
-                        : "section-tabs__tab"
-                    }
-                    key={section}
-                    onClick={() => {
-                      // A notice belongs to the area where it happened.
-                      if (section !== activeSection) setMessage("");
-                      setActiveSection(section);
-                    }}
-                    role="tab"
-                    type="button"
-                  >
-                    {section}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-      </nav>
-
-      {loading ? (
-        <p className="inventory__state">Lager wird geladen …</p>
-      ) : null}
-      {message ? (
-        <div
-          className={`inventory__state${
-            messageKind === "error" ? " inventory__state--error" : ""
-          }`}
-          role={messageKind === "error" ? "alert" : "status"}
+        <nav
+          aria-label="Lagerbereiche"
+          className="section-tabs inventory__section-tabs"
+          role="tablist"
         >
-          {messageKind === "error" ? (
-            <AlertTriangle aria-hidden="true" size={18} />
-          ) : (
-            <ShieldCheck aria-hidden="true" size={18} />
-          )}
-          <span>{message}</span>
-        </div>
-      ) : null}
+          {sectionGroups
+            .map((group) => ({
+              ...group,
+              // Beschaffung und Automatik nur für die Lagerverwaltung.
+              sections: group.sections.filter(
+                (section) =>
+                  (section !== "Beschaffung" && section !== "Automatik") ||
+                  workspace?.permissions.canManage === true,
+              ),
+            }))
+            .filter((group) => group.sections.length > 0)
+            .map((group) => (
+              <div
+                className="section-tabs__group"
+                key={group.label}
+                role="presentation"
+              >
+                <span aria-hidden="true" className="section-tabs__label">
+                  {group.label}
+                </span>
+                <div className="section-tabs__row" role="presentation">
+                  {group.sections.map((section) => (
+                    <button
+                      aria-selected={activeSection === section}
+                      className={
+                        activeSection === section
+                          ? "section-tabs__tab is-active"
+                          : "section-tabs__tab"
+                      }
+                      key={section}
+                      onClick={() => {
+                        // A notice belongs to the area where it happened.
+                        if (section !== activeSection) setMessage("");
+                        setActiveSection(section);
+                      }}
+                      role="tab"
+                      type="button"
+                    >
+                      {section}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+        </nav>
 
-      {!loading && workspace ? (
-        <div className="inventory__content" role="tabpanel">
-          {activeSection === "Übersicht" ? (
-            <InventoryOverview
-              onOpen={setActiveSection}
-              onOpenItem={openItem}
-              tenantId={tenantId}
-              workspace={workspace}
-            />
-          ) : null}
-          {activeSection === "Artikel" ? (
-            <InventoryItems
-              canIssue={workspace.permissions.canIssue}
-              canManage={workspace.permissions.canManage}
-              canMove={workspace.permissions.canMove}
-              createOpenRequestId={itemCreateRequestId}
-              departments={workspace.departments}
-              focused={Boolean(focusId)}
-              focusedLocationName={focusedLocation?.name}
-              items={currentItems}
-              labelBranding={labelBranding}
-              locations={workspace.locations}
-              onShowAll={() => {
-                setFocusId(undefined);
-                setFocusLocation(undefined);
-              }}
-              onChanged={onChanged}
-              onImagesChanged={load}
-              tenantId={tenantId}
-            />
-          ) : null}
-          {activeSection === "Lagerorte" ? (
-            <InventoryLocations
-              canManage={workspace.permissions.canManage}
-              labelBranding={labelBranding}
-              locations={workspace.locations}
-              onChanged={onChanged}
-              onShowStock={(locationId) => {
-                setFocusId(undefined);
-                setFocusLocation(locationId);
-                setActiveSection("Artikel");
-              }}
-              tenantId={tenantId}
-              warehouses={workspace.warehouses}
-            />
-          ) : null}
-          {activeSection === "Bewegungen" ? (
-            <InventoryEvents
-              canAdjust={workspace.permissions.canAdjust}
-              canIssue={workspace.permissions.canIssue}
-              canMove={workspace.permissions.canMove}
-              events={workspace.recentEvents}
-              hasMore={workspace.recentEventsHasMore}
-              items={workspace.items}
-              locations={workspace.locations}
-              onChanged={onChanged}
-              onOpenItem={openItem}
-              tenantId={tenantId}
-            />
-          ) : null}
-          {activeSection === "Reservationen" ? (
-            <InventoryReservations
-              canMove={workspace.permissions.canMove}
-              items={workspace.items}
-              locations={workspace.locations}
-              onChanged={onChanged}
-              openReservations={openReservations}
-              openReservationCount={workspace.summary.openReservationCount}
-              sourceReservationRules={sourceReservationRules}
-              tenantId={tenantId}
-            />
-          ) : null}
-          {activeSection === "Beschaffung" &&
-          workspace.permissions.canManage ? (
-            <InventoryProcurement tenantId={tenantId} />
-          ) : null}
-          {activeSection === "Automatik" && workspace.permissions.canManage ? (
-            <InventoryAutomation tenantId={tenantId} />
-          ) : null}
-          {activeSection === "Inventur" ? (
-            <InventoryCounts
-              activeCountSessionCount={
-                workspace.summary.activeCountSessionCount
-              }
-              activeCounts={activeCounts}
-              canClose={workspace.permissions.canCloseInventoryCount}
-              canManage={workspace.permissions.canManage}
-              items={workspace.items}
-              locations={workspace.locations}
-              onChanged={onChanged}
-              tenantId={tenantId}
-            />
-          ) : null}
-        </div>
-      ) : null}
-    </section>
+        {loading ? (
+          <p className="inventory__state">Lager wird geladen …</p>
+        ) : null}
+        {message ? (
+          <div
+            className={`inventory__state${
+              messageKind === "error" ? " inventory__state--error" : ""
+            }`}
+            role={messageKind === "error" ? "alert" : "status"}
+          >
+            {messageKind === "error" ? (
+              <AlertTriangle aria-hidden="true" size={18} />
+            ) : (
+              <ShieldCheck aria-hidden="true" size={18} />
+            )}
+            <span>{message}</span>
+          </div>
+        ) : null}
+
+        {!loading && workspace ? (
+          <div className="inventory__content" role="tabpanel">
+            {activeSection === "Übersicht" ? (
+              <InventoryOverview
+                onOpen={setActiveSection}
+                onOpenItem={openItem}
+                tenantId={tenantId}
+                workspace={workspace}
+              />
+            ) : null}
+            {activeSection === "Artikel" ? (
+              <InventoryItems
+                canIssue={workspace.permissions.canIssue}
+                canManage={workspace.permissions.canManage}
+                canMove={workspace.permissions.canMove}
+                createOpenRequestId={itemCreateRequestId}
+                departments={workspace.departments}
+                focused={Boolean(focusId)}
+                focusedLocationName={focusedLocation?.name}
+                items={currentItems}
+                labelBranding={labelBranding}
+                locations={workspace.locations}
+                onShowAll={() => {
+                  setFocusId(undefined);
+                  setFocusLocation(undefined);
+                }}
+                onChanged={onChanged}
+                onImagesChanged={load}
+                tenantId={tenantId}
+              />
+            ) : null}
+            {activeSection === "Lagerorte" ? (
+              <InventoryLocations
+                canManage={workspace.permissions.canManage}
+                labelBranding={labelBranding}
+                locations={workspace.locations}
+                onChanged={onChanged}
+                onShowStock={(locationId) => {
+                  setFocusId(undefined);
+                  setFocusLocation(locationId);
+                  setActiveSection("Artikel");
+                }}
+                tenantId={tenantId}
+                warehouses={workspace.warehouses}
+              />
+            ) : null}
+            {activeSection === "Bewegungen" ? (
+              <InventoryEvents
+                canAdjust={workspace.permissions.canAdjust}
+                canIssue={workspace.permissions.canIssue}
+                canMove={workspace.permissions.canMove}
+                events={workspace.recentEvents}
+                hasMore={workspace.recentEventsHasMore}
+                items={workspace.items}
+                locations={workspace.locations}
+                onChanged={onChanged}
+                onOpenItem={openItem}
+                tenantId={tenantId}
+              />
+            ) : null}
+            {activeSection === "Reservationen" ? (
+              <InventoryReservations
+                canMove={workspace.permissions.canMove}
+                items={workspace.items}
+                locations={workspace.locations}
+                onChanged={onChanged}
+                openReservations={openReservations}
+                openReservationCount={workspace.summary.openReservationCount}
+                sourceReservationRules={sourceReservationRules}
+                tenantId={tenantId}
+              />
+            ) : null}
+            {activeSection === "Beschaffung" &&
+            workspace.permissions.canManage ? (
+              <InventoryProcurement tenantId={tenantId} />
+            ) : null}
+            {activeSection === "Automatik" &&
+            workspace.permissions.canManage ? (
+              <InventoryAutomation tenantId={tenantId} />
+            ) : null}
+            {activeSection === "Inventur" ? (
+              <InventoryCounts
+                activeCountSessionCount={
+                  workspace.summary.activeCountSessionCount
+                }
+                activeCounts={activeCounts}
+                canClose={workspace.permissions.canCloseInventoryCount}
+                canManage={workspace.permissions.canManage}
+                items={workspace.items}
+                locations={workspace.locations}
+                onChanged={onChanged}
+                tenantId={tenantId}
+              />
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+    </LocationOccupantsContext.Provider>
   );
 }
 
@@ -2356,7 +2453,22 @@ function InventoryItems({
                       )}
                     </td>
                   ) : null}
-                  <td>{item.locationName ?? "Nicht zugeordnet"}</td>
+                  <td className="inventory__location-cell">
+                    {item.stock.length > 1 ? (
+                      <ul className="inventory__stock-places">
+                        {item.stock.map((entry) => (
+                          <li key={entry.locationId}>
+                            {entry.label}{" "}
+                            <small>
+                              {quantity(entry.physicalQuantity, item.unit)}
+                            </small>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      (item.locationName ?? "Nicht zugeordnet")
+                    )}
+                  </td>
                   <td className="inventory__num">
                     {quantity(item.physicalQuantity, item.unit)}
                   </td>
@@ -2533,10 +2645,17 @@ function InventoryBookingDialog({
 }) {
   const activeLocations = locations.filter((location) => location.active);
   const [quantity, setQuantity] = useState("1");
+  // Ausbuchen: nur Lagerorte mit Bestand, ein Bereich als ein Eintrag.
+  const issueStock = item.stock.filter((entry) => entry.availableQuantity > 0);
   const [locationId, setLocationId] = useState(
     () =>
+      (mode === "issue" && issueStock.length > 0
+        ? issueStock[0]!.locationId
+        : undefined) ??
+      item.stock[0]?.locationId ??
       activeLocations.find((location) => location.name === item.locationName)
-        ?.id ?? (activeLocations.length === 1 ? activeLocations[0]!.id : ""),
+        ?.id ??
+      (activeLocations.length === 1 ? activeLocations[0]!.id : ""),
   );
   const [endLocationId, setEndLocationId] = useState("");
   const [saving, setSaving] = useState(false);
@@ -2546,6 +2665,10 @@ function InventoryBookingDialog({
     `booking-${mode}-${item.id}`,
   );
   const issuing = mode === "issue";
+  // Höchstens der verfügbare Bestand am gewählten Lagerort (bzw. Bereich).
+  const issueMax =
+    issueStock.find((entry) => entry.locationId === locationId)
+      ?.availableQuantity ?? item.availableQuantity;
   // Ein Bereich gilt nur für ein Einlagern und nur, solange sein Ende noch passt.
   const areaEnd =
     !issuing &&
@@ -2559,7 +2682,7 @@ function InventoryBookingDialog({
     Number.isFinite(amount) &&
     amount > 0 &&
     Number.isInteger(amount) &&
-    (!issuing || amount <= item.availableQuantity);
+    (!issuing || amount <= issueMax);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -2579,7 +2702,7 @@ function InventoryBookingDialog({
     if (!validAmount) {
       setProblem(
         issuing
-          ? `Bitte eine ganze Menge zwischen 1 und ${item.availableQuantity} angeben.`
+          ? `Bitte eine ganze Menge zwischen 1 und ${issueMax} angeben.`
           : "Bitte eine ganze Menge ab 1 angeben.",
       );
       return;
@@ -2669,7 +2792,7 @@ function InventoryBookingDialog({
             <input
               autoFocus
               inputMode="numeric"
-              max={issuing ? item.availableQuantity : undefined}
+              max={issuing ? issueMax : undefined}
               min={1}
               onChange={(event) => setQuantity(event.target.value)}
               step={1}
@@ -2683,11 +2806,19 @@ function InventoryBookingDialog({
               value={locationId}
             >
               <option value="">Lagerort wählen</option>
-              {activeLocations.map((location) => (
-                <option key={location.id} value={location.id}>
-                  {location.name}
-                </option>
-              ))}
+              {issuing && issueStock.length > 0
+                ? issueStock.map((entry) => (
+                    <option key={entry.locationId} value={entry.locationId}>
+                      {entry.label} ·{" "}
+                      {formatQuantity(entry.availableQuantity, item.unit)}{" "}
+                      verfügbar
+                    </option>
+                  ))
+                : activeLocations.map((location) => (
+                    <option key={location.id} value={location.id}>
+                      {location.name}
+                    </option>
+                  ))}
             </select>
           </FormField>
           {!issuing ? (
@@ -3683,6 +3814,7 @@ function InventoryLocationRow({
   tenantId: string;
   warehouses: readonly InventoryWarehouse[];
 }) {
+  const occupants = useContext(LocationOccupantsContext).get(location.id) ?? [];
   const [editing, setEditing] = useState(false);
   const [place, setPlace] = useState(location.name);
   const [note, setNote] = useState(location.note ?? "");
@@ -3817,6 +3949,18 @@ function InventoryLocationRow({
       <div className="inventory__place-name">
         <strong>{location.name}</strong>
         {location.note ? <small>{location.note}</small> : null}
+        {occupants.length > 0 ? (
+          <small className="inventory__place-occupants">
+            {occupants
+              .map(
+                (occupant) =>
+                  `${occupant.itemName} · ${occupant.quantity}${
+                    occupant.area ? ` · Bereich ${occupant.label}` : ""
+                  }`,
+              )
+              .join(" | ")}
+          </small>
+        ) : null}
       </div>
       {!location.active ? (
         <span className="inventory__place-state">Gelöscht</span>
