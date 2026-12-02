@@ -295,7 +295,7 @@ Mehr dazu unter «Kategorien».
 2. Klicke neben der Kategorie, Unterkategorie oder **Ohne Kategorie** auf die Zahl der Tickets.
 3. Wechsle oben in der Liste von **Ansehen** zu **Verschieben**.
 4. Kreuze die Tickets an oder wähle **Alle auswählen**.
-5. Wähle **Nach Kategorie** und bei Bedarf eine **Unterkategorie**.
+5. Wähle **Nach Kategorie** und bei Bedarf eine **Unterkategorie**. Fehlt eine, legst du sie mit **+ Neue Kategorie …** bzw. **+ Neue Unterkategorie …** direkt an.
 6. Wähle **… verschieben** und bestätige.
 
 Mehr dazu unter «Kategorien».
