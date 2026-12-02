@@ -102,7 +102,7 @@ const KIND_SHORT: Record<FindingKind, string> = {
   stale: "Veraltet",
   utilization: "Auslastung",
   outside_prefix: "Ausserhalb",
-  coverage: "PRTG-Lücke",
+  coverage: "Überwachungslücke",
 };
 
 /** Readable details of a finding (MAC, vendor, switch …). */

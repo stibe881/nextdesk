@@ -1634,7 +1634,7 @@ const FINDING_LABELS: Record<string, string> = {
   stale: "Lange nicht gesehen",
   utilization: "Subnetz oder DHCP-Bereich fast voll",
   outside_prefix: "Adresse ausserhalb der Subnetze",
-  coverage: "Wichtiges Gerät ohne PRTG-Überwachung",
+  coverage: "Wichtiges Gerät ohne Überwachung durch die Sonde",
 };
 
 type TicketDraft = {

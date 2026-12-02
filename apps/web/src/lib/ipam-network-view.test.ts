@@ -31,7 +31,7 @@ describe("linkOptions", () => {
       asset: { id: "as1", name: "SRV-01", linked: true },
       services: [{ id: "sv1", name: "Mail", linked: false }],
     });
-    expect(findingLabel("coverage")).toBe("Nicht in PRTG überwacht");
+    expect(findingLabel("coverage")).toBe("Nicht von der Sonde überwacht");
   });
 });
 
