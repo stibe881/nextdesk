@@ -379,6 +379,44 @@ const knowledgeBaseStyles = `
     justify-content: space-between;
     gap: 12px;
   }
+  .knowledge-base .knowledge-base__hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .knowledge-base .knowledge-base__handbook-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .knowledge-base .knowledge-base__switch {
+    position: relative;
+    width: 30px;
+    height: 18px;
+    flex: none;
+    border-radius: 999px;
+    background: var(--border-strong, #b8c4cc);
+    transition: background 0.15s ease;
+  }
+  .knowledge-base .knowledge-base__switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.15s ease;
+  }
+  .knowledge-base .knowledge-base__switch.is-on {
+    background: var(--primary, #2563eb);
+  }
+  .knowledge-base .knowledge-base__switch.is-on::after {
+    transform: translateX(12px);
+  }
   .knowledge-base .knowledge-base__hero h2 {
     margin: 0;
     color: #173246;
@@ -1560,6 +1598,12 @@ export function KnowledgeBase({
   tenantId,
 }: KnowledgeBaseProps) {
   const [articles, setArticles] = useState<ArticleListItem[]>([]);
+  // Anleitungen aus den Handbüchern ein- oder ausblenden (pro Mandant).
+  const [handbookSetting, setHandbookSetting] = useState<{
+    enabled: boolean;
+    canChange: boolean;
+  } | null>(null);
+  const [handbookBusy, setHandbookBusy] = useState(false);
   const [departments, setDepartments] = useState<KnowledgeDepartment[]>([]);
   const [imageUrls, setImageUrls] = useState<KnowledgeImageUrls>({});
   const [imageUploading, setImageUploading] = useState(false);
@@ -1837,6 +1881,70 @@ export function KnowledgeBase({
     },
     [mergeImageUrls, tenantId],
   );
+
+  useEffect(() => {
+    if (readOnly || !supabase) {
+      setHandbookSetting(null);
+      return;
+    }
+    let active = true;
+    void supabase
+      .rpc("handbook_articles_setting", { p_tenant_id: tenantId })
+      .then(({ data, error: rpcError }) => {
+        if (!active) return;
+        const value =
+          !rpcError && typeof data === "object" && data !== null
+            ? (data as { enabled?: unknown; canChange?: unknown })
+            : null;
+        setHandbookSetting(
+          value && typeof value.enabled === "boolean"
+            ? { enabled: value.enabled, canChange: value.canChange === true }
+            : null,
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [readOnly, tenantId]);
+
+  const toggleHandbookArticles = useCallback(async () => {
+    if (!supabase || !handbookSetting?.canChange || handbookBusy) return;
+    const next = !handbookSetting.enabled;
+    if (
+      !next &&
+      !(await confirmDialog(
+        "Handbuch-Artikel ausblenden?\n\nDie Anleitungen aus den nextDesk-Handbüchern verschwinden für alle aus der Wissensdatenbank, auch im Self-Service. Selbst geschriebene Artikel bleiben. Einblenden ist jederzeit wieder möglich.",
+        { confirmLabel: "Ausblenden" },
+      ))
+    ) {
+      return;
+    }
+    setHandbookBusy(true);
+    setError("");
+    setSuccess("");
+    const { error: rpcError } = await supabase.rpc(
+      "set_handbook_articles_enabled",
+      { p_tenant_id: tenantId, p_enabled: next },
+    );
+    setHandbookBusy(false);
+    if (rpcError) {
+      setError(
+        rpcError.message.includes("handbook_toggle_denied")
+          ? "Für das Ein- und Ausblenden der Handbuch-Artikel fehlt die Berechtigung."
+          : "Die Handbuch-Artikel konnten nicht umgestellt werden.",
+      );
+      return;
+    }
+    setHandbookSetting({ ...handbookSetting, enabled: next });
+    articleListCache.clear();
+    articleDetailCache.clear();
+    setSuccess(
+      next
+        ? "Die Handbuch-Artikel sind wieder eingeblendet."
+        : "Die Handbuch-Artikel sind ausgeblendet.",
+    );
+    void loadArticles(activeQuery);
+  }, [activeQuery, handbookBusy, handbookSetting, loadArticles, tenantId]);
 
   const loadCollections = useCallback(
     async (force = false) => {
@@ -3399,14 +3507,38 @@ export function KnowledgeBase({
                 <h2 id="knowledge-base-heading">Wie können wir helfen?</h2>
               </div>
               {readOnly ? null : (
-                <button
-                  className="primary-button knowledge-base__button knowledge-base__create-button"
-                  disabled={isBusy}
-                  onClick={beginNewArticle}
-                  type="button"
-                >
-                  Neuer Artikel
-                </button>
+                <div className="knowledge-base__hero-actions">
+                  {handbookSetting?.canChange ? (
+                    <button
+                      aria-pressed={handbookSetting.enabled}
+                      className="secondary-button knowledge-base__handbook-toggle"
+                      disabled={handbookBusy}
+                      onClick={() => void toggleHandbookArticles()}
+                      title={
+                        handbookSetting.enabled
+                          ? "Anleitungen aus den nextDesk-Handbüchern ausblenden"
+                          : "Anleitungen aus den nextDesk-Handbüchern einblenden"
+                      }
+                      type="button"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`knowledge-base__switch${handbookSetting.enabled ? " is-on" : ""}`}
+                      />
+                      {handbookBusy
+                        ? "Wird umgestellt …"
+                        : `Handbuch-Artikel ${handbookSetting.enabled ? "eingeblendet" : "ausgeblendet"}`}
+                    </button>
+                  ) : null}
+                  <button
+                    className="primary-button knowledge-base__button knowledge-base__create-button"
+                    disabled={isBusy}
+                    onClick={beginNewArticle}
+                    type="button"
+                  >
+                    Neuer Artikel
+                  </button>
+                </div>
               )}
             </div>
             <form

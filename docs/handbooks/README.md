@@ -54,6 +54,10 @@ veröffentlicht (Tabelle `handbook_articles`, Funktion
 | `administratoren.md` | **intern**                                  |
 | `installation.md`    | **intern**                                  |
 
+- Mandanten können die Handbuch-Artikel in der Wissensdatenbank ausblenden
+  (`tenant_settings.handbook_articles_enabled`, Migration 0412). Der Sync
+  archiviert sie dann, statt sie zu veröffentlichen; beim Einblenden werden
+  sie wieder veröffentlicht.
 - Eine Überschrift = ein Artikel. Der Titel (3–240 Zeichen) ist die
   Überschrift; der Artikel-Slug (`hb-<handbuch>-<titel>`) ergibt sich daraus.
   Wer eine Überschrift umbenennt, archiviert damit den alten Artikel und legt

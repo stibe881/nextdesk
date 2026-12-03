@@ -1383,6 +1383,16 @@ Mehr dazu unter «Wissensdatenbank pflegen».
 
 Mehr dazu unter «Wissensdatenbank pflegen».
 
+### Wie blende ich die Handbuch-Artikel in der Wissensdatenbank aus oder ein?
+
+1. Öffnen Sie die **Wissensdatenbank**.
+2. Klicken Sie oben rechts neben **Neuer Artikel** auf den Schalter **Handbuch-Artikel eingeblendet** bzw. **ausgeblendet**.
+3. Beim Ausblenden bestätigen Sie die Rückfrage. Die Anleitungen aus den nextDesk-Handbüchern verschwinden dann für alle aus der Wissensdatenbank, auch im Self-Service. Selbst geschriebene Artikel bleiben.
+4. Beim Einblenden erscheinen sie wieder in der aktuellen Fassung.
+5. Den Schalter sieht, wer Wissensartikel verwalten oder veröffentlichen bzw. die Mandanteneinstellungen verwalten darf.
+
+Mehr dazu unter «Wissensdatenbank pflegen».
+
 ### Wie klappe ich alle Abschnitte eines Artikels auf?
 
 1. Öffnen Sie einen Artikel mit mindestens drei Abschnitten.
