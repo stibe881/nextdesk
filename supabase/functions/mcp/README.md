@@ -9,6 +9,7 @@ den OAuth-2.1-Server von Supabase Auth, also mit dem normalen nextDesk-Konto
 | Werkzeug | Art | Zweck |
 | --- | --- | --- |
 | `arbeitsbereiche_anzeigen` | lesen | Arbeitsbereiche des Kontos |
+| `mein_profil` | lesen | Vorname und Anzeigename der angemeldeten Person (Begrüssung) |
 | `tickets_suchen` | lesen | Tickets suchen (mine, open, unassigned, all) |
 | `ticket_anzeigen` | lesen | Ticket mit Beschreibung, Verlauf, Checkliste, erfasster Zeit, Eskalationen und Verknüpfungen |
 | `wissen_suchen`, `wissensartikel_lesen` | lesen | Wissensdatenbank. Sucht bei ganzen Fragen einzeln nach Stichwörtern; gibt es zu einem Programm keinen eigenen Artikel, liefert sie den allgemeinen Weg (z. B. «Unternehmensportal») |
