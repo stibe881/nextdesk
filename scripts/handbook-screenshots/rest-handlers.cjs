@@ -408,6 +408,16 @@ function listTickets(args, persona) {
 }
 
 const RPCS = {
+  // Wissensdatenbank: Handbuch-Artikel ein-/ausblenden.
+  handbook_articles_setting: (_body, ctx) => ({
+    enabled: true,
+    canChange: ctx.persona?.isTenantAdmin === true,
+    available: 450,
+  }),
+  set_handbook_articles_enabled: (body) => ({
+    enabled: body.p_enabled === true,
+    changed: 450,
+  }),
   list_authorized_ticket_list_page_v2: (args, ctx) =>
     listTickets(args, ctx.persona),
   list_authorized_ticket_list_page: (args, ctx) =>

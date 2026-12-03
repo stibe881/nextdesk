@@ -1383,6 +1383,16 @@ Mehr dazu unter «Wissensdatenbank pflegen».
 
 Mehr dazu unter «Wissensdatenbank pflegen».
 
+### Wie blende ich die Handbuch-Artikel in der Wissensdatenbank aus oder ein?
+
+1. Öffne die **Wissensdatenbank**.
+2. Klicke oben rechts neben **Neuer Artikel** auf den Schalter **Handbuch-Artikel eingeblendet** bzw. **ausgeblendet**.
+3. Beim Ausblenden bestätigst du die Rückfrage. Die Anleitungen aus den nextDesk-Handbüchern verschwinden dann für alle aus der Wissensdatenbank, auch im Self-Service. Selbst geschriebene Artikel bleiben.
+4. Beim Einblenden erscheinen sie wieder in der aktuellen Fassung.
+5. Den Schalter sieht, wer Wissensartikel verwalten oder veröffentlichen bzw. die Mandanteneinstellungen verwalten darf.
+
+Mehr dazu unter «Wissensdatenbank pflegen».
+
 ### Wie klappe ich alle Abschnitte eines Artikels auf?
 
 1. Öffne einen Artikel mit mindestens drei Abschnitten.
@@ -1575,6 +1585,16 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 1. Buche vorhandenen Bestand zuerst an einen anderen Ort um.
 2. Klicke unter **Lagerorte** auf den Papierkorb (**Löschen**). Bisherige Buchungen bleiben erhalten.
 3. Gelöschte Lagerorte erscheinen blass; **Wieder aktivieren** holt sie zurück.
+4. Neben **Wieder aktivieren** löscht der rote Papierkorb (**Endgültig löschen**) einen archivierten Lagerort dauerhaft, auch aus dem Archiv. Das geht nur, wenn der Lagerort nie Buchungen, Inventuren oder Reservationen hatte; sonst bleibt er im Archiv.
+
+Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
+
+### Wie lösche ich ein archiviertes Lager endgültig?
+
+1. Archiviere das Lager zuerst unter **Lager → Lagerorte** mit dem Papierkorb in der Karte des Lagers.
+2. Klicke beim archivierten Lager neben **Wieder aktivieren** auf den roten Papierkorb (**Endgültig löschen**) und bestätige die Rückfrage.
+3. Das Lager und alle seine Lagerplätze werden dauerhaft gelöscht und erscheinen auch nicht mehr im Archiv.
+4. Hat einer der Lagerplätze Buchungen, Inventuren oder Reservationen, wird nichts gelöscht und das Lager bleibt im Archiv.
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 

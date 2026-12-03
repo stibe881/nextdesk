@@ -125,6 +125,29 @@ const LocationOccupantsContext = createContext<
   ReadonlyMap<string, LocationOccupant[]>
 >(new Map());
 
+/** Archivierte Lager bzw. Lagerplätze endgültig löschen (ohne Verlauf). */
+type InventoryPurge = (
+  kind: "location" | "warehouse",
+  id: string,
+  name: string,
+) => Promise<void>;
+const InventoryPurgeContext = createContext<InventoryPurge | null>(null);
+
+/** Verständliche Meldung zu den Fehlern der Lösch-Funktionen. */
+export function inventoryPurgeErrorMessage(message: string): string {
+  if (message.includes("inventory_manage_required"))
+    return "Für das endgültige Löschen fehlt die Berechtigung «Lager verwalten».";
+  if (message.includes("not_archived"))
+    return "Nur archivierte Lager und Lagerplätze lassen sich endgültig löschen.";
+  if (message.includes("inventory_warehouse_has_history"))
+    return "Einige Lagerplätze dieses Lagers haben Buchungen, Inventuren oder Reservationen. Das Lager bleibt deshalb im Archiv.";
+  if (message.includes("inventory_location_has_history"))
+    return "Dieser Lagerplatz hat Buchungen, Inventuren oder Reservationen und bleibt deshalb im Archiv.";
+  if (message.includes("not_found"))
+    return "Das Lager bzw. der Lagerplatz wurde bereits gelöscht.";
+  return "Das endgültige Löschen ist nicht gelungen.";
+}
+
 /** Lagerplatz → Artikel mit Bestand dort, Bereiche auf allen Plätzen. */
 export function locationOccupants(
   items: readonly InventoryItemSummary[],
@@ -1628,190 +1651,226 @@ export function Inventory({
     [load],
   );
 
+  const purge = useCallback<InventoryPurge>(
+    async (kind, id, name) => {
+      if (!supabase) return;
+      const confirmed = await confirmDialog(
+        kind === "warehouse"
+          ? `Lager «${name}» endgültig löschen?\n\nDas Lager und alle seine Lagerplätze werden dauerhaft gelöscht und erscheinen auch nicht mehr im Archiv. Das lässt sich nicht rückgängig machen.`
+          : `Lagerplatz «${name}» endgültig löschen?\n\nDer Lagerplatz wird dauerhaft gelöscht und erscheint auch nicht mehr im Archiv. Das lässt sich nicht rückgängig machen.`,
+        { confirmLabel: "Endgültig löschen", tone: "danger" },
+      );
+      if (!confirmed) return;
+      const { error } = await supabase.rpc(
+        kind === "warehouse"
+          ? "purge_inventory_warehouse"
+          : "purge_inventory_location",
+        kind === "warehouse"
+          ? { p_tenant_id: tenantId, p_warehouse_id: id }
+          : { p_tenant_id: tenantId, p_location_id: id },
+      );
+      if (error) {
+        setMessageKind("error");
+        setMessage(inventoryPurgeErrorMessage(error.message));
+        return;
+      }
+      await load();
+      setMessageKind("success");
+      setMessage(
+        kind === "warehouse"
+          ? `Das Lager «${name}» wurde endgültig gelöscht.`
+          : `Der Lagerplatz «${name}» wurde endgültig gelöscht.`,
+      );
+    },
+    [load, tenantId],
+  );
+
   return (
-    <LocationOccupantsContext.Provider value={occupants}>
-      <section className="inventory" aria-labelledby="inventory-heading">
-        <header className="inventory__header panel">
-          <div>
-            <span className="eyebrow">LAGER</span>
-            <h1 id="inventory-heading">Bestände sicher bewirtschaften</h1>
-            <p>
-              Bestände, Reservationen und Inventuren werden serverseitig geprüft
-              und nachvollziehbar als Bewegungen festgehalten.
-            </p>
-          </div>
-        </header>
+    <InventoryPurgeContext.Provider value={purge}>
+      <LocationOccupantsContext.Provider value={occupants}>
+        <section className="inventory" aria-labelledby="inventory-heading">
+          <header className="inventory__header panel">
+            <div>
+              <span className="eyebrow">LAGER</span>
+              <h1 id="inventory-heading">Bestände sicher bewirtschaften</h1>
+              <p>
+                Bestände, Reservationen und Inventuren werden serverseitig
+                geprüft und nachvollziehbar als Bewegungen festgehalten.
+              </p>
+            </div>
+          </header>
 
-        <nav
-          aria-label="Lagerbereiche"
-          className="section-tabs inventory__section-tabs"
-          role="tablist"
-        >
-          {sectionGroups
-            .map((group) => ({
-              ...group,
-              // Beschaffung und Automatik nur für die Lagerverwaltung.
-              sections: group.sections.filter(
-                (section) =>
-                  (section !== "Beschaffung" && section !== "Automatik") ||
-                  workspace?.permissions.canManage === true,
-              ),
-            }))
-            .filter((group) => group.sections.length > 0)
-            .map((group) => (
-              <div
-                className="section-tabs__group"
-                key={group.label}
-                role="presentation"
-              >
-                <span aria-hidden="true" className="section-tabs__label">
-                  {group.label}
-                </span>
-                <div className="section-tabs__row" role="presentation">
-                  {group.sections.map((section) => (
-                    <button
-                      aria-selected={activeSection === section}
-                      className={
-                        activeSection === section
-                          ? "section-tabs__tab is-active"
-                          : "section-tabs__tab"
-                      }
-                      key={section}
-                      onClick={() => {
-                        // A notice belongs to the area where it happened.
-                        if (section !== activeSection) setMessage("");
-                        setActiveSection(section);
-                      }}
-                      role="tab"
-                      type="button"
-                    >
-                      {section}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-        </nav>
-
-        {loading ? (
-          <p className="inventory__state">Lager wird geladen …</p>
-        ) : null}
-        {message ? (
-          <div
-            className={`inventory__state${
-              messageKind === "error" ? " inventory__state--error" : ""
-            }`}
-            role={messageKind === "error" ? "alert" : "status"}
+          <nav
+            aria-label="Lagerbereiche"
+            className="section-tabs inventory__section-tabs"
+            role="tablist"
           >
-            {messageKind === "error" ? (
-              <AlertTriangle aria-hidden="true" size={18} />
-            ) : (
-              <ShieldCheck aria-hidden="true" size={18} />
-            )}
-            <span>{message}</span>
-          </div>
-        ) : null}
+            {sectionGroups
+              .map((group) => ({
+                ...group,
+                // Beschaffung und Automatik nur für die Lagerverwaltung.
+                sections: group.sections.filter(
+                  (section) =>
+                    (section !== "Beschaffung" && section !== "Automatik") ||
+                    workspace?.permissions.canManage === true,
+                ),
+              }))
+              .filter((group) => group.sections.length > 0)
+              .map((group) => (
+                <div
+                  className="section-tabs__group"
+                  key={group.label}
+                  role="presentation"
+                >
+                  <span aria-hidden="true" className="section-tabs__label">
+                    {group.label}
+                  </span>
+                  <div className="section-tabs__row" role="presentation">
+                    {group.sections.map((section) => (
+                      <button
+                        aria-selected={activeSection === section}
+                        className={
+                          activeSection === section
+                            ? "section-tabs__tab is-active"
+                            : "section-tabs__tab"
+                        }
+                        key={section}
+                        onClick={() => {
+                          // A notice belongs to the area where it happened.
+                          if (section !== activeSection) setMessage("");
+                          setActiveSection(section);
+                        }}
+                        role="tab"
+                        type="button"
+                      >
+                        {section}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+          </nav>
 
-        {!loading && workspace ? (
-          <div className="inventory__content" role="tabpanel">
-            {activeSection === "Übersicht" ? (
-              <InventoryOverview
-                onOpen={setActiveSection}
-                onOpenItem={openItem}
-                tenantId={tenantId}
-                workspace={workspace}
-              />
-            ) : null}
-            {activeSection === "Artikel" ? (
-              <InventoryItems
-                articleQuery={articleQuery}
-                canIssue={workspace.permissions.canIssue}
-                canManage={workspace.permissions.canManage}
-                canMove={workspace.permissions.canMove}
-                createOpenRequestId={itemCreateRequestId}
-                departments={workspace.departments}
-                focused={Boolean(focusId)}
-                focusedLocationName={focusedLocation?.name}
-                items={currentItems}
-                labelBranding={labelBranding}
-                locations={workspace.locations}
-                onShowAll={() => {
-                  setFocusId(undefined);
-                  setFocusLocation(undefined);
-                }}
-                onArticleQueryChange={setArticleQuery}
-                onChanged={onChanged}
-                onImagesChanged={load}
-                tenantId={tenantId}
-              />
-            ) : null}
-            {activeSection === "Lagerorte" ? (
-              <InventoryLocations
-                canManage={workspace.permissions.canManage}
-                labelBranding={labelBranding}
-                locations={workspace.locations}
-                onChanged={onChanged}
-                onShowStock={(locationId) => {
-                  setFocusId(undefined);
-                  setFocusLocation(locationId);
-                  setActiveSection("Artikel");
-                }}
-                tenantId={tenantId}
-                warehouses={workspace.warehouses}
-              />
-            ) : null}
-            {activeSection === "Bewegungen" ? (
-              <InventoryEvents
-                canAdjust={workspace.permissions.canAdjust}
-                canIssue={workspace.permissions.canIssue}
-                canMove={workspace.permissions.canMove}
-                events={workspace.recentEvents}
-                hasMore={workspace.recentEventsHasMore}
-                items={workspace.items}
-                locations={workspace.locations}
-                onChanged={onChanged}
-                onOpenItem={openItem}
-                tenantId={tenantId}
-              />
-            ) : null}
-            {activeSection === "Reservationen" ? (
-              <InventoryReservations
-                canMove={workspace.permissions.canMove}
-                items={workspace.items}
-                locations={workspace.locations}
-                onChanged={onChanged}
-                openReservations={openReservations}
-                openReservationCount={workspace.summary.openReservationCount}
-                sourceReservationRules={sourceReservationRules}
-                tenantId={tenantId}
-              />
-            ) : null}
-            {activeSection === "Beschaffung" &&
-            workspace.permissions.canManage ? (
-              <InventoryProcurement tenantId={tenantId} />
-            ) : null}
-            {activeSection === "Automatik" &&
-            workspace.permissions.canManage ? (
-              <InventoryAutomation tenantId={tenantId} />
-            ) : null}
-            {activeSection === "Inventur" ? (
-              <InventoryCounts
-                activeCountSessionCount={
-                  workspace.summary.activeCountSessionCount
-                }
-                activeCounts={activeCounts}
-                canClose={workspace.permissions.canCloseInventoryCount}
-                canManage={workspace.permissions.canManage}
-                items={workspace.items}
-                locations={workspace.locations}
-                onChanged={onChanged}
-                tenantId={tenantId}
-              />
-            ) : null}
-          </div>
-        ) : null}
-      </section>
-    </LocationOccupantsContext.Provider>
+          {loading ? (
+            <p className="inventory__state">Lager wird geladen …</p>
+          ) : null}
+          {message ? (
+            <div
+              className={`inventory__state${
+                messageKind === "error" ? " inventory__state--error" : ""
+              }`}
+              role={messageKind === "error" ? "alert" : "status"}
+            >
+              {messageKind === "error" ? (
+                <AlertTriangle aria-hidden="true" size={18} />
+              ) : (
+                <ShieldCheck aria-hidden="true" size={18} />
+              )}
+              <span>{message}</span>
+            </div>
+          ) : null}
+
+          {!loading && workspace ? (
+            <div className="inventory__content" role="tabpanel">
+              {activeSection === "Übersicht" ? (
+                <InventoryOverview
+                  onOpen={setActiveSection}
+                  onOpenItem={openItem}
+                  tenantId={tenantId}
+                  workspace={workspace}
+                />
+              ) : null}
+              {activeSection === "Artikel" ? (
+                <InventoryItems
+                  articleQuery={articleQuery}
+                  canIssue={workspace.permissions.canIssue}
+                  canManage={workspace.permissions.canManage}
+                  canMove={workspace.permissions.canMove}
+                  createOpenRequestId={itemCreateRequestId}
+                  departments={workspace.departments}
+                  focused={Boolean(focusId)}
+                  focusedLocationName={focusedLocation?.name}
+                  items={currentItems}
+                  labelBranding={labelBranding}
+                  locations={workspace.locations}
+                  onShowAll={() => {
+                    setFocusId(undefined);
+                    setFocusLocation(undefined);
+                  }}
+                  onArticleQueryChange={setArticleQuery}
+                  onChanged={onChanged}
+                  onImagesChanged={load}
+                  tenantId={tenantId}
+                />
+              ) : null}
+              {activeSection === "Lagerorte" ? (
+                <InventoryLocations
+                  canManage={workspace.permissions.canManage}
+                  labelBranding={labelBranding}
+                  locations={workspace.locations}
+                  onChanged={onChanged}
+                  onShowStock={(locationId) => {
+                    setFocusId(undefined);
+                    setFocusLocation(locationId);
+                    setActiveSection("Artikel");
+                  }}
+                  tenantId={tenantId}
+                  warehouses={workspace.warehouses}
+                />
+              ) : null}
+              {activeSection === "Bewegungen" ? (
+                <InventoryEvents
+                  canAdjust={workspace.permissions.canAdjust}
+                  canIssue={workspace.permissions.canIssue}
+                  canMove={workspace.permissions.canMove}
+                  events={workspace.recentEvents}
+                  hasMore={workspace.recentEventsHasMore}
+                  items={workspace.items}
+                  locations={workspace.locations}
+                  onChanged={onChanged}
+                  onOpenItem={openItem}
+                  tenantId={tenantId}
+                />
+              ) : null}
+              {activeSection === "Reservationen" ? (
+                <InventoryReservations
+                  canMove={workspace.permissions.canMove}
+                  items={workspace.items}
+                  locations={workspace.locations}
+                  onChanged={onChanged}
+                  openReservations={openReservations}
+                  openReservationCount={workspace.summary.openReservationCount}
+                  sourceReservationRules={sourceReservationRules}
+                  tenantId={tenantId}
+                />
+              ) : null}
+              {activeSection === "Beschaffung" &&
+              workspace.permissions.canManage ? (
+                <InventoryProcurement tenantId={tenantId} />
+              ) : null}
+              {activeSection === "Automatik" &&
+              workspace.permissions.canManage ? (
+                <InventoryAutomation tenantId={tenantId} />
+              ) : null}
+              {activeSection === "Inventur" ? (
+                <InventoryCounts
+                  activeCountSessionCount={
+                    workspace.summary.activeCountSessionCount
+                  }
+                  activeCounts={activeCounts}
+                  canClose={workspace.permissions.canCloseInventoryCount}
+                  canManage={workspace.permissions.canManage}
+                  items={workspace.items}
+                  locations={workspace.locations}
+                  onChanged={onChanged}
+                  tenantId={tenantId}
+                />
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      </LocationOccupantsContext.Provider>
+    </InventoryPurgeContext.Provider>
   );
 }
 
@@ -3714,23 +3773,40 @@ function InventoryWarehouseButtons({
   warehouse: InventoryWarehouse;
 }) {
   const { run, saving } = useWarehouseMutation(tenantId, warehouse, onChanged);
+  const purge = useContext(InventoryPurgeContext);
   if (!warehouse.active) {
     return (
-      <button
-        aria-label={`${warehouse.name} wieder aktivieren`}
-        className="icon-button"
-        disabled={saving}
-        onClick={() =>
-          void run(
-            { operation: "update", values: { active: true } },
-            "Das Lager ist wieder aktiv.",
-          )
-        }
-        title="Wieder aktivieren"
-        type="button"
-      >
-        <RotateCcw aria-hidden="true" size={15} />
-      </button>
+      <span className="inventory__location-buttons">
+        <button
+          aria-label={`${warehouse.name} wieder aktivieren`}
+          className="icon-button"
+          disabled={saving}
+          onClick={() =>
+            void run(
+              { operation: "update", values: { active: true } },
+              "Das Lager ist wieder aktiv.",
+            )
+          }
+          title="Wieder aktivieren"
+          type="button"
+        >
+          <RotateCcw aria-hidden="true" size={15} />
+        </button>
+        {purge ? (
+          <button
+            aria-label={`${warehouse.name} endgültig löschen`}
+            className="icon-button icon-button--danger"
+            disabled={saving}
+            onClick={() =>
+              void purge("warehouse", warehouse.id, warehouse.name)
+            }
+            title="Endgültig löschen"
+            type="button"
+          >
+            <Trash2 aria-hidden="true" size={15} />
+          </button>
+        ) : null}
+      </span>
     );
   }
   return (
@@ -3886,6 +3962,7 @@ function InventoryLocationRow({
       { operation: "update", values: { active: true } },
       "Der Lagerort ist wieder aktiv.",
     );
+  const purge = useContext(InventoryPurgeContext);
 
   if (editing) {
     return (
@@ -4009,16 +4086,32 @@ function InventoryLocationRow({
               </button>
             </>
           ) : (
-            <button
-              aria-label={`${location.name} wieder aktivieren`}
-              className="icon-button"
-              disabled={saving}
-              onClick={() => void reactivate()}
-              title="Wieder aktivieren"
-              type="button"
-            >
-              <RotateCcw aria-hidden="true" size={15} />
-            </button>
+            <>
+              <button
+                aria-label={`${location.name} wieder aktivieren`}
+                className="icon-button"
+                disabled={saving}
+                onClick={() => void reactivate()}
+                title="Wieder aktivieren"
+                type="button"
+              >
+                <RotateCcw aria-hidden="true" size={15} />
+              </button>
+              {purge ? (
+                <button
+                  aria-label={`${location.name} endgültig löschen`}
+                  className="icon-button icon-button--danger"
+                  disabled={saving}
+                  onClick={() =>
+                    void purge("location", location.id, location.name)
+                  }
+                  title="Endgültig löschen"
+                  type="button"
+                >
+                  <Trash2 aria-hidden="true" size={15} />
+                </button>
+              ) : null}
+            </>
           )
         ) : null}
       </span>

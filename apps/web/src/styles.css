@@ -23522,6 +23522,7 @@ html body form:has(> .fk-layout) {
 .inventory__article .inventory__item-image {
   flex: 0 0 64px;
   width: 64px;
+  min-width: 0;
 }
 
 .inventory__article .inventory__item-image img,
@@ -24451,4 +24452,32 @@ button.inventory__metric--link:focus-visible {
 }
 .inventory__place-occupants {
   color: var(--primary);
+}
+
+/* Endgültig löschen (archivierte Lager und Lagerplätze). */
+.icon-button.icon-button--danger {
+  color: var(--danger);
+}
+.icon-button.icon-button--danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+
+/*
+ * Artikelliste auf schmalen Bildschirmen (Notebook): Die Spalte «Artikel»
+ * behält eine Mindestbreite, Knöpfe brechen nicht mitten im Wort um. Reicht
+ * der Platz nicht, scrollt die Tabelle waagrecht statt zu stauchen.
+ */
+.inventory__table .inventory__article {
+  min-width: 280px;
+}
+.inventory__table .inventory__article-copy {
+  flex: 1;
+}
+.inventory__article-copy > strong {
+  overflow-wrap: break-word;
+}
+.inventory__item-actions button,
+.inventory__item-booking .secondary-button {
+  white-space: nowrap;
 }
