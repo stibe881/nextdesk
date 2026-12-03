@@ -15,8 +15,17 @@ import {
 
 type Period = "7d" | "30d" | "90d" | "custom";
 type Action = {
-  type: "getReport" | "getInsights" | "getSatisfactionTickets";
+  type:
+    | "getReport"
+    | "getInsights"
+    | "getSatisfactionTickets"
+    | "getDepartments";
   tenantId: string;
+  /**
+   * Abteilungen, die ausgewertet werden (Teilmenge der Abteilungen der
+   * eigenen Teams). Fehlt die Angabe, zählen alle zugänglichen Abteilungen.
+   */
+  departmentIds?: string[];
   period: Period;
   startsOn?: string;
   endsOn?: string;
@@ -53,7 +62,10 @@ type TicketRow = {
   priority: unknown;
   department: unknown;
 };
-type TeamScopedTicketRow = { assigned_team_id?: unknown };
+type TeamScopedTicketRow = {
+  assigned_team_id?: unknown;
+  department_id?: unknown;
+};
 type TimeEntryRow = {
   created_at: string;
   minutes: number;
@@ -317,16 +329,39 @@ function parseAction(value: unknown): Action | null {
       "teamId",
       "agentId",
       "subset",
+      "departmentIds",
     ]) ||
     (value.type !== "getReport" &&
+      value.type !== "getDepartments" &&
       value.type !== "getInsights" &&
       value.type !== "getSatisfactionTickets") ||
     !isUuid(value.tenantId) ||
-    !isPeriod(value.period)
+    (value.type !== "getDepartments" && !isPeriod(value.period))
   ) {
     return null;
   }
-  const filters: Pick<Action, "teamId" | "agentId" | "subset"> = {};
+  if (value.type === "getDepartments") {
+    return { type: "getDepartments", tenantId: value.tenantId, period: "30d" };
+  }
+  const filters: Pick<
+    Action,
+    "teamId" | "agentId" | "subset" | "departmentIds"
+  > = {};
+  if (value.departmentIds !== undefined) {
+    if (
+      !Array.isArray(value.departmentIds) ||
+      value.departmentIds.length === 0 ||
+      value.departmentIds.length > 50 ||
+      !value.departmentIds.every(isUuid)
+    ) {
+      return null;
+    }
+    filters.departmentIds = [
+      ...new Set(
+        (value.departmentIds as string[]).map((id) => id.toLowerCase()),
+      ),
+    ];
+  }
   for (const key of ["teamId", "agentId"] as const) {
     if (value[key] === undefined) continue;
     if (value.type === "getReport" || !isUuid(value[key])) return null;
@@ -352,6 +387,7 @@ function parseAction(value: unknown): Action | null {
     };
   }
   if (value.startsOn !== undefined || value.endsOn !== undefined) return null;
+  if (!isPeriod(value.period)) return null;
   return {
     type: value.type,
     tenantId: value.tenantId,
@@ -541,45 +577,99 @@ function chunks<T>(values: T[], size: number): T[][] {
   return result;
 }
 
-/** Teams whose tickets the caller may include, as in getReport. */
-async function readableTeamIds(
+type ReportScope = {
+  teamIds: Set<string>;
+  teamDepartments: Map<string, string>;
+  /** Alle Abteilungen der eigenen Teams (zur Auswahl). */
+  departments: { id: string; name: string }[];
+  /** Ausgewertete Abteilungen (Auswahl oder alle). */
+  departmentIds: Set<string>;
+};
+
+/**
+ * Auswertbar sind nur Tickets der Abteilungen, in denen die Person ein Team
+ * hat (aktives Team in einer Abteilung mit aktiver Mitgliedschaft). Mit
+ * `requested` lässt sich die Auswertung auf einzelne davon einschränken.
+ */
+async function reportScope(
   admin: any,
   tenantId: string,
   actorId: string,
-): Promise<Set<string> | null> {
-  const [teams, departments] = await Promise.all([
-    admin
-      .from("team_memberships")
-      .select(
-        "team_id, teams!team_memberships_team_tenant_fk!inner(active, department_id)",
-      )
-      .eq("tenant_id", tenantId)
-      .eq("user_id", actorId),
-    admin
-      .from("department_memberships")
-      .select("department_id")
-      .eq("tenant_id", tenantId)
-      .eq("user_id", actorId)
-      .eq("status", "active"),
-  ]);
-  if (teams.error || departments.error) return null;
+  requested: string[] | undefined,
+): Promise<ReportScope | null> {
+  const teams = await admin
+    .from("team_memberships")
+    .select(
+      "team_id, teams!team_memberships_team_tenant_fk!inner(active, department_id)",
+    )
+    .eq("tenant_id", tenantId)
+    .eq("user_id", actorId);
+  const memberships = await admin
+    .from("department_memberships")
+    .select("department_id")
+    .eq("tenant_id", tenantId)
+    .eq("user_id", actorId)
+    .eq("status", "active");
+  if (teams.error || memberships.error) return null;
   const activeDepartmentIds = new Set(
-    (departments.data ?? []).flatMap((membership: any) =>
+    (memberships.data ?? []).flatMap((membership: any) =>
       isUuid(membership.department_id) ? [membership.department_id] : [],
     ),
   );
-  return new Set(
-    (teams.data ?? []).flatMap((membership: any) => {
-      const team = one<{ active?: unknown; department_id?: unknown }>(
-        membership.teams,
-      );
-      return isUuid(membership.team_id) &&
-        team?.active === true &&
-        isUuid(team.department_id) &&
-        activeDepartmentIds.has(team.department_id)
-        ? [membership.team_id]
-        : [];
-    }),
+  const teamIds = new Set<string>();
+  const teamDepartments = new Map<string, string>();
+  const accessible = new Set<string>();
+  for (const membership of teams.data ?? []) {
+    const team = one<{ active?: unknown; department_id?: unknown }>(
+      (membership as any).teams,
+    );
+    if (
+      isUuid((membership as any).team_id) &&
+      team?.active === true &&
+      isUuid(team.department_id) &&
+      activeDepartmentIds.has(team.department_id)
+    ) {
+      teamIds.add((membership as any).team_id);
+      teamDepartments.set((membership as any).team_id, team.department_id);
+      accessible.add(team.department_id);
+    }
+  }
+  let departments: { id: string; name: string }[] = [];
+  if (accessible.size) {
+    const { data, error } = await admin
+      .from("departments")
+      .select("id, name")
+      .eq("tenant_id", tenantId)
+      .in("id", [...accessible]);
+    if (error) return null;
+    departments = ((data ?? []) as any[])
+      .filter((row) => isUuid(row.id))
+      .map((row) => ({ id: row.id, name: String(row.name ?? "Abteilung") }))
+      .sort((a, b) => a.name.localeCompare(b.name, "de-CH"));
+  }
+  const selected = requested?.length
+    ? requested.filter((id) => accessible.has(id))
+    : [...accessible];
+  return {
+    teamIds,
+    teamDepartments,
+    departments,
+    departmentIds: new Set(selected),
+  };
+}
+
+/** Ticket im Umfang: Team lesbar (oder ohne Team) und Abteilung ausgewählt. */
+function inScope(
+  scope: ReportScope,
+  teamId: unknown,
+  departmentId: unknown,
+): boolean {
+  return (
+    (teamId === null ||
+      teamId === undefined ||
+      (isUuid(teamId) && scope.teamIds.has(teamId))) &&
+    isUuid(departmentId) &&
+    scope.departmentIds.has(departmentId)
   );
 }
 
@@ -592,14 +682,14 @@ async function insightsResponse(
 ): Promise<Response> {
   const since = ranges.previous.startsAt;
   const until = ranges.current.endsAt;
-  const [ticketsResult, teamIds] = await Promise.all([
+  const [ticketsResult, scope] = await Promise.all([
     // Every ticket that existed and was not yet resolved at some point of the
     // two periods: needed for the open backlog and the resolution metrics.
     fetchAll<any>((from, to) =>
       admin
         .from("tickets")
         .select(
-          "id, ticket_number, assigned_team_id, assigned_agent_id, requester_id, requester_contact_id, category_id, subject, source, created_at, first_responded_at, resolved_at, response_due_at, resolution_due_at",
+          "id, ticket_number, assigned_team_id, department_id, assigned_agent_id, requester_id, requester_contact_id, category_id, subject, source, created_at, first_responded_at, resolved_at, response_due_at, resolution_due_at",
         )
         .is("deleted_at", null)
         .eq("tenant_id", action.tenantId)
@@ -608,7 +698,7 @@ async function insightsResponse(
         .order("created_at", { ascending: true })
         .range(from, to),
     ),
-    readableTeamIds(admin, action.tenantId, actorId),
+    reportScope(admin, action.tenantId, actorId, action.departmentIds),
   ]);
   if (ticketsResult.error) {
     if (ticketsResult.error.code === "reporting_result_limit_exceeded") {
@@ -620,18 +710,23 @@ async function insightsResponse(
     }
     return reportingError(request, ticketsResult.error);
   }
-  if (!teamIds) {
+  if (!scope) {
     return response(
       request,
       { error: { code: "reporting_query_failed" } },
       500,
     );
   }
+  // Teams der ausgewählten Abteilungen (Agentenfilter, Teamauswahl).
+  const teamIds = new Set(
+    [...scope.teamIds].filter((id) =>
+      scope.departmentIds.has(scope.teamDepartments.get(id) ?? ""),
+    ),
+  );
 
   const visible: InsightTicket[] = (ticketsResult.data ?? [])
-    .filter(
-      (row: any) =>
-        row.assigned_team_id === null || teamIds.has(row.assigned_team_id),
+    .filter((row: any) =>
+      inScope(scope, row.assigned_team_id, row.department_id),
     )
     .map((row: any) => ({
       id: row.id,
@@ -1123,6 +1218,23 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
     );
   }
 
+  if (action.type === "getDepartments") {
+    const scope = await reportScope(
+      context.supabaseAdmin,
+      action.tenantId,
+      actorId,
+      undefined,
+    );
+    if (!scope) {
+      return response(
+        request,
+        { error: { code: "reporting_query_failed" } },
+        500,
+      );
+    }
+    return response(request, { data: { departments: scope.departments } });
+  }
+
   const ranges = periodRanges(action);
   if (!ranges) {
     return response(request, { error: { code: "invalid_request" } }, 400);
@@ -1145,8 +1257,6 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
     timeEntriesResult,
     satisfactionResult,
     escalationsResult,
-    teamMembershipsResult,
-    departmentMembershipsResult,
   ] = await Promise.all([
     fetchAll<TicketRow>((from, to) =>
       context.supabaseAdmin
@@ -1165,7 +1275,7 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
       context.supabaseAdmin
         .from("ticket_time_entries")
         .select(
-          "created_at, minutes, billing_kind, tickets!inner(tenant_id, assigned_team_id)",
+          "created_at, minutes, billing_kind, tickets!inner(tenant_id, assigned_team_id, department_id)",
         )
         .eq("tickets.tenant_id", action.tenantId)
         .is("tickets.deleted_at", null)
@@ -1178,7 +1288,7 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
       context.supabaseAdmin
         .from("ticket_satisfaction")
         .select(
-          "submitted_at, score, tickets!inner(tenant_id, assigned_team_id)",
+          "submitted_at, score, tickets!inner(tenant_id, assigned_team_id, department_id)",
         )
         .eq("tickets.tenant_id", action.tenantId)
         .is("tickets.deleted_at", null)
@@ -1191,7 +1301,7 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
       context.supabaseAdmin
         .from("ticket_escalations")
         .select(
-          "opened_at, resolved_at, tickets!inner(tenant_id, assigned_team_id)",
+          "opened_at, resolved_at, tickets!inner(tenant_id, assigned_team_id, department_id)",
         )
         .eq("tickets.tenant_id", action.tenantId)
         .is("tickets.deleted_at", null)
@@ -1201,19 +1311,6 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
         .order("opened_at", { ascending: true })
         .range(from, to),
     ),
-    context.supabaseAdmin
-      .from("team_memberships")
-      .select(
-        "team_id, teams!team_memberships_team_tenant_fk!inner(active, department_id)",
-      )
-      .eq("tenant_id", action.tenantId)
-      .eq("user_id", actorId),
-    context.supabaseAdmin
-      .from("department_memberships")
-      .select("department_id")
-      .eq("tenant_id", action.tenantId)
-      .eq("user_id", actorId)
-      .eq("status", "active"),
   ]);
 
   for (const result of [
@@ -1221,8 +1318,6 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
     timeEntriesResult,
     satisfactionResult,
     escalationsResult,
-    teamMembershipsResult,
-    departmentMembershipsResult,
   ]) {
     if (result.error) {
       if (result.error.code === "reporting_result_limit_exceeded") {
@@ -1242,49 +1337,37 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
     }
   }
 
-  const activeDepartmentIds = new Set(
-    (departmentMembershipsResult.data ?? []).flatMap((membership: any) =>
-      isUuid(membership.department_id) ? [membership.department_id] : [],
+  const scope = await reportScope(
+    context.supabaseAdmin,
+    action.tenantId,
+    actorId,
+    action.departmentIds,
+  );
+  if (!scope) {
+    return response(
+      request,
+      { error: { code: "reporting_query_failed" } },
+      500,
+    );
+  }
+  const nested = (value: unknown) => one<TeamScopedTicketRow>(value);
+  const tickets = (ticketsResult.data ?? []).filter((ticket) =>
+    inScope(
+      scope,
+      ticket.assigned_team_id,
+      one<Department>(ticket.department)?.id,
     ),
   );
-  // Departments of the readable teams: the knowledge deflection count below
-  // uses exactly the same basis as the ticket KPIs (tickets of readable teams).
-  const readableTeamDepartmentIds = new Set<string>();
-  const readableTeamIds = new Set(
-    (teamMembershipsResult.data ?? []).flatMap((membership: any) => {
-      const team = one<{ active?: unknown; department_id?: unknown }>(
-        membership.teams,
-      );
-      if (
-        isUuid(membership.team_id) &&
-        team?.active === true &&
-        isUuid(team.department_id) &&
-        activeDepartmentIds.has(team.department_id)
-      ) {
-        readableTeamDepartmentIds.add(team.department_id);
-        return [membership.team_id];
-      }
-      return [];
-    }),
-  );
-  const canIncludeTeam = (teamId: unknown) =>
-    teamId === null ||
-    teamId === undefined ||
-    (isUuid(teamId) && readableTeamIds.has(teamId));
-  const nestedTeamId = (value: unknown) =>
-    one<TeamScopedTicketRow>(value)?.assigned_team_id;
-
-  const tickets = (ticketsResult.data ?? []).filter((ticket) =>
-    canIncludeTeam(ticket.assigned_team_id),
-  );
+  const nestedInScope = (value: unknown) =>
+    inScope(scope, nested(value)?.assigned_team_id, nested(value)?.department_id);
   const timeEntries = (timeEntriesResult.data ?? []).filter((entry) =>
-    canIncludeTeam(nestedTeamId(entry.tickets)),
+    nestedInScope(entry.tickets),
   );
   const satisfaction = (satisfactionResult.data ?? []).filter((entry) =>
-    canIncludeTeam(nestedTeamId(entry.tickets)),
+    nestedInScope(entry.tickets),
   );
   const escalations = (escalationsResult.data ?? []).filter((entry) =>
-    canIncludeTeam(nestedTeamId(entry.tickets)),
+    nestedInScope(entry.tickets),
   );
   if (!tickets || !timeEntries || !satisfaction || !escalations) {
     return response(
@@ -1440,7 +1523,7 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
   // team), deflections for articles of those teams' departments (plus
   // articles without department). Optional: a failed count does not fail
   // the report.
-  const deflectionFilter = deflectionArticleFilter(readableTeamDepartmentIds);
+  const deflectionFilter = deflectionArticleFilter(scope.departmentIds);
   const deflectedCount = async (range: PeriodRange) => {
     const { count, error } = await context.supabaseAdmin
       .from("knowledge_article_outcomes")

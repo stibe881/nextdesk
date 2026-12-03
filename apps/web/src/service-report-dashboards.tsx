@@ -1,4 +1,11 @@
-import { Frown, Meh, MessageSquareText, Smile, UserRound, X } from "lucide-react";
+import {
+  Frown,
+  Meh,
+  MessageSquareText,
+  Smile,
+  UserRound,
+  X,
+} from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -1015,6 +1022,7 @@ function parseSatisfactionTickets(value: unknown): {
  * (mood, score and comment). A click opens the ticket.
  */
 function SatisfactionTicketsDialog({
+  departmentIds,
   tenantId,
   period,
   startsOn,
@@ -1027,6 +1035,7 @@ function SatisfactionTicketsDialog({
   onClose,
   onOpenTicket,
 }: {
+  departmentIds: string[] | null;
   tenantId: string;
   period: Period;
   startsOn: string;
@@ -1062,6 +1071,7 @@ function SatisfactionTicketsDialog({
               ...(period === "custom" ? { startsOn, endsOn } : {}),
               ...(teamId ? { teamId } : {}),
               ...(agentId ? { agentId } : {}),
+              ...(departmentIds ? { departmentIds } : {}),
               subset,
             },
           },
@@ -1090,7 +1100,16 @@ function SatisfactionTicketsDialog({
     return () => {
       active = false;
     };
-  }, [agentId, endsOn, period, startsOn, subset, teamId, tenantId]);
+  }, [
+    agentId,
+    departmentIds,
+    endsOn,
+    period,
+    startsOn,
+    subset,
+    teamId,
+    tenantId,
+  ]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -1611,6 +1630,8 @@ export type PredefinedReportsProps = {
   onOpenTicketList?: ((drilldown: TicketDrilldown) => void) | undefined;
   /** Opens one ticket (satisfaction drilldown). */
   onOpenTicket?: ((ticketId: string) => void) | undefined;
+  /** Ausgewertete Abteilungen (null: alle eigenen). */
+  departmentIds?: string[] | null;
   tenantId: string;
   report: PredefinedReportKey;
   period: Period;
@@ -1623,6 +1644,7 @@ export type PredefinedReportsProps = {
 export function PredefinedReports({
   onOpenTicketList,
   onOpenTicket,
+  departmentIds = null,
   tenantId,
   report,
   period,
@@ -1673,6 +1695,7 @@ export function PredefinedReports({
             ...(period === "custom" ? { startsOn, endsOn } : {}),
             ...(teamId ? { teamId } : {}),
             ...(agentId ? { agentId } : {}),
+            ...(departmentIds ? { departmentIds } : {}),
           },
         });
       if (invokeError) {
@@ -1697,7 +1720,16 @@ export function PredefinedReports({
       if (version.current === current) setLoading(false);
     }
     // refreshKey re-runs the query when the parent asks for a refresh.
-  }, [agentId, endsOn, period, refreshKey, startsOn, teamId, tenantId]);
+  }, [
+    agentId,
+    departmentIds,
+    endsOn,
+    period,
+    refreshKey,
+    startsOn,
+    teamId,
+    tenantId,
+  ]);
 
   useEffect(() => {
     void load();
@@ -1926,6 +1958,7 @@ export function PredefinedReports({
       {ratedList && printReports === null ? (
         <SatisfactionTicketsDialog
           agentId={agentId}
+          departmentIds={departmentIds}
           endsOn={endsOn}
           onClose={closeRatedList}
           onOpenTicket={onOpenTicket}

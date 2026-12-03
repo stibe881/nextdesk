@@ -68,15 +68,18 @@ function daysOf(range: { startsAt: string; endsAt: string }): number {
  * entstehen, über welchen Kanal und bei welchen Personen gehäuft.
  */
 export function MergeReportPanel({
+  departmentIds = null,
   range,
   tenantId,
 }: {
+  /** Ausgewertete Abteilungen (null: alle eigenen). */
+  departmentIds?: string[] | null;
   range: { startsAt: string; endsAt: string };
   tenantId: string;
 }) {
   const headingId = useId();
   const days = daysOf(range);
-  const key = `${tenantId}|${days}`;
+  const key = `${tenantId}|${days}|${departmentIds?.join(",") ?? ""}`;
   const [state, setState] = useState<{
     key: string;
     stats: MergeStats | null;
@@ -86,7 +89,11 @@ export function MergeReportPanel({
     if (!supabase) return;
     let active = true;
     void supabase
-      .rpc("ticket_merge_stats", { p_tenant_id: tenantId, p_days: days })
+      .rpc("ticket_merge_stats", {
+        p_tenant_id: tenantId,
+        p_days: days,
+        p_department_ids: departmentIds,
+      })
       .then(({ data, error }) => {
         if (active)
           setState({ key, stats: error ? null : parseMergeStats(data) });
@@ -94,7 +101,7 @@ export function MergeReportPanel({
     return () => {
       active = false;
     };
-    // days and tenantId are part of key
+    // days, tenantId and departmentIds are part of key
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 

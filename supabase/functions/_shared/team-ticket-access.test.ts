@@ -40,13 +40,14 @@ Deno.test(
 );
 
 Deno.test(
-  "reporting receives only a caller's active teams or teamless tickets",
+  "reporting receives only tickets of a caller's active teams and their departments",
   async () => {
     const reporting = await source(
       "supabase/functions/service-reporting/index.ts",
     );
-    requireSource(reporting, "readableTeamIds");
-    requireSource(reporting, "canIncludeTeam");
+    requireSource(reporting, "async function reportScope(");
+    requireSource(reporting, "function inScope(");
+    requireSource(reporting, "scope.departmentIds.has(departmentId)");
     requireSource(reporting, "assigned_team_id");
   },
 );

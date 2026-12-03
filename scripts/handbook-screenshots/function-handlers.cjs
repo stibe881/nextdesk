@@ -2622,6 +2622,14 @@ const HANDLERS = {
       };
     };
     const team = (index) => D.TEAMS[index];
+    // Eine Abteilung: die Berichte öffnen ohne Rückfrage.
+    if (body.type === "getDepartments") {
+      return {
+        data: {
+          departments: [{ id: D.DEPARTMENTS[0].id, name: D.DEPARTMENTS[0].name }],
+        },
+      };
+    }
     if (body.type === "getSatisfactionTickets") {
       const comments = [
         [5, "Sehr schnelle Hilfe, vielen Dank!"],

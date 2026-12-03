@@ -202,6 +202,14 @@ Mehr dazu unter «Spam».
 
 Mehr dazu unter «Spam».
 
+### Wie wähle ich die Abteilung für Berichte?
+
+1. Öffne **Berichte**. Ausgewertet werden nur die Abteilungen, in denen du in einem aktiven Team bist.
+2. Hast du Zugriff auf mehrere Abteilungen (z. B. ICT und Infrastruktur), fragt die Seite zuerst, welche du auswerten willst: eine Abteilung oder **Beide zusammen** bzw. **Alle zusammen**.
+3. Um später zu wechseln, wähle oben unter **Abteilung** eine andere Abteilung. Die Auswahl gilt für alle Berichte (Kennzahlen, vordefinierte Berichte, Feedback-Themen, Spam, Supportstufen und zusammengeführte Tickets).
+
+Mehr dazu unter «Navigation».
+
 ### Wie sehe ich die Spam-Auswertung?
 
 1. Öffne **Berichte → Spam**.
@@ -2535,6 +2543,11 @@ Die linke Navigation ist gegliedert in:
 
 Welche Einträge du siehst, hängt von den freigeschalteten Funktionen und
 deinen Berechtigungen ab.
+
+**Berichte** werten nur die Abteilungen aus, in denen du in einem aktiven Team
+bist. Hast du Zugriff auf mehrere, fragt die Seite beim Öffnen, ob du eine
+davon oder alle zusammen auswerten willst; oben unter **Abteilung** kannst du
+jederzeit wechseln.
 
 Zahlen neben den Einträgen zeigen, was auf dich wartet: bei **Tickets** die
 offenen Tickets, die noch keinem Agenten zugewiesen sind (auch wenn schon ein

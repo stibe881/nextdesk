@@ -53,7 +53,14 @@ function formatAverage(value: number | null): string {
       });
 }
 
-export function FeedbackInsights({ tenantId }: { tenantId: string }) {
+export function FeedbackInsights({
+  departmentIds = null,
+  tenantId,
+}: {
+  /** Ausgewertete Abteilungen (null: alle eigenen). */
+  departmentIds?: string[] | null;
+  tenantId: string;
+}) {
   const headingId = useId();
   const [months, setMonths] = useState<Months>(6);
   const [departmentId, setDepartmentId] = useState<string>("");
@@ -78,6 +85,7 @@ export function FeedbackInsights({ tenantId }: { tenantId: string }) {
           months,
           departmentId: departmentId || null,
           teamId: teamId || null,
+          ...(departmentIds ? { departmentIds } : {}),
         }),
       );
       if (version.current !== current) return;
@@ -91,7 +99,7 @@ export function FeedbackInsights({ tenantId }: { tenantId: string }) {
     } finally {
       if (version.current === current) setLoading(false);
     }
-  }, [departmentId, months, teamId, tenantId]);
+  }, [departmentId, departmentIds, months, teamId, tenantId]);
 
   useEffect(() => {
     void load();

@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
 } from "react";
 import { FeedbackInsights } from "./feedback-insights";
 import { SpamReportPanel } from "./spam-report";
@@ -19,6 +20,12 @@ import {
 import { supabase } from "./lib/supabase";
 import { SupportLevelReportPanel } from "./support-level-report";
 import { MergeReportPanel } from "./merge-report";
+import {
+  ReportDepartmentPrompt,
+  ReportDepartmentSwitcher,
+  reportDepartmentStyles,
+  useReportDepartments,
+} from "./report-department-scope";
 import {
   drilldownLabel,
   drilldownPeriodLabel,
@@ -49,6 +56,7 @@ type GetReportAction = {
   period: ReportPeriod;
   startsOn?: string;
   endsOn?: string;
+  departmentIds?: string[];
 };
 type PeriodInfo = {
   key: ReportPeriod;
@@ -646,12 +654,77 @@ const serviceReportingStyles = `
   }
 `;
 
-export function ServiceReporting({
+/**
+ * Berichte: ausgewertet werden nur die Abteilungen, in denen die Person ein
+ * Team hat. Bei mehreren wird zuerst gefragt, welche (oder alle zusammen).
+ */
+export function ServiceReporting(props: ServiceReportingProps) {
+  const { state, departments, choice, setChoice, departmentIds } =
+    useReportDepartments(props.tenantId);
+  const style = {
+    "--report-primary": props.branding.primaryColor,
+    "--report-secondary": props.branding.secondaryColor,
+    "--report-accent": props.branding.accentColor,
+  } as CSSProperties;
+  const notice = (text: string) => (
+    <section className="service-reporting" aria-label="Berichte" style={style}>
+      <style>{reportDepartmentStyles}</style>
+      <p className="service-reporting__department-notice">{text}</p>
+    </section>
+  );
+  if (state.status === "loading") return notice("Abteilungen werden geladen …");
+  if (state.status === "error") return notice(state.message);
+  if (departments.length === 0) {
+    return notice(
+      tn(
+        "Berichte werten die Abteilungen deiner Teams aus. Du bist in keinem aktiven Team einer Abteilung.",
+        "Berichte werten die Abteilungen Ihrer Teams aus. Sie sind in keinem aktiven Team einer Abteilung.",
+      ),
+    );
+  }
+  if (!choice) {
+    return (
+      <section
+        className="service-reporting"
+        aria-label="Berichte"
+        style={style}
+      >
+        <style>{reportDepartmentStyles}</style>
+        <ReportDepartmentPrompt
+          departments={departments}
+          onChoose={setChoice}
+        />
+      </section>
+    );
+  }
+  return (
+    <ServiceReportingView
+      {...props}
+      departmentControl={
+        departments.length > 1 ? (
+          <ReportDepartmentSwitcher
+            choice={choice}
+            departments={departments}
+            onChoose={setChoice}
+          />
+        ) : null
+      }
+      departmentIds={departmentIds}
+    />
+  );
+}
+
+function ServiceReportingView({
   branding,
+  departmentControl,
+  departmentIds,
   onOpenTicketList,
   onOpenTicket,
   tenantId,
-}: ServiceReportingProps) {
+}: ServiceReportingProps & {
+  departmentControl: ReactNode;
+  departmentIds: string[] | null;
+}) {
   const headingId = useId();
   const now = new Date();
   const [period, setPeriod] = useState<ReportPeriod>("30d");
@@ -696,6 +769,7 @@ export function ServiceReporting({
         tenantId,
         period,
         ...(period === "custom" ? { startsOn, endsOn } : {}),
+        ...(departmentIds ? { departmentIds } : {}),
       });
       const parsedReport = parseServiceReport(response);
       if (requestVersion.current !== version) return;
@@ -709,7 +783,7 @@ export function ServiceReporting({
         status === 403 ? "forbidden" : status === 503 ? "unavailable" : "error",
       );
     }
-  }, [endsOn, period, startsOn, tenantId, view]);
+  }, [departmentIds, endsOn, period, startsOn, tenantId, view]);
 
   useEffect(() => {
     if (view !== "metrics") return;
@@ -763,6 +837,8 @@ export function ServiceReporting({
       style={reportStyle}
     >
       <style>{serviceReportingStyles}</style>
+      <style>{reportDepartmentStyles}</style>
+      {departmentControl}
       <nav
         className="service-reporting__views"
         aria-label="Bericht auswählen"
@@ -804,8 +880,12 @@ export function ServiceReporting({
           Spam
         </button>
       </nav>
-      {view === "feedback" ? <FeedbackInsights tenantId={tenantId} /> : null}
-      {view === "spam" ? <SpamReportPanel tenantId={tenantId} /> : null}
+      {view === "feedback" ? (
+        <FeedbackInsights departmentIds={departmentIds} tenantId={tenantId} />
+      ) : null}
+      {view === "spam" ? (
+        <SpamReportPanel departmentIds={departmentIds} tenantId={tenantId} />
+      ) : null}
       {view !== "feedback" && view !== "spam" ? (
         <header className="service-reporting__header">
           <div>
@@ -911,6 +991,7 @@ export function ServiceReporting({
           onOpenTicket={onOpenTicket}
           onOpenTicketList={onOpenTicketList}
           branding={{ logoUrl: branding.logoUrl, name: branding.name }}
+          departmentIds={departmentIds}
           endsOn={endsOn}
           period={period}
           refreshKey={refreshKey}
@@ -1384,6 +1465,7 @@ export function ServiceReporting({
             ) : null}
 
             <SupportLevelReportPanel
+              departmentIds={departmentIds}
               range={{
                 startsAt: report.period.startsAt,
                 endsAt: report.period.endsAt,
@@ -1392,6 +1474,7 @@ export function ServiceReporting({
             />
 
             <MergeReportPanel
+              departmentIds={departmentIds}
               range={{
                 startsAt: report.period.startsAt,
                 endsAt: report.period.endsAt,
