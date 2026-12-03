@@ -97,7 +97,7 @@ export type KnowledgeBaseProps = {
 
 type ArticleVisibility = "internal" | "external";
 type ArticleStatus = "draft" | "review" | "published" | "archived";
-type ArticleListFilter = "all" | ArticleVisibility | "draft";
+type ArticleListFilter = "all" | ArticleVisibility | "draft" | "handbook";
 type EditableArticleStatus = Exclude<ArticleStatus, "archived">;
 type SaveState = "save" | "archive" | "delete" | "review" | "decision" | null;
 type CollectionCreatorKind = "root" | "child";
@@ -307,7 +307,19 @@ const articleListFilterLabels: Record<ArticleListFilter, string> = {
   internal: "Intern",
   external: "Extern",
   draft: "Entwurf",
+  handbook: "Handbuch",
 };
+
+/**
+ * Artikel aus den nextDesk-Handbüchern: Ihr Kurzname ist der Handbuch-Slug
+ * («hb-<handbuch>-…», Migration 0367); selbst geschriebene Artikel enden
+ * dagegen auf eine zufällige Kennung.
+ */
+export function isHandbookArticle(article: { slug: string }): boolean {
+  return /^hb-(mitarbeitende|agenten|administratoren|installation)-/.test(
+    article.slug,
+  );
+}
 
 const knowledgeBaseStyles = `
   .knowledge-base {
@@ -1065,6 +1077,7 @@ function articleMatchesListFilter(
   if (article.status === "archived") return false;
   if (filter === "all") return true;
   if (filter === "draft") return article.status === "draft";
+  if (filter === "handbook") return isHandbookArticle(article);
   return article.visibility === filter;
 }
 

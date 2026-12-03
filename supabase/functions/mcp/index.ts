@@ -156,6 +156,19 @@ function clip(value: unknown, max: number): string {
     : text;
 }
 
+/**
+ * Vorname aus dem Anzeigenamen: «Stefan Gross» → «Stefan»,
+ * «Gross, Stefan» → «Stefan». E-Mail-Adressen gelten nicht als Name.
+ */
+export function firstNameOf(displayName: string): string | null {
+  const name = displayName.trim();
+  if (!name || name.includes("@")) return null;
+  const part = name.includes(",")
+    ? name.slice(name.indexOf(",") + 1).trim().split(/\s+/)[0]
+    : name.split(/\s+/)[0];
+  return part && /\p{L}/u.test(part) ? part : null;
+}
+
 function textResult(value: unknown): ToolResult {
   return {
     content: [
@@ -845,6 +858,31 @@ const TOOLS: Tool[] = [
     },
     run: async (config, session) =>
       textResult({ workspaces: await listWorkspaces(config, session) }),
+  },
+  {
+    name: "mein_profil",
+    description:
+      "Gibt Vorname und Anzeigename der angemeldeten Person zurück, z. B. für eine persönliche Begrüssung zu Beginn einer Unterhaltung. Ist kein Name hinterlegt, ist vorname leer: dann ohne Namen begrüssen und keinen Namen erfinden.", // formality-ok: MCP-Beschreibung für KI-Clients, mandantenunabhängig
+    annotations: { readOnlyHint: true, title: "Mein Profil" },
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    run: async (config, session) => {
+      const rows = await rest(config, session, "user_profiles", {
+        select: "display_name",
+        id: `eq.${session.userId}`,
+        limit: "1",
+      });
+      const row = rows[0] as { display_name?: unknown } | undefined;
+      const displayName =
+        typeof row?.display_name === "string" ? row.display_name.trim() : "";
+      return textResult({
+        anzeigename: displayName || null,
+        vorname: firstNameOf(displayName),
+      });
+    },
   },
   {
     name: "tickets_suchen",
