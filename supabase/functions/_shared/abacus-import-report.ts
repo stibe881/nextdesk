@@ -68,7 +68,7 @@ function decodeEntities(text: string): string {
 }
 
 /** HTML oder Text → Zeilen (Listeneinträge je auf eigener Zeile). */
-function toLines(body: string): string[] {
+export function toLines(body: string): string[] {
   let text = body;
   if (/<[a-z][\s\S]*>/i.test(text)) {
     text = text

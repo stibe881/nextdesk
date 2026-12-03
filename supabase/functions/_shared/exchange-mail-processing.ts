@@ -42,6 +42,7 @@ import { resolveTenantFeatureStates } from "./tenant-features.ts";
 import { pickMailNotice, recordMailNotice } from "./requester-notices.ts";
 import { routeBackupEmail } from "./backup-monitoring.ts";
 import { routeAbacusImportReport } from "./abacus-import-report.ts";
+import { routeBadgeMail } from "./badge-mail.ts";
 import { type Formality, loadFormality, tone } from "./formality.ts";
 import {
   notificationEmailText,
@@ -1655,6 +1656,29 @@ export async function processInboundMessage(
         await updateMessage(admin, message.id, {
           processing_status: "ignored",
           ignore_reason: "abacus_import_report",
+          internet_message_id: asString(graph.internetMessageId),
+          conversation_id: asString(graph.conversationId),
+          from_address: sender,
+          occurred_at: asString(graph.receivedDateTime),
+        });
+        return;
+      }
+      // Badge-Meldung der Infrastruktur: «Badge bereitstellen» beim
+      // passenden Eintritt abhaken und die Badge-ID eintragen.
+      stage = "onboarding_badge";
+      const badgeRecorded = await routeBadgeMail(admin, {
+        tenantId: channel.tenant_id,
+        sender,
+        mailboxAddress: channel.mailbox_address,
+        subject: subject(graph.subject),
+        body: record(graph.body) ? (asString(graph.body.content) ?? "") : "",
+        messageId: asString(graph.internetMessageId),
+        receivedAt: asString(graph.receivedDateTime),
+      });
+      if (badgeRecorded) {
+        await updateMessage(admin, message.id, {
+          processing_status: "ignored",
+          ignore_reason: "onboarding_badge",
           internet_message_id: asString(graph.internetMessageId),
           conversation_id: asString(graph.conversationId),
           from_address: sender,

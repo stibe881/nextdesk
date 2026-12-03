@@ -1754,6 +1754,15 @@ Mehr dazu unter «Eintritte und Austritte».
 
 Mehr dazu unter «Eintritte und Austritte».
 
+### Wie wird die Badge-ID beim Eintritt eingetragen?
+
+1. Die Infrastruktur schickt die Mail «Ein neuer Badge wurde hinzugefügt» an das Support-Postfach. Daraus entsteht kein Ticket mehr.
+2. nextDesk sucht den Eintritt mit demselben Namen, hakt dort **Badge bereitstellen** ab und zeigt darunter die **Badge-ID**.
+3. Unter der Aufgabe erscheint der Unterpunkt **Badge-ID im Printserver eingetragen**. Trage die Badge-ID im Printserver ein und hake den Unterpunkt danach selbst ab.
+4. Findet nextDesk keinen passenden Eintritt, steht die Meldung unter **Abacus-Import → In nextDesk nicht gefunden** mit der Badge-ID. Klicke dort auf **Zuordnen** und wähle den Eintritt, oder plane mit **Eintritt planen** den Eintritt; die Badge-ID wird dann automatisch übernommen.
+
+Mehr dazu unter «Eintritte und Austritte».
+
 ### Wie filtere ich Eintritte nach Datum?
 
 1. Öffne unter **Planung und Betrieb** die **Ein-/Austritte**.
@@ -4133,6 +4142,8 @@ Eintrittsmeldung** auf. Die Eintrittsmeldung selbst (PDF) öffnest du mit **Eint
 **Mutationen.** Mit der Art **Mutation** erfasst du Änderungen bei bestehenden Mitarbeitenden, etwa eine Namensänderung nach einer Heirat oder einen Wechsel von Abteilung/Angebot, Funktion, Standort oder Pensum. In der Liste ist die Karte mit **Mutation** markiert und zeigt bisherige und neue Werte (z. B. «Namensänderung Anna Muster → Anna Meier»). Aufgaben, Zuweisung, Stellvertretung und Löschen funktionieren wie bei Eintritten. Unter **Abteilungsaufgaben** legst du mit der Art **Mutation** zusätzliche Aufgaben für Abteilungen fest.
 
 **Abacus-Import.** Der tägliche Mail-Report «Adaxes Abacus Import report», den Adaxes an das Support-Postfach schickt, wird nicht zum Ticket. nextDesk liest daraus die Namen der Abschnitte «neu importiert», «angepasst» und «import errors» und zeigt sie oben unter **Abacus-Import**: Bei passenden Ein- und Austritten erscheinen die Badges **In Abacus erfasst** oder **Importfehler** (bei wiederholten Fehlern «seit X Reports»), bei Eintritten in den nächsten 14 Tagen ohne Import **Noch nicht in Abacus**. Angepasste Personen erscheinen als Karte unter **Mutationen aus Abacus** mit den Angaben aus Entra, bis jemand mit **Anpassung bestätigen** quittiert; bestätigte Karten bleiben 60 Tage unter **Erledigt** sichtbar. Namen ohne passenden Eintrag stehen unter **In nextDesk nicht gefunden** und lassen sich zuordnen, als Eintritt planen oder ausblenden. Meldet ein Report Importfehler, erhalten die berechtigten Personen eine Mitteilung «Abacus-Import: Fehler»; ist bis 08:00 kein Report eingegangen, erscheint ein Hinweis und die Mitteilung «Abacus-Report fehlt». Den Bereich sehen und bedienen Personen mit dem Recht «Abacus-Importe prüfen und Mutationen bestätigen» (Standard: alle Rollen, die Eintritte verwalten; anpassbar unter den Rollenberechtigungen).
+
+**Badge-Meldungen.** Die Mail «Ein neuer Badge wurde hinzugefügt» der Infrastruktur wird nicht zum Ticket. Beim Eintritt mit demselben Namen hakt nextDesk **Badge bereitstellen** ab, zeigt die Badge-ID an der Aufgabe und legt den Unterpunkt **Badge-ID im Printserver eingetragen** an, den du nach dem Eintragen im Printserver selbst abhakst. Solange der Unterpunkt offen ist, steht die Aufgabe bei den offenen Aufgaben. Meldungen ohne passenden Eintritt erscheinen unter **Abacus-Import → In nextDesk nicht gefunden**.
 
 ![Eintritt mit Aufgaben nach Fälligkeit](images/ag-eintritte.jpg)
 

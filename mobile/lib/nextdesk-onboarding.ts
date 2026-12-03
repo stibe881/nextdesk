@@ -8,6 +8,10 @@ export type OnboardingTask = {
   canUpdate: boolean;
   dueOn: string;
   id: string;
+  /** Unterpunkt einer anderen Aufgabe (z. B. «Badge-ID im Printserver eingetragen»). */
+  parentTaskId: string | null;
+  /** Zusatzangabe, z. B. «Badge-ID: 044D…». */
+  detail: string | null;
   responsibleName: string;
   status: OnboardingTaskStatus;
   title: string;
@@ -69,6 +73,9 @@ function task(value: unknown): OnboardingTask | null {
     canUpdate: item.canUpdate === true,
     dueOn: item.dueOn,
     id: item.id,
+    parentTaskId:
+      typeof item.parentTaskId === "string" ? item.parentTaskId : null,
+    detail: typeof item.detail === "string" ? item.detail : null,
     responsibleName:
       typeof item.responsibleName === "string" ? item.responsibleName : "",
     status: item.status as OnboardingTaskStatus,
@@ -305,4 +312,23 @@ export function onboardingDetailRows(
   return rows.filter(
     (row): row is { label: string; value: string } => row.value !== null,
   );
+}
+
+/** Unterpunkte direkt nach ihrer Aufgabe (sonst Reihenfolge wie geliefert). */
+export function tasksWithSubtasks(
+  tasks: readonly OnboardingTask[],
+): OnboardingTask[] {
+  const ids = new Set(tasks.map((item) => item.id));
+  const children = new Map<string, OnboardingTask[]>();
+  for (const item of tasks) {
+    if (item.parentTaskId && ids.has(item.parentTaskId)) {
+      children.set(item.parentTaskId, [
+        ...(children.get(item.parentTaskId) ?? []),
+        item,
+      ]);
+    }
+  }
+  return tasks
+    .filter((item) => !item.parentTaskId || !ids.has(item.parentTaskId))
+    .flatMap((item) => [item, ...(children.get(item.id) ?? [])]);
 }

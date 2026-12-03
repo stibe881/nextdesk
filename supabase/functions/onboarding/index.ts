@@ -1436,7 +1436,7 @@ async function listWorkspace(
         admin
           .from("onboarding_tasks")
           .select(
-            "id, entry_id, title, due_on, responsible_user_id, department_id, status, position",
+            "id, entry_id, parent_task_id, detail, title, due_on, responsible_user_id, department_id, status, position",
           )
           .eq("tenant_id", tenantId)
           .in("entry_id", entryIds)
@@ -1597,6 +1597,11 @@ async function listWorkspace(
       tasks: (tasksByEntry.get(String(entry.id)) ?? []).map((task) => ({
         id: String(task.id),
         title: String(task.title),
+        // Unterpunkt (z. B. «Badge-ID im Printserver eingetragen») und
+        // Zusatzangabe (z. B. «Badge-ID: 044D…»), Migration 0415.
+        parentTaskId:
+          typeof task.parent_task_id === "string" ? task.parent_task_id : null,
+        detail: typeof task.detail === "string" ? task.detail : null,
         dueOn: String(task.due_on),
         responsibleName:
           typeof task.department_id === "string" && !task.responsible_user_id

@@ -43,13 +43,22 @@ describe("parseAbacusOverview", () => {
         },
         { id: "u2", section: "changed", personName: "X", receivedAt: "y" },
       ],
+      unmatchedBadges: [
+        {
+          id: "b1",
+          personName: "Sharon Hanford",
+          badgeNumber: "044D6782671390",
+          receivedAt: "2026-12-01T16:26:00Z",
+        },
+      ],
       upcomingWithoutImport: ["e2", 3],
     });
     expect(overview?.canReview).toBe(true);
     expect(overview?.lastRun?.imported).toBe(2);
     expect(overview?.badges).toHaveLength(1);
     expect(overview?.changes[0]?.status).toBe("confirmed");
-    expect(overview?.unmatched.map((item) => item.id)).toEqual(["u1"]);
+    expect(overview?.unmatched.map((item) => item.id)).toEqual(["u1", "b1"]);
+    expect(overview?.unmatched[1]?.section).toBe("badge");
     expect(overview?.upcomingWithoutImport).toEqual(["e2"]);
   });
 

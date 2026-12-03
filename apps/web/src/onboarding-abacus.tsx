@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   EyeOff,
+  IdCard,
   Link2,
   Plus,
   RefreshCw,
@@ -46,7 +47,9 @@ export type AbacusChange = {
 
 export type AbacusUnmatched = {
   id: string;
-  section: "imported" | "error";
+  /** «badge»: Mail «Ein neuer Badge wurde hinzugefügt» ohne passenden Eintritt. */
+  section: "imported" | "error" | "badge";
+  badgeNumber?: string | null;
   personName: string;
   inDirectory: boolean;
   receivedAt: string;
@@ -130,22 +133,42 @@ export function parseAbacusOverview(value: unknown): AbacusOverview | null {
           ]
         : [],
     ),
-    unmatched: rows(value.unmatched).flatMap((row): AbacusUnmatched[] =>
-      text(row.id) &&
-      text(row.personName) &&
-      text(row.receivedAt) &&
-      (row.section === "imported" || row.section === "error")
-        ? [
-            {
-              id: text(row.id)!,
-              section: row.section,
-              personName: text(row.personName)!,
-              inDirectory: row.inDirectory === true,
-              receivedAt: text(row.receivedAt)!,
-            },
-          ]
-        : [],
-    ),
+    unmatched: rows(value.unmatched)
+      .flatMap((row): AbacusUnmatched[] =>
+        text(row.id) &&
+        text(row.personName) &&
+        text(row.receivedAt) &&
+        (row.section === "imported" || row.section === "error")
+          ? [
+              {
+                id: text(row.id)!,
+                section: row.section,
+                personName: text(row.personName)!,
+                inDirectory: row.inDirectory === true,
+                receivedAt: text(row.receivedAt)!,
+              },
+            ]
+          : [],
+      )
+      .concat(
+        rows(value.unmatchedBadges).flatMap((row): AbacusUnmatched[] =>
+          text(row.id) &&
+          text(row.personName) &&
+          text(row.badgeNumber) &&
+          text(row.receivedAt)
+            ? [
+                {
+                  id: text(row.id)!,
+                  section: "badge",
+                  personName: text(row.personName)!,
+                  badgeNumber: text(row.badgeNumber),
+                  inDirectory: false,
+                  receivedAt: text(row.receivedAt)!,
+                },
+              ]
+            : [],
+        ),
+      ),
     upcomingWithoutImport: Array.isArray(value.upcomingWithoutImport)
       ? value.upcomingWithoutImport.filter(
           (id): id is string => typeof id === "string",
@@ -237,7 +260,12 @@ export function AbacusEntryBadges({
   );
 }
 
-type EntryOption = { id: string; employeeName: string; kindLabel: string };
+type EntryOption = {
+  id: string;
+  employeeName: string;
+  kind: string;
+  kindLabel: string;
+};
 
 /** Bereich «Abacus-Import» oberhalb der Liste der Ein-/Austritte. */
 export function AbacusImportPanel({
@@ -445,8 +473,8 @@ export function AbacusImportPanel({
             </span>
           </h4>
           <p className="onboarding-abacus__hint">
-            Diese Personen stehen im Report, haben aber keinen passenden Ein-
-            oder Austritt in nextDesk.
+            Diese Personen stehen im Report oder in einer Badge-Meldung, haben
+            aber keinen passenden Ein- oder Austritt in nextDesk.
           </p>
           <ul className="onboarding-abacus__unmatched">
             {overview.unmatched.map((item) => (
@@ -456,7 +484,12 @@ export function AbacusImportPanel({
                   <span
                     className={`onboarding-abacus__badge onboarding-abacus__badge--${item.section === "error" ? "error" : "ok"}`}
                   >
-                    {item.section === "error" ? (
+                    {item.section === "badge" ? (
+                      <>
+                        <IdCard aria-hidden="true" size={12} />
+                        Badge {item.badgeNumber}
+                      </>
+                    ) : item.section === "error" ? (
                       <>
                         <AlertTriangle aria-hidden="true" size={12} />
                         Importfehler
@@ -484,22 +517,34 @@ export function AbacusImportPanel({
                         value={assignEntry}
                       >
                         <option value="">Ein-/Austritt wählen …</option>
-                        {entries.map((entry) => (
-                          <option key={entry.id} value={entry.id}>
-                            {entry.employeeName} ({entry.kindLabel})
-                          </option>
-                        ))}
+                        {entries
+                          .filter(
+                            (entry) =>
+                              item.section !== "badge" ||
+                              entry.kind === "onboarding",
+                          )
+                          .map((entry) => (
+                            <option key={entry.id} value={entry.id}>
+                              {entry.employeeName} ({entry.kindLabel})
+                            </option>
+                          ))}
                       </select>
                       <button
                         className="primary-button"
                         disabled={!assignEntry || busy !== null}
                         onClick={() =>
                           void run(`assign:${item.id}`, () =>
-                            client.rpc("assign_abacus_item", {
-                              p_tenant_id: tenantId,
-                              p_item_id: item.id,
-                              p_entry_id: assignEntry,
-                            }),
+                            item.section === "badge"
+                              ? client.rpc("assign_onboarding_badge", {
+                                  p_tenant_id: tenantId,
+                                  p_event_id: item.id,
+                                  p_entry_id: assignEntry,
+                                })
+                              : client.rpc("assign_abacus_item", {
+                                  p_tenant_id: tenantId,
+                                  p_item_id: item.id,
+                                  p_entry_id: assignEntry,
+                                }),
                           ).then(() => {
                             setAssignFor(null);
                             setAssignEntry("");
@@ -553,10 +598,15 @@ export function AbacusImportPanel({
                               )
                             ) {
                               await run(`dismiss:${item.id}`, () =>
-                                client.rpc("dismiss_abacus_item", {
-                                  p_tenant_id: tenantId,
-                                  p_item_id: item.id,
-                                }),
+                                item.section === "badge"
+                                  ? client.rpc("dismiss_onboarding_badge", {
+                                      p_tenant_id: tenantId,
+                                      p_event_id: item.id,
+                                    })
+                                  : client.rpc("dismiss_abacus_item", {
+                                      p_tenant_id: tenantId,
+                                      p_item_id: item.id,
+                                    }),
                               );
                             }
                           })()

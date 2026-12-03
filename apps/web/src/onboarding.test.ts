@@ -198,3 +198,38 @@ describe("Eintritte zuweisen", () => {
     ).toEqual(["A", "C"]);
   });
 });
+
+describe("groupTasks mit Unterpunkten", () => {
+  it("zeigt eine erledigte Aufgabe mit offenem Unterpunkt bei den offenen", () => {
+    const today = new Date("2026-12-03T12:00:00");
+    const base = {
+      responsibleName: "ICT",
+      canUpdate: true,
+      exception: null,
+    };
+    const groups = groupTasks(
+      [
+        {
+          ...base,
+          id: "p",
+          title: "Badge bereitstellen",
+          dueOn: "2026-12-01",
+          status: "completed",
+          detail: "Badge-ID: 044D",
+        },
+        {
+          ...base,
+          id: "c",
+          title: "Badge-ID im Printserver eingetragen",
+          dueOn: "2026-12-05",
+          status: "open",
+          parentTaskId: "p",
+        },
+      ],
+      today,
+    );
+    expect(
+      groups.map((group) => [group.key, group.tasks.map((task) => task.id)]),
+    ).toEqual([["soon", ["p"]]]);
+  });
+});

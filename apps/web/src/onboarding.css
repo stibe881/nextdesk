@@ -1304,3 +1304,18 @@ button.onboarding__exception-button {
   background: var(--warning-soft);
   color: var(--warning);
 }
+
+/* Unterpunkt einer Aufgabe (z. B. «Badge-ID im Printserver eingetragen») */
+.onboarding__task--sub {
+  margin-left: 34px;
+  border-left: 2px solid var(--border);
+  padding-left: 10px;
+}
+.onboarding__task-detail {
+  color: var(--primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}

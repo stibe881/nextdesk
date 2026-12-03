@@ -442,6 +442,8 @@ begin
         order by item.name_key, item.section, run.received_at desc
       ) unmatched
     ), '[]'::jsonb),
+    -- Badge-Meldungen ohne passenden Eintritt (Migration 0415).
+    'unmatchedBadges', public.onboarding_badge_unmatched(p_tenant_id),
     -- Eintritte in den nächsten 14 Tagen ohne «In Abacus erfasst».
     'upcomingWithoutImport', coalesce((
       select jsonb_agg(entry.id)
