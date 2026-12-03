@@ -149,6 +149,10 @@ import "./ticket-experience.css";
 import { TicketPdfRecord } from "./ticket-pdf-record";
 import { TicketCoordination } from "./ticket-coordination";
 import { TicketSlaBreachReason } from "./ticket-sla-breach-reason";
+import {
+  TicketRequesterChange,
+  type RequesterOption,
+} from "./ticket-requester-change";
 import { TicketSupportLevel } from "./ticket-support-level";
 import { TicketSuspicionAction } from "./ticket-suspicion-action";
 import { IpamTicketPanel } from "./ipam-ticket-panel";
@@ -273,6 +277,8 @@ type UpdateTicketAction = {
   assignedTeamId?: string | null;
   subject?: string;
   description?: string;
+  /** Anfragende Person wechseln (Kontakt aus ticket_requesters). */
+  requesterContactId?: string;
 };
 
 type TicketAgentAssignmentAction =
@@ -4976,6 +4982,26 @@ export function TicketDetail({
     [tenantId],
   );
 
+  /** Anfragende Person wechseln (Stift neben dem Namen). */
+  async function changeRequester(requester: RequesterOption) {
+    setPendingAction("update");
+    setError("");
+    try {
+      await invokeTicketOperation({
+        type: "updateTicket",
+        tenantId,
+        ticketId,
+        requesterContactId: requester.id,
+      });
+      onChanged();
+      await loadTicket();
+    } catch (nextError) {
+      setError(await functionErrorMessage(nextError, errorMessage(nextError)));
+    } finally {
+      setPendingAction(null);
+    }
+  }
+
   const loadRequesterProfile = useCallback(
     async (contact: TicketRequesterContact | null, canUpdate: boolean) => {
       if (!contact || !canUpdate) {
@@ -9131,6 +9157,14 @@ export function TicketDetail({
                           detail.requesterContact.displayName,
                         )
                       )}
+                      {detail.canUpdate && !requesterView ? (
+                        <TicketRequesterChange
+                          currentId={detail.requesterContact.id}
+                          disabled={pendingAction !== null}
+                          onSelect={changeRequester}
+                          tenantId={tenantId}
+                        />
+                      ) : null}
                       {emailSenderContacts && !requesterView ? (
                         <ul
                           aria-label="Kontaktdaten aus der E-Mail"
