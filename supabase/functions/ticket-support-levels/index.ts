@@ -52,7 +52,14 @@ type Action =
     }
   | { type: "queueLevels"; tenantId: string }
   | { type: "reportSuspicion"; tenantId: string; ticketId: string }
-  | { type: "report"; tenantId: string; startsAt: string; endsAt: string };
+  | {
+      type: "report";
+      tenantId: string;
+      startsAt: string;
+      endsAt: string;
+      /** Ausgewählte Abteilungen (nur eigene); ohne Angabe alle eigenen. */
+      departmentIds?: string[];
+    };
 
 const MAX_REPORT_DAYS = 400;
 const PAGE_SIZE = 1_000;
@@ -153,7 +160,18 @@ export function parseAction(value: unknown): Action | null {
         : null;
     case "report": {
       if (
-        !hasOnlyKeys(value, ["type", "tenantId", "startsAt", "endsAt"]) ||
+        !hasOnlyKeys(value, [
+          "type",
+          "tenantId",
+          "startsAt",
+          "endsAt",
+          "departmentIds",
+        ]) ||
+        (value.departmentIds !== undefined &&
+          (!Array.isArray(value.departmentIds) ||
+            value.departmentIds.length === 0 ||
+            value.departmentIds.length > 50 ||
+            !value.departmentIds.every(isUuid))) ||
         !isIsoTimestamp(value.startsAt) ||
         !isIsoTimestamp(value.endsAt)
       ) {
@@ -169,6 +187,17 @@ export function parseAction(value: unknown): Action | null {
         tenantId,
         startsAt: value.startsAt,
         endsAt: value.endsAt,
+        ...(Array.isArray(value.departmentIds)
+          ? {
+              departmentIds: [
+                ...new Set(
+                  (value.departmentIds as string[]).map((id) =>
+                    id.toLowerCase(),
+                  ),
+                ),
+              ],
+            }
+          : {}),
       };
     }
     default:
@@ -957,15 +986,27 @@ async function report(
       (row: Row) => row.department_id,
     ),
   );
+  // Abteilungen der eigenen Teams; ausgewertet werden nur diese (bzw. die
+  // ausgewählten davon).
+  const ownDepartmentIds = new Set<string>();
   const readableTeamIds = new Set<string>(
     (membershipsResult.data ?? []).flatMap((row: Row) => {
       const team = one<Row>(row.teams);
-      return isUuid(row.team_id) &&
+      if (
+        isUuid(row.team_id) &&
         team?.active === true &&
         activeDepartmentIds.has(team.department_id)
-        ? [row.team_id]
-        : [];
+      ) {
+        ownDepartmentIds.add(String(team.department_id));
+        return [row.team_id];
+      }
+      return [];
     }),
+  );
+  const scopeDepartmentIds = new Set(
+    (action.departmentIds ?? [...ownDepartmentIds]).filter((id) =>
+      ownDepartmentIds.has(id),
+    ),
   );
   const visible = (currentTeamId: unknown, passedTeamIds: unknown[]) =>
     !isUuid(currentTeamId) ||
@@ -1038,6 +1079,7 @@ async function report(
   const resolvedTickets: ReportTicket[] = tickets.flatMap((ticket) => {
     const history = changesByTicket.get(String(ticket.id)) ?? [];
     if (
+      !scopeDepartmentIds.has(String(ticket.department_id)) ||
       !visible(
         ticket.assigned_team_id,
         history.flatMap((c) => c.teams),
@@ -1066,7 +1108,7 @@ async function report(
   const { data: periodRows, error: periodError } = await admin
     .from("ticket_support_level_changes")
     .select(
-      "ticket_id, from_level, to_level, from_team_id, to_team_id, kind, created_at, tickets(category_id, assigned_team_id)",
+      "ticket_id, from_level, to_level, from_team_id, to_team_id, kind, created_at, tickets(category_id, assigned_team_id, department_id)",
     )
     .eq("tenant_id", action.tenantId)
     .in("kind", ["escalated", "returned"])
@@ -1079,6 +1121,7 @@ async function report(
     const ticket = one<Row>(row.tickets);
     if (
       !ticket ||
+      !scopeDepartmentIds.has(String(ticket.department_id)) ||
       !visible(ticket.assigned_team_id, [row.from_team_id, row.to_team_id])
     ) {
       return [];

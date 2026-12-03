@@ -13,9 +13,12 @@ import {
  * denselben Zeitraum wie der übrige Bericht.
  */
 export function SupportLevelReportPanel({
+  departmentIds = null,
   range,
   tenantId,
 }: {
+  /** Ausgewertete Abteilungen (null: alle eigenen). */
+  departmentIds?: string[] | null;
   range: { startsAt: string; endsAt: string };
   tenantId: string;
 }) {
@@ -25,11 +28,11 @@ export function SupportLevelReportPanel({
     report: SupportLevelReport | null;
     error: string;
   } | null>(null);
-  const key = `${tenantId}|${range.startsAt}|${range.endsAt}`;
+  const key = `${tenantId}|${range.startsAt}|${range.endsAt}|${departmentIds?.join(",") ?? ""}`;
 
   useEffect(() => {
     let active = true;
-    loadSupportLevelReport(tenantId, range)
+    loadSupportLevelReport(tenantId, range, departmentIds)
       .then((report) => {
         if (active) setState({ key, report, error: "" });
       })

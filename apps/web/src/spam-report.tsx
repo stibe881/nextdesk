@@ -36,7 +36,14 @@ function formatDay(value: string): string {
     : value;
 }
 
-export function SpamReportPanel({ tenantId }: { tenantId: string }) {
+export function SpamReportPanel({
+  departmentIds = null,
+  tenantId,
+}: {
+  /** Ausgewertete Abteilungen (null: alle eigenen). */
+  departmentIds?: string[] | null;
+  tenantId: string;
+}) {
   const [days, setDays] = useState<number>(30);
   const [report, setReport] = useState<SpamReport | null>(null);
   const [loading, setLoading] = useState(false);
@@ -53,7 +60,14 @@ export function SpamReportPanel({ tenantId }: { tenantId: string }) {
       const range = spamRange(days);
       const { data, error: invokeError } = await supabase.functions.invoke(
         "ticket-bulk-status",
-        { body: { type: "spamReport", tenantId, ...range } },
+        {
+          body: {
+            type: "spamReport",
+            tenantId,
+            ...range,
+            ...(departmentIds ? { departmentIds } : {}),
+          },
+        },
       );
       if (invokeError) throw invokeError;
       const parsed = parseSpamReport(data);
@@ -71,7 +85,7 @@ export function SpamReportPanel({ tenantId }: { tenantId: string }) {
     } finally {
       if (version.current === current) setLoading(false);
     }
-  }, [days, tenantId]);
+  }, [days, departmentIds, tenantId]);
 
   useEffect(() => {
     void load();

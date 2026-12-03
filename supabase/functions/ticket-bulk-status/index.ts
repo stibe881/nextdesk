@@ -42,7 +42,14 @@ type Action =
   | { type: "listSpam"; tenantId: string }
   | { type: "listSpamSenders"; tenantId: string }
   | { type: "removeSpamSender"; tenantId: string; senderId: string }
-  | { type: "spamReport"; tenantId: string; from: string; to: string };
+  | {
+      type: "spamReport";
+      tenantId: string;
+      from: string;
+      to: string;
+      /** Ausgewählte Abteilungen (nur eigene); ohne Angabe alle eigenen. */
+      departmentIds: string[] | null;
+    };
 
 type AttachmentCleanupJob = {
   cleanupId: string;
@@ -224,7 +231,12 @@ function parseAction(value: unknown): Action | null {
   }
   if (
     value.type === "spamReport" &&
-    hasOnlyKeys(value, ["type", "tenantId", "from", "to"]) &&
+    hasOnlyKeys(value, ["type", "tenantId", "from", "to", "departmentIds"]) &&
+    (value.departmentIds === undefined ||
+      (Array.isArray(value.departmentIds) &&
+        value.departmentIds.length > 0 &&
+        value.departmentIds.length <= 50 &&
+        value.departmentIds.every(isUuid))) &&
     typeof value.from === "string" &&
     typeof value.to === "string" &&
     !Number.isNaN(Date.parse(value.from)) &&
@@ -235,6 +247,13 @@ function parseAction(value: unknown): Action | null {
       tenantId: value.tenantId,
       from: new Date(value.from).toISOString(),
       to: new Date(value.to).toISOString(),
+      departmentIds: Array.isArray(value.departmentIds)
+        ? [
+            ...new Set(
+              (value.departmentIds as string[]).map((id) => id.toLowerCase()),
+            ),
+          ]
+        : null,
     };
   }
   return null;
@@ -712,6 +731,7 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
       p_tenant_id: action.tenantId,
       p_from: action.from,
       p_to: action.to,
+      p_department_ids: action.departmentIds,
     });
     if (error) return spamError(request, error);
     return response(request, { data: isRecord(data) ? data : {} });

@@ -46,6 +46,8 @@ type ReportAction = {
   tenantId: string;
   months: 3 | 6 | 12;
   departmentId: string | null;
+  /** Auswahl «ICT», «Infrastruktur» oder beide (nur eigene Abteilungen). */
+  departmentIds: string[] | null;
   teamId: string | null;
 };
 type Action = ReportAction | { type: "analyze"; tenantId: string };
@@ -63,6 +65,14 @@ export function parseAction(value: unknown): Action | null {
   const months = value.months === undefined ? 6 : value.months;
   const departmentId = value.departmentId ?? null;
   const teamId = value.teamId ?? null;
+  const departmentIds = value.departmentIds ?? null;
+  if (
+    departmentIds !== null &&
+    (!Array.isArray(departmentIds) || departmentIds.length === 0 || departmentIds.length > 50 ||
+      !departmentIds.every(isUuid))
+  ) {
+    return null;
+  }
   if (
     (months !== 3 && months !== 6 && months !== 12) ||
     (departmentId !== null && !isUuid(departmentId)) ||
@@ -70,7 +80,14 @@ export function parseAction(value: unknown): Action | null {
   ) {
     return null;
   }
-  return { type: "getReport", tenantId: value.tenantId, months, departmentId, teamId };
+  return {
+    type: "getReport",
+    tenantId: value.tenantId,
+    months,
+    departmentId,
+    departmentIds: departmentIds ? [...new Set(departmentIds.map((id: string) => id.toLowerCase()))] : null,
+    teamId,
+  };
 }
 
 async function aiAllowed(admin: Admin, tenantId: string) {
@@ -221,7 +238,41 @@ function one<T>(value: unknown): T | null {
   return (Array.isArray(value) ? value[0] ?? null : value ?? null) as T | null;
 }
 
-async function report(admin: Admin, action: ReportAction) {
+/** Abteilungen der eigenen Teams (aktives Team, aktive Mitgliedschaft). */
+async function accessibleDepartmentIds(admin: Admin, tenantId: string, actorId: string): Promise<string[]> {
+  const [teams, memberships] = await Promise.all([
+    admin.from("team_memberships")
+      .select("team_id, teams!team_memberships_team_tenant_fk!inner(active, department_id)")
+      .eq("tenant_id", tenantId)
+      .eq("user_id", actorId),
+    admin.from("department_memberships")
+      .select("department_id")
+      .eq("tenant_id", tenantId)
+      .eq("user_id", actorId)
+      .eq("status", "active"),
+  ]);
+  if (teams.error || memberships.error) {
+    throw new HttpError(503, "report_unavailable", "Der Bericht ist gerade nicht verfügbar.");
+  }
+  const active = new Set(((memberships.data ?? []) as Row[]).map((row) => String(row.department_id)));
+  const result = new Set<string>();
+  for (const row of (teams.data ?? []) as Row[]) {
+    const team = one<{ active?: unknown; department_id?: unknown }>(row.teams);
+    if (team?.active === true && typeof team.department_id === "string" && active.has(team.department_id)) {
+      result.add(team.department_id);
+    }
+  }
+  return [...result];
+}
+
+// Platzhalter für «keine Abteilung»: PostgREST braucht eine nicht leere Liste.
+const NO_DEPARTMENT = "00000000-0000-0000-0000-000000000000";
+
+async function report(admin: Admin, action: ReportAction, actorId: string) {
+  const accessible = await accessibleDepartmentIds(admin, action.tenantId, actorId);
+  const selected = (action.departmentIds ?? accessible).filter((id) => accessible.includes(id))
+    .filter((id) => !action.departmentId || id === action.departmentId);
+  const scope = selected.length ? selected : [NO_DEPARTMENT];
   const months = recentMonths(action.months);
   const since = `${months[0]}T00:00:00Z`;
   const allowed = await aiAllowed(admin, action.tenantId);
@@ -229,9 +280,11 @@ async function report(admin: Admin, action: ReportAction) {
 
   const [departments, teams] = await Promise.all([
     admin.from("departments").select("id, name").eq("tenant_id", action.tenantId).eq("active", true)
+      .in("id", accessible.length ? accessible : [NO_DEPARTMENT])
       .order("name").limit(200),
     admin.from("teams").select("id, name, department_id").eq("tenant_id", action.tenantId)
-      .eq("active", true).order("name").limit(300),
+      .eq("active", true).in("department_id", accessible.length ? accessible : [NO_DEPARTMENT])
+      .order("name").limit(300),
   ]);
 
   const ratingRows = await fetchAll<Row>((from, to) => {
@@ -242,7 +295,7 @@ async function report(admin: Admin, action: ReportAction) {
       .gte("submitted_at", since)
       .order("submitted_at", { ascending: true })
       .range(from, to);
-    if (action.departmentId) query = query.eq("tickets.department_id", action.departmentId);
+    query = query.in("tickets.department_id", scope);
     if (action.teamId) query = query.eq("tickets.assigned_team_id", action.teamId);
     return query;
   }, MAX_RATING_ROWS);
@@ -268,7 +321,7 @@ async function report(admin: Admin, action: ReportAction) {
       .gte("month", months[0])
       .gt("comment_count", 0)
       .limit(20_000);
-    if (action.departmentId) aggregateQuery = aggregateQuery.eq("department_id", action.departmentId);
+    aggregateQuery = aggregateQuery.in("department_id", scope);
     if (action.teamId) aggregateQuery = aggregateQuery.eq("team_id", action.teamId);
     const aggregates = await aggregateQuery;
     if (aggregates.error) throw new HttpError(503, "report_unavailable", "Der Bericht ist gerade nicht verfügbar.");
@@ -291,7 +344,7 @@ async function report(admin: Admin, action: ReportAction) {
       .gte("analyzed_at", since)
       .order("analyzed_at", { ascending: false })
       .limit(400);
-    if (action.departmentId) quoteQuery = quoteQuery.eq("tickets.department_id", action.departmentId);
+    quoteQuery = quoteQuery.in("tickets.department_id", scope);
     if (action.teamId) quoteQuery = quoteQuery.eq("tickets.assigned_team_id", action.teamId);
     const quoteRows = ((await quoteQuery).data ?? []) as Row[];
     const quotes: { themeKey: string; sentiment: string; quote: string }[] = [];
@@ -360,7 +413,7 @@ const userHandler = withSupabase(
       }
       await authorize(context.supabaseAdmin, context.supabase, action.tenantId, actorId);
       if (action.type === "getReport") {
-        return json(request, { data: await report(context.supabaseAdmin, action) });
+        return json(request, { data: await report(context.supabaseAdmin, action, actorId) });
       }
       const allowed = await aiAllowed(context.supabaseAdmin, action.tenantId);
       if (!allowed.ok) {

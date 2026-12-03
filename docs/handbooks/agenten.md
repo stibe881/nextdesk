@@ -202,6 +202,14 @@ Mehr dazu unter «Spam».
 
 Mehr dazu unter «Spam».
 
+### Wie wähle ich die Abteilung für Berichte?
+
+1. Öffne **Berichte**. Ausgewertet werden nur die Abteilungen, in denen du in einem aktiven Team bist.
+2. Hast du Zugriff auf mehrere Abteilungen (z. B. ICT und Infrastruktur), fragt die Seite zuerst, welche du auswerten willst: eine Abteilung oder **Beide zusammen** bzw. **Alle zusammen**.
+3. Um später zu wechseln, wähle oben unter **Abteilung** eine andere Abteilung. Die Auswahl gilt für alle Berichte (Kennzahlen, vordefinierte Berichte, Feedback-Themen, Spam, Supportstufen und zusammengeführte Tickets).
+
+Mehr dazu unter «Navigation».
+
 ### Wie sehe ich die Spam-Auswertung?
 
 1. Öffne **Berichte → Spam**.
@@ -2536,6 +2544,11 @@ Die linke Navigation ist gegliedert in:
 Welche Einträge du siehst, hängt von den freigeschalteten Funktionen und
 deinen Berechtigungen ab.
 
+**Berichte** werten nur die Abteilungen aus, in denen du in einem aktiven Team
+bist. Hast du Zugriff auf mehrere, fragt die Seite beim Öffnen, ob du eine
+davon oder alle zusammen auswerten willst; oben unter **Abteilung** kannst du
+jederzeit wechseln.
+
 Zahlen neben den Einträgen zeigen, was auf dich wartet: bei **Tickets** die
 offenen Tickets, die noch keinem Agenten zugewiesen sind (auch wenn schon ein
 Team gesetzt ist) – dieselbe Zahl wie in der Kachel «Nicht zugewiesene
@@ -4136,6 +4149,8 @@ Arbeit» oder «Blockiert». Verzögert sich eine Aufgabe, verknüpfst du über 
 **Schraubenschlüssel** ein Ausnahmeticket; es erscheint dann unter der
 Aufgabe. Bei Eintritten aus einer Mail klappst du unten **Angaben aus der
 Eintrittsmeldung** auf. Die Eintrittsmeldung selbst (PDF) öffnest du mit **Eintrittsmeldung (PDF) öffnen**. Mit dem Recht, Eintritte zu verwalten, löschst du dort mit **Eintritt löschen** bzw. **Austritt löschen** den ganzen Eintritt samt Aufgaben; sie bleibt beim Eintritt gespeichert, auch wenn das Mail-Ticket entfällt. In der App steht auf der Startseite immer die Kachel **Ein-/Austritte**, auch ohne offene Eintritte («Keine offenen Eintritte»).
+
+**Checkliste eines Eintritts.** Jeder Eintritt enthält dieselben Aufgaben: **Badge bereitstellen** (bei einer Meldung per PDF nur, wenn ein Badge bestellt ist), **ICT-Ausstattung bereitstellen** mit je einem Unterpunkt für **Notebook**, **iPhone**, **iPad** und **Surface**, sofern das Gerät im PDF unter «ICT-Ausstattung» steht, **Konto und Zugriffe einrichten** mit dem Unterpunkt **Team in MS Teams zuweisen** und – wenn ein iPhone bestellt ist – **Telefonnummer in MS Teams zuweisen**. Unterpunkte hakst du einzeln ab. Dazu kommen allfällige Abteilungsaufgaben.
 
 **Meldungen per Mail.** Schickt die Personal-App eine Eintritts- oder Austrittsmeldung (PDF) per Mail, legt nextDesk daraus automatisch einen Eintritt bzw. Austritt an und ersetzt das Mail-Ticket. Ein Austritt enthält die Aufgaben aus der Meldung (Rückgabe der ICT-Ausstattung, Gruppenpostfächer) und «Konto und Zugriffe deaktivieren». Kommt dieselbe Meldung (gleiche Person, gleiches Datum) ein zweites Mal, erscheint sie nicht in der Ticketliste, sondern im Papierkorb der Tickets; dort kannst du sie 90 Tage lang wiederherstellen.
 

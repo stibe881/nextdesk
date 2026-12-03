@@ -410,10 +410,16 @@ export async function loadQueueLevels(
 export async function loadSupportLevelReport(
   tenantId: string,
   range: { startsAt: string; endsAt: string },
+  departmentIds: string[] | null = null,
 ): Promise<SupportLevelReport> {
   const parsed = parseSupportLevelReport(
     await invoke(
-      { type: "report", tenantId, ...range },
+      {
+        type: "report",
+        tenantId,
+        ...range,
+        ...(departmentIds ? { departmentIds } : {}),
+      },
       "Der Stufenbericht konnte nicht geladen werden.",
     ),
   );
