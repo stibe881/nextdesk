@@ -1585,6 +1585,16 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 1. Buchen Sie vorhandenen Bestand zuerst an einen anderen Ort um.
 2. Klicken Sie unter **Lagerorte** auf den Papierkorb (**Löschen**). Bisherige Buchungen bleiben erhalten.
 3. Gelöschte Lagerorte erscheinen blass; **Wieder aktivieren** holt sie zurück.
+4. Neben **Wieder aktivieren** löscht der rote Papierkorb (**Endgültig löschen**) einen archivierten Lagerort dauerhaft, auch aus dem Archiv. Das geht nur, wenn der Lagerort nie Buchungen, Inventuren oder Reservationen hatte; sonst bleibt er im Archiv.
+
+Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
+
+### Wie lösche ich ein archiviertes Lager endgültig?
+
+1. Archivieren Sie das Lager zuerst unter **Lager → Lagerorte** mit dem Papierkorb in der Karte des Lagers.
+2. Klicken Sie beim archivierten Lager neben **Wieder aktivieren** auf den roten Papierkorb (**Endgültig löschen**) und bestätigen Sie die Rückfrage.
+3. Das Lager und alle seine Lagerplätze werden dauerhaft gelöscht und erscheinen auch nicht mehr im Archiv.
+4. Hat einer der Lagerplätze Buchungen, Inventuren oder Reservationen, wird nichts gelöscht und das Lager bleibt im Archiv.
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 

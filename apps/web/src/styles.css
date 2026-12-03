@@ -24452,3 +24452,12 @@ button.inventory__metric--link:focus-visible {
 .inventory__place-occupants {
   color: var(--primary);
 }
+
+/* Endgültig löschen (archivierte Lager und Lagerplätze). */
+.icon-button.icon-button--danger {
+  color: var(--danger);
+}
+.icon-button.icon-button--danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
