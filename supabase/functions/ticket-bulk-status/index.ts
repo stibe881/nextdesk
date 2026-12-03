@@ -1,4 +1,5 @@
 import { ticketIdsWithOpenSlaBreach } from "../_shared/sla-breach-gate.ts";
+import { ticketIdsWithoutTeamEntry } from "../_shared/conversation-gate.ts";
 import { withSupabase } from "@supabase/server";
 
 const APP_ORIGIN = "https://app.nextdesk.ch";
@@ -838,6 +839,31 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
           error: {
             code: "sla_breach_reason_required",
             message: `${openBreaches.length === 1 ? "Bei einem Ticket fehlt" : `Bei ${openBreaches.length} Tickets fehlt`} die Ursache der SLA-Verletzung. Bitte zuerst im Ticket erfassen.`,
+          },
+        },
+        422,
+      );
+    }
+    // Ohne Antwort oder interne Notiz des Teams kein Abschluss.
+    const unanswered = await ticketIdsWithoutTeamEntry(
+      context.supabaseAdmin,
+      action.tenantId,
+      action.ticketIds,
+    );
+    if (unanswered === null) {
+      return response(
+        request,
+        { error: { code: "conversation_lookup_failed" } },
+        503,
+      );
+    }
+    if (unanswered.length > 0) {
+      return response(
+        request,
+        {
+          error: {
+            code: "ticket_conversation_required",
+            message: `${unanswered.length === 1 ? "Bei einem Ticket fehlt" : `Bei ${unanswered.length} Tickets fehlt`} noch eine Antwort oder interne Notiz in der Unterhaltung. Bitte zuerst im Ticket erfassen.`,
           },
         },
         422,

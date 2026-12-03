@@ -87,6 +87,8 @@ export async function functionErrorMessage(
       return "Der Status «Neu» kann erst geändert werden, wenn das Ticket einer Person zugewiesen ist.";
     case "sla_breach_reason_required":
       return "Bitte zuerst die Ursache der SLA-Verletzung im Ticket erfassen. Danach lässt sich das Ticket lösen oder schliessen.";
+    case "ticket_conversation_required":
+      return "Bitte zuerst in der Unterhaltung eine Antwort an die anfragende Person oder eine interne Notiz erfassen. Danach lässt sich das Ticket lösen oder schliessen.";
     case "ticket_children_open":
       return "Das Ticket kann erst gelöst oder geschlossen werden, wenn alle Teil-Tickets gelöst oder geschlossen sind.";
     case "ticket_required_fields_missing": {

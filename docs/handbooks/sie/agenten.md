@@ -133,6 +133,7 @@ Mehr dazu unter «Kanban».
 2. Wählen Sie den **Neuen Status**.
 3. Klicken Sie auf **Status für Auswahl setzen**.
 4. Bei dieser Sammelaktion werden Sie nicht automatisch als zugewiesene Person eingetragen.
+5. Lösen oder Schliessen klappt nur, wenn jedes ausgewählte Ticket eine Antwort oder interne Notiz des Teams hat; sonst wird nichts geändert und nextDesk nennt die Anzahl der fehlenden Tickets.
 
 Mehr dazu unter «Ticketliste».
 
@@ -230,6 +231,7 @@ Mehr dazu unter «Ein Ticket bearbeiten».
 2. Wählen Sie im Kopf- oder Infobereich den neuen **Status**.
 3. Alternativ ändern Sie ihn auf der Kachel in Liste und Kanban oder in der App.
 4. Wer den Status ändert, wird automatisch zugewiesene Person (siehe «Wie nehme ich ein Ticket an?»).
+5. Lösen oder schliessen lässt sich ein Ticket erst, wenn in der Unterhaltung mindestens eine Antwort an die anfragende Person oder eine interne Notiz des Teams steht. Nachrichten der anfragenden Person und automatische Einträge zählen nicht.
 
 Mehr dazu unter «Ein Ticket bearbeiten».
 
