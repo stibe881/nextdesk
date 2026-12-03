@@ -1118,3 +1118,189 @@ button.onboarding__exception-button {
   color: var(--warning);
   font-weight: 700;
 }
+
+/* Abacus-Import (Adaxes-Report) */
+.onboarding-abacus {
+  display: grid;
+  gap: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 16px 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.onboarding-abacus__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.onboarding-abacus__head h3 {
+  margin: 0;
+}
+.onboarding-abacus__status,
+.onboarding-abacus__hint,
+.onboarding-abacus__muted {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.onboarding-abacus__hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.onboarding-abacus__alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-weight: 600;
+}
+.onboarding-abacus__block {
+  display: grid;
+  gap: 8px;
+}
+.onboarding-abacus__block h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.onboarding-abacus__count {
+  border-radius: 999px;
+  padding: 1px 8px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+}
+.onboarding-abacus__count--warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.onboarding-abacus__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.onboarding-abacus__card {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: var(--radius);
+  padding: 12px;
+  background: var(--surface-subtle);
+}
+.onboarding-abacus__card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.onboarding-abacus__card-head span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.onboarding-abacus__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.onboarding-abacus__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.onboarding-abacus__actions select {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 200px;
+}
+.onboarding-abacus__done summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.onboarding-abacus__done ul,
+.onboarding-abacus__unmatched,
+.onboarding-abacus__upcoming {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.onboarding-abacus__done li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.onboarding-abacus__done li svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--success);
+}
+.onboarding-abacus__unmatched li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+.onboarding-abacus__unmatched-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.onboarding-abacus__upcoming {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+.onboarding-abacus__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.onboarding-abacus__unmatched .onboarding-abacus__badge {
+  margin-left: 0;
+}
+.onboarding-abacus__badge--ok {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.onboarding-abacus__badge--error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.onboarding-abacus__badge--warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+}

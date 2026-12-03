@@ -2,6 +2,11 @@ import { tn } from "./lib/formality";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { OnboardingDepartmentTasks } from "./onboarding-department-tasks";
 import {
+  AbacusEntryBadges,
+  AbacusImportPanel,
+  useAbacusOverview,
+} from "./onboarding-abacus";
+import {
   BadgeCheck,
   CalendarDays,
   Check,
@@ -1113,6 +1118,31 @@ export function Onboarding({
   useEffect(() => {
     void load();
   }, [focusEntryId, tenantId]);
+  // Abacus-Import (Adaxes-Report): ohne Berechtigung bleibt die Übersicht leer.
+  const abacus = useAbacusOverview(tenantId, workspace);
+  const abacusBadges = useMemo(
+    () =>
+      new Map(
+        (abacus.overview?.badges ?? []).map((badge) => [badge.entryId, badge]),
+      ),
+    [abacus.overview],
+  );
+  const abacusUpcoming = useMemo(
+    () => new Set(abacus.overview?.upcomingWithoutImport ?? []),
+    [abacus.overview],
+  );
+  const openEntryFromAbacus = (entryId: string) => {
+    setEntryFilter("all");
+    setEntryQuery("");
+    setEntryKind("all");
+    setEntryDates(emptyEntryDateFilter);
+    setExpandedEntryIds((current) => new Set([...current, entryId]));
+    window.requestAnimationFrame(() =>
+      document
+        .getElementById(`onboarding-entry-${entryId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+    );
+  };
   useEffect(() => {
     if (
       !focusEntryId ||
@@ -1466,6 +1496,23 @@ export function Onboarding({
           <strong>{counts.completed}</strong>
         </article>
       </div>
+      {abacus.overview && workspace ? (
+        <AbacusImportPanel
+          entries={workspace.entries.map((entry) => ({
+            id: entry.id,
+            employeeName: entry.employeeName,
+            kindLabel: entryKindLabel(entry.kind),
+          }))}
+          onOpenEntry={openEntryFromAbacus}
+          onPlanEntry={(name, kind) => {
+            setDraft({ ...emptyDraft(), employeeName: name, kind });
+            setEditor(true);
+          }}
+          onReload={abacus.reload}
+          overview={abacus.overview}
+          tenantId={tenantId}
+        />
+      ) : null}
       {errorMessage ? (
         <p
           className="onboarding__message onboarding__message--error"
@@ -2041,6 +2088,10 @@ export function Onboarding({
                         >
                           {entryKindLabel(entry.kind)}
                         </span>
+                        <AbacusEntryBadges
+                          badge={abacusBadges.get(entry.id)}
+                          upcomingWithoutImport={abacusUpcoming.has(entry.id)}
+                        />
                         {entry.delegatedFor ? (
                           <span
                             className="onboarding__delegated"

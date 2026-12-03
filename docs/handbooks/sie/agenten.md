@@ -2,7 +2,7 @@
 title: Handbuch für Agenten
 description: Tickets annehmen, bearbeiten und lösen – Übersicht, Arbeitsplatz, Personensuche, Ticketliste, Ticketdetail, Phishing-/Junk-Fälle, Störungen, Wissensdatenbank und Stellvertretung.
 audienceLabel: Agenten
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Handbuch für Agenten
@@ -1720,6 +1720,37 @@ Mehr dazu unter «Eintritte und Austritte».
 2. Klappen Sie den Eintritt bzw. Austritt mit einem Klick auf die Karte auf.
 3. Klicken Sie unten in der Karte auf **Eintritt löschen** bzw. **Austritt löschen** (nur mit dem Recht, Eintritte zu verwalten).
 4. Bestätigen Sie die Rückfrage. Alle Aufgaben, Ausnahmetickets und die gespeicherte Meldung werden ebenfalls entfernt.
+
+Mehr dazu unter «Eintritte und Austritte».
+
+### Wie sehe ich, ob eine Person in Abacus erfasst ist?
+
+1. Öffnen Sie unter **Planung und Betrieb** die **Ein-/Austritte**.
+2. Im Bereich **Abacus-Import** oben sehen Sie, wann der letzte Adaxes-Report eingegangen ist und wie viele Personen neu importiert, angepasst oder mit Fehler gemeldet wurden.
+3. Beim Namen eines Eintritts steht **In Abacus erfasst** mit dem Datum, sobald die Person im Report unter «neu importiert» stand.
+4. **Importfehler** zeigt, dass die Person im letzten Report unter «import errors» stand; stand sie mehrmals hintereinander dort, steht «seit X Reports». Melden Sie den Fehler der Personalabteilung.
+5. **Noch nicht in Abacus** erscheint bei Eintritten in den nächsten 14 Tagen, die noch in keinem Report als importiert gemeldet wurden.
+
+Mehr dazu unter «Eintritte und Austritte».
+
+### Wie bestätige ich eine Mutation aus Abacus?
+
+1. Öffnen Sie unter **Planung und Betrieb** die **Ein-/Austritte**.
+2. Unter **Abacus-Import → Mutationen aus Abacus** steht pro Person, die Abacus angepasst hat, eine Karte mit Name, Funktion, Abteilung und Mail-Adresse aus Entra.
+3. Prüfen Sie die Angaben im Konto der Person und passen Sie bei Bedarf Gruppen, Postfach oder Signatur an.
+4. Braucht die Änderung mehrere Aufgaben, klicken Sie auf **Als Mutation planen**; das Formular öffnet sich mit dem Namen der Person.
+5. Klicken Sie auf **Anpassung bestätigen**. Die Karte wandert unter **Erledigt** und zeigt, wer wann bestätigt hat.
+6. Bestätigen darf, wer das Recht «Abacus-Importe prüfen und Mutationen bestätigen» hat (Standard: alle Rollen, die Eintritte verwalten).
+
+Mehr dazu unter «Eintritte und Austritte».
+
+### Wie ordne ich eine Person aus dem Abacus-Report zu, die nextDesk nicht findet?
+
+1. Öffnen Sie unter **Planung und Betrieb** die **Ein-/Austritte**.
+2. Unter **Abacus-Import → In nextDesk nicht gefunden** stehen Personen aus dem Report ohne passenden Ein- oder Austritt, z. B. weil der Name anders geschrieben ist.
+3. Klicken Sie auf **Zuordnen**, wählen Sie den Ein- oder Austritt und klicken Sie erneut auf **Zuordnen**. Das Badge erscheint dann bei diesem Eintrag.
+4. Fehlt der Eintritt noch, klicken Sie auf **Eintritt planen**; das Formular öffnet sich mit dem Namen. Sobald der Eintritt gespeichert ist, ordnet nextDesk die Person automatisch zu.
+5. Braucht die Person keinen Eintritt (z. B. ohne IT-Konto), klicken Sie auf **Ausblenden** und bestätigen Sie.
 
 Mehr dazu unter «Eintritte und Austritte».
 
@@ -4071,6 +4102,8 @@ Eintrittsmeldung** auf. Die Eintrittsmeldung selbst (PDF) öffnen Sie mit **Eint
 **Meldungen per Mail.** Schickt die Personal-App eine Eintritts- oder Austrittsmeldung (PDF) per Mail, legt nextDesk daraus automatisch einen Eintritt bzw. Austritt an und ersetzt das Mail-Ticket. Ein Austritt enthält die Aufgaben aus der Meldung (Rückgabe der ICT-Ausstattung, Gruppenpostfächer) und «Konto und Zugriffe deaktivieren». Kommt dieselbe Meldung (gleiche Person, gleiches Datum) ein zweites Mal, erscheint sie nicht in der Ticketliste, sondern im Papierkorb der Tickets; dort können Sie sie 90 Tage lang wiederherstellen.
 
 **Mutationen.** Mit der Art **Mutation** erfassen Sie Änderungen bei bestehenden Mitarbeitenden, etwa eine Namensänderung nach einer Heirat oder einen Wechsel von Abteilung/Angebot, Funktion, Standort oder Pensum. In der Liste ist die Karte mit **Mutation** markiert und zeigt bisherige und neue Werte (z. B. «Namensänderung Anna Muster → Anna Meier»). Aufgaben, Zuweisung, Stellvertretung und Löschen funktionieren wie bei Eintritten. Unter **Abteilungsaufgaben** legen Sie mit der Art **Mutation** zusätzliche Aufgaben für Abteilungen fest.
+
+**Abacus-Import.** Der tägliche Mail-Report «Adaxes Abacus Import report», den Adaxes an das Support-Postfach schickt, wird nicht zum Ticket. nextDesk liest daraus die Namen der Abschnitte «neu importiert», «angepasst» und «import errors» und zeigt sie oben unter **Abacus-Import**: Bei passenden Ein- und Austritten erscheinen die Badges **In Abacus erfasst** oder **Importfehler** (bei wiederholten Fehlern «seit X Reports»), bei Eintritten in den nächsten 14 Tagen ohne Import **Noch nicht in Abacus**. Angepasste Personen erscheinen als Karte unter **Mutationen aus Abacus** mit den Angaben aus Entra, bis jemand mit **Anpassung bestätigen** quittiert; bestätigte Karten bleiben 60 Tage unter **Erledigt** sichtbar. Namen ohne passenden Eintrag stehen unter **In nextDesk nicht gefunden** und lassen sich zuordnen, als Eintritt planen oder ausblenden. Meldet ein Report Importfehler, erhalten die berechtigten Personen eine Mitteilung «Abacus-Import: Fehler»; ist bis 08:00 kein Report eingegangen, erscheint ein Hinweis und die Mitteilung «Abacus-Report fehlt». Den Bereich sehen und bedienen Personen mit dem Recht «Abacus-Importe prüfen und Mutationen bestätigen» (Standard: alle Rollen, die Eintritte verwalten; anpassbar unter den Rollenberechtigungen).
 
 ![Eintritt mit Aufgaben nach Fälligkeit](images/ag-eintritte.jpg)
 

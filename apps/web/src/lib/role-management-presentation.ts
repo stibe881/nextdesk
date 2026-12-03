@@ -123,6 +123,8 @@ const PERMISSION_HINTS: Readonly<Record<string, string>> = {
   "knowledge.publish": "Gibt Wissensartikel für alle frei.",
   "knowledge.read": "Liest veröffentlichte Wissensartikel.",
   "onboarding.manage": "Bearbeitet Eintritte und deren Aufgaben.",
+  "onboarding.abacus.review":
+    "Prüft den Abacus-Import (Adaxes-Report) und bestätigt Mutationen aus Abacus.",
   "onboarding.request": "Meldet neue Mitarbeitende zum Eintritt an.",
   "platform.support_access.request":
     "Erlaubt dem Plattform-Support befristet und protokolliert Zugriff.",
