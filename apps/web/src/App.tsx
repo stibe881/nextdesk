@@ -1433,6 +1433,30 @@ function baseNotificationPresentation(
         title: tn("Antwort auf deine Anfrage", "Antwort auf Ihre Anfrage"),
       };
     }
+    case "onboarding.abacus_errors": {
+      const count = notificationPayloadNumber(notification, "count") ?? 1;
+      const names =
+        isRecord(notification.payload) &&
+        Array.isArray(notification.payload.names)
+          ? notification.payload.names
+              .filter((name): name is string => typeof name === "string")
+              .slice(0, 5)
+          : [];
+      return {
+        description: names.length
+          ? `${names.join(", ")}${count > names.length ? ` und ${count - names.length} weitere` : ""}`
+          : `${count} ${count === 1 ? "Person" : "Personen"} mit Importfehler.`,
+        Icon: AlertTriangle,
+        title: "Abacus-Import: Fehler",
+      };
+    }
+    case "onboarding.abacus_report_missing":
+      return {
+        description:
+          "Heute ist bis 08:00 kein Adaxes-Report eingegangen. Bitte die Schnittstelle Abacus → Adaxes prüfen.",
+        Icon: AlertTriangle,
+        title: "Abacus-Report fehlt",
+      };
     case "infrastructure.due": {
       const asset =
         notificationPayloadText(notification, "assetName", 200) ?? "Ein Gerät";

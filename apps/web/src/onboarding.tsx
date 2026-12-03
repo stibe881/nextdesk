@@ -2,6 +2,11 @@ import { tn } from "./lib/formality";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { OnboardingDepartmentTasks } from "./onboarding-department-tasks";
 import {
+  AbacusEntryBadges,
+  AbacusImportPanel,
+  useAbacusOverview,
+} from "./onboarding-abacus";
+import {
   BadgeCheck,
   CalendarDays,
   Check,
@@ -48,6 +53,10 @@ type Template = { id: string; key: string; name: string };
 type Task = {
   id: string;
   title: string;
+  /** Unterpunkt einer anderen Aufgabe (z. B. «Badge-ID im Printserver eingetragen»). */
+  parentTaskId?: string | null;
+  /** Zusatzangabe, z. B. «Badge-ID: 044D…». */
+  detail?: string | null;
   dueOn: string;
   responsibleName: string;
   departmentId?: string | null;
@@ -839,38 +848,73 @@ function initials(name: string) {
 
 type TaskGroup = { key: string; title: string; tasks: Task[] };
 
-/** Offene Aufgaben nach Fälligkeit gruppiert, erledigte am Schluss. */
+/** Unterpunkte pro Aufgabe (nur, wenn die übergeordnete Aufgabe vorhanden ist). */
+export function subtasksByParent(tasks: Task[]): Map<string, Task[]> {
+  const ids = new Set(tasks.map((task) => task.id));
+  const children = new Map<string, Task[]>();
+  for (const task of tasks) {
+    if (task.parentTaskId && ids.has(task.parentTaskId)) {
+      children.set(task.parentTaskId, [
+        ...(children.get(task.parentTaskId) ?? []),
+        task,
+      ]);
+    }
+  }
+  return children;
+}
+
+/**
+ * Offene Aufgaben nach Fälligkeit gruppiert, erledigte am Schluss.
+ * Unterpunkte stehen nicht selbst in den Gruppen, sondern unter ihrer
+ * Aufgabe; eine erledigte Aufgabe mit offenem Unterpunkt gilt als offen
+ * (Fälligkeit des Unterpunkts).
+ */
 export function groupTasks(
   tasks: Task[],
   today: Date = new Date(),
 ): TaskGroup[] {
-  const byDue = [...tasks].sort(
-    (a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title),
+  const children = subtasksByParent(tasks);
+  const effective = (task: Task) => {
+    const family = [task, ...(children.get(task.id) ?? [])];
+    const open = family.filter((member) => member.status !== "completed");
+    return {
+      done: open.length === 0,
+      dueOn: open.length
+        ? open.map((member) => member.dueOn).sort()[0]!
+        : task.dueOn,
+    };
+  };
+  const ids = new Set(tasks.map((task) => task.id));
+  const topLevel = tasks.filter(
+    (task) => !task.parentTaskId || !ids.has(task.parentTaskId),
   );
-  const open = byDue.filter((task) => task.status !== "completed");
+  const byDue = [...topLevel].sort(
+    (a, b) =>
+      effective(a).dueOn.localeCompare(effective(b).dueOn) ||
+      a.title.localeCompare(b.title),
+  );
+  const open = byDue.filter((task) => !effective(task).done);
+  const days = (task: Task) => daysUntil(effective(task).dueOn, today);
   const groups: TaskGroup[] = [
     {
       key: "overdue",
       title: "Überfällig",
-      tasks: open.filter((task) => daysUntil(task.dueOn, today) < 0),
+      tasks: open.filter((task) => days(task) < 0),
     },
     {
       key: "soon",
       title: "Nächste 7 Tage",
-      tasks: open.filter((task) => {
-        const days = daysUntil(task.dueOn, today);
-        return days >= 0 && days <= 7;
-      }),
+      tasks: open.filter((task) => days(task) >= 0 && days(task) <= 7),
     },
     {
       key: "later",
       title: "Später",
-      tasks: open.filter((task) => daysUntil(task.dueOn, today) > 7),
+      tasks: open.filter((task) => days(task) > 7),
     },
     {
       key: "done",
       title: "Erledigt",
-      tasks: byDue.filter((task) => task.status === "completed"),
+      tasks: byDue.filter((task) => effective(task).done),
     },
   ];
   return groups.filter((group) => group.tasks.length > 0);
@@ -1113,6 +1157,31 @@ export function Onboarding({
   useEffect(() => {
     void load();
   }, [focusEntryId, tenantId]);
+  // Abacus-Import (Adaxes-Report): ohne Berechtigung bleibt die Übersicht leer.
+  const abacus = useAbacusOverview(tenantId, workspace);
+  const abacusBadges = useMemo(
+    () =>
+      new Map(
+        (abacus.overview?.badges ?? []).map((badge) => [badge.entryId, badge]),
+      ),
+    [abacus.overview],
+  );
+  const abacusUpcoming = useMemo(
+    () => new Set(abacus.overview?.upcomingWithoutImport ?? []),
+    [abacus.overview],
+  );
+  const openEntryFromAbacus = (entryId: string) => {
+    setEntryFilter("all");
+    setEntryQuery("");
+    setEntryKind("all");
+    setEntryDates(emptyEntryDateFilter);
+    setExpandedEntryIds((current) => new Set([...current, entryId]));
+    window.requestAnimationFrame(() =>
+      document
+        .getElementById(`onboarding-entry-${entryId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+    );
+  };
   useEffect(() => {
     if (
       !focusEntryId ||
@@ -1466,6 +1535,24 @@ export function Onboarding({
           <strong>{counts.completed}</strong>
         </article>
       </div>
+      {abacus.overview && workspace ? (
+        <AbacusImportPanel
+          entries={workspace.entries.map((entry) => ({
+            id: entry.id,
+            employeeName: entry.employeeName,
+            kind: entry.kind ?? "onboarding",
+            kindLabel: entryKindLabel(entry.kind),
+          }))}
+          onOpenEntry={openEntryFromAbacus}
+          onPlanEntry={(name, kind) => {
+            setDraft({ ...emptyDraft(), employeeName: name, kind });
+            setEditor(true);
+          }}
+          onReload={abacus.reload}
+          overview={abacus.overview}
+          tenantId={tenantId}
+        />
+      ) : null}
       {errorMessage ? (
         <p
           className="onboarding__message onboarding__message--error"
@@ -2041,6 +2128,10 @@ export function Onboarding({
                         >
                           {entryKindLabel(entry.kind)}
                         </span>
+                        <AbacusEntryBadges
+                          badge={abacusBadges.get(entry.id)}
+                          upcomingWithoutImport={abacusUpcoming.has(entry.id)}
+                        />
                         {entry.delegatedFor ? (
                           <span
                             className="onboarding__delegated"
@@ -2171,144 +2262,162 @@ export function Onboarding({
                       ) : null}
                       <div className="onboarding__task-groups">
                         {groupTasks(entry.tasks).map((group) => {
+                          const subtasks = subtasksByParent(entry.tasks);
                           const rows = (
                             <ul className="onboarding__tasks">
-                              {group.tasks.map((task) => {
-                                const days = daysUntil(task.dueOn);
-                                const done = task.status === "completed";
-                                const due = done
-                                  ? "erledigt"
-                                  : days < 0
-                                    ? `${-days} ${-days === 1 ? "Tag" : "Tage"} überfällig`
-                                    : relativeDays(days);
-                                const dueTone = done
-                                  ? "done"
-                                  : days < 0
-                                    ? "overdue"
-                                    : days <= 7
-                                      ? "soon"
-                                      : "later";
-                                return (
-                                  <li
-                                    className={`onboarding__task onboarding__task--${task.status}`}
-                                    key={task.id}
-                                  >
-                                    {task.canUpdate ? (
-                                      <button
-                                        aria-label={
-                                          done
-                                            ? `«${task.title}» wieder öffnen`
-                                            : `«${task.title}» als erledigt markieren`
-                                        }
-                                        aria-pressed={done}
-                                        className="onboarding__check"
-                                        disabled={pending}
-                                        onClick={() =>
-                                          void changeTask(
-                                            task.id,
-                                            done ? "open" : "completed",
-                                          )
-                                        }
-                                        type="button"
-                                      >
-                                        {done ? (
-                                          <Check aria-hidden="true" size={15} />
-                                        ) : null}
-                                      </button>
-                                    ) : (
-                                      <span
-                                        aria-hidden="true"
-                                        className={`onboarding__check is-static${done ? " is-done" : ""}`}
-                                      >
-                                        {done ? <Check size={15} /> : null}
-                                      </span>
-                                    )}
-                                    <div className="onboarding__task-text">
-                                      <strong>{task.title}</strong>
-                                      <span>
-                                        {[
-                                          task.departmentName,
-                                          task.responsibleName,
-                                        ]
-                                          .filter(
-                                            (part, index, parts) =>
-                                              Boolean(part) &&
-                                              parts.indexOf(part) === index,
-                                          )
-                                          .join(" · ")}
-                                      </span>
-                                      {task.exception ? (
-                                        <small>
-                                          <TriangleAlert
-                                            aria-hidden="true"
-                                            size={12}
-                                          />
-                                          Ausnahmeticket{" "}
-                                          {task.exception.ticketNumber}
-                                        </small>
-                                      ) : null}
-                                    </div>
-                                    <span
-                                      className={`onboarding__due onboarding__due--${dueTone}`}
-                                      title={`Fällig am ${dateLabel(task.dueOn)}`}
+                              {group.tasks
+                                .flatMap((parent) => [
+                                  parent,
+                                  ...(subtasks.get(parent.id) ?? []),
+                                ])
+                                .map((task) => {
+                                  const days = daysUntil(task.dueOn);
+                                  const done = task.status === "completed";
+                                  const due = done
+                                    ? "erledigt"
+                                    : days < 0
+                                      ? `${-days} ${-days === 1 ? "Tag" : "Tage"} überfällig`
+                                      : relativeDays(days);
+                                  const dueTone = done
+                                    ? "done"
+                                    : days < 0
+                                      ? "overdue"
+                                      : days <= 7
+                                        ? "soon"
+                                        : "later";
+                                  return (
+                                    <li
+                                      className={`onboarding__task onboarding__task--${task.status}${task.parentTaskId ? " onboarding__task--sub" : ""}`}
+                                      key={task.id}
                                     >
-                                      <span>{shortDate(task.dueOn)}</span>
-                                      <small>{due}</small>
-                                    </span>
-                                    {task.canUpdate ? (
-                                      <label className="onboarding__status">
-                                        <span className="sr-only">
-                                          Status für {task.title}
-                                        </span>
-                                        <select
-                                          value={task.status}
+                                      {task.canUpdate ? (
+                                        <button
+                                          aria-label={
+                                            done
+                                              ? `«${task.title}» wieder öffnen`
+                                              : `«${task.title}» als erledigt markieren`
+                                          }
+                                          aria-pressed={done}
+                                          className="onboarding__check"
                                           disabled={pending}
-                                          onChange={(event) =>
+                                          onClick={() =>
                                             void changeTask(
                                               task.id,
-                                              event.target.value as TaskStatus,
+                                              done ? "open" : "completed",
                                             )
                                           }
+                                          type="button"
                                         >
-                                          {Object.entries(statuses).map(
-                                            ([key, label]) => (
-                                              <option key={key} value={key}>
-                                                {label}
-                                              </option>
-                                            ),
-                                          )}
-                                        </select>
-                                      </label>
-                                    ) : (
-                                      <em className="onboarding__status">
-                                        {statuses[task.status]}
-                                      </em>
-                                    )}
-                                    {task.canUpdate &&
-                                    !task.exception &&
-                                    !done ? (
-                                      <button
-                                        aria-label={`Ausnahmeticket für «${task.title}» verknüpfen`}
-                                        className="onboarding__exception-button"
-                                        disabled={pending}
-                                        onClick={() =>
-                                          setExceptionTarget({
-                                            entryId: entry.id,
-                                            taskId: task.id,
-                                            taskTitle: task.title,
-                                          })
-                                        }
-                                        title="Ausnahme oder Verzögerung: Ticket verknüpfen"
-                                        type="button"
+                                          {done ? (
+                                            <Check
+                                              aria-hidden="true"
+                                              size={15}
+                                            />
+                                          ) : null}
+                                        </button>
+                                      ) : (
+                                        <span
+                                          aria-hidden="true"
+                                          className={`onboarding__check is-static${done ? " is-done" : ""}`}
+                                        >
+                                          {done ? <Check size={15} /> : null}
+                                        </span>
+                                      )}
+                                      <div className="onboarding__task-text">
+                                        <strong>{task.title}</strong>
+                                        {task.detail ? (
+                                          <em className="onboarding__task-detail">
+                                            {task.detail}
+                                          </em>
+                                        ) : null}
+                                        <span>
+                                          {[
+                                            task.departmentName,
+                                            task.responsibleName,
+                                          ]
+                                            .filter(
+                                              (part, index, parts) =>
+                                                Boolean(part) &&
+                                                parts.indexOf(part) === index,
+                                            )
+                                            .join(" · ")}
+                                        </span>
+                                        {task.exception ? (
+                                          <small>
+                                            <TriangleAlert
+                                              aria-hidden="true"
+                                              size={12}
+                                            />
+                                            Ausnahmeticket{" "}
+                                            {task.exception.ticketNumber}
+                                          </small>
+                                        ) : null}
+                                      </div>
+                                      <span
+                                        className={`onboarding__due onboarding__due--${dueTone}`}
+                                        title={`Fällig am ${dateLabel(task.dueOn)}`}
                                       >
-                                        <Wrench aria-hidden="true" size={15} />
-                                      </button>
-                                    ) : (
-                                      <span aria-hidden="true" />
-                                    )}
-                                  </li>
-                                );
-                              })}
+                                        <span>{shortDate(task.dueOn)}</span>
+                                        <small>{due}</small>
+                                      </span>
+                                      {task.canUpdate ? (
+                                        <label className="onboarding__status">
+                                          <span className="sr-only">
+                                            Status für {task.title}
+                                          </span>
+                                          <select
+                                            value={task.status}
+                                            disabled={pending}
+                                            onChange={(event) =>
+                                              void changeTask(
+                                                task.id,
+                                                event.target
+                                                  .value as TaskStatus,
+                                              )
+                                            }
+                                          >
+                                            {Object.entries(statuses).map(
+                                              ([key, label]) => (
+                                                <option key={key} value={key}>
+                                                  {label}
+                                                </option>
+                                              ),
+                                            )}
+                                          </select>
+                                        </label>
+                                      ) : (
+                                        <em className="onboarding__status">
+                                          {statuses[task.status]}
+                                        </em>
+                                      )}
+                                      {task.canUpdate &&
+                                      !task.exception &&
+                                      !done ? (
+                                        <button
+                                          aria-label={`Ausnahmeticket für «${task.title}» verknüpfen`}
+                                          className="onboarding__exception-button"
+                                          disabled={pending}
+                                          onClick={() =>
+                                            setExceptionTarget({
+                                              entryId: entry.id,
+                                              taskId: task.id,
+                                              taskTitle: task.title,
+                                            })
+                                          }
+                                          title="Ausnahme oder Verzögerung: Ticket verknüpfen"
+                                          type="button"
+                                        >
+                                          <Wrench
+                                            aria-hidden="true"
+                                            size={15}
+                                          />
+                                        </button>
+                                      ) : (
+                                        <span aria-hidden="true" />
+                                      )}
+                                    </li>
+                                  );
+                                })}
                             </ul>
                           );
                           return group.key === "done" ? (

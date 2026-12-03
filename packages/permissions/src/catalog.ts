@@ -40,6 +40,7 @@ export const permissionCodes = [
   "event.spaces.manage",
   "onboarding.request",
   "onboarding.manage",
+  "onboarding.abacus.review",
   "inventory.read",
   "inventory.manage",
   "inventory.move",

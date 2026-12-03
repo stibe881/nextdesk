@@ -309,6 +309,8 @@ const SPECIFIC_TITLES: Record<string, string> = {
   "project.member_added": "Zu einem Projekt hinzugefügt",
   "project.task_assigned": "Projektaufgabe zugewiesen",
   "onboarding.assigned": "Eintritt zugewiesen",
+  "onboarding.abacus_errors": "Abacus-Import: Fehler",
+  "onboarding.abacus_report_missing": "Abacus-Report fehlt",
   "ipam.agent_offline": "Netzwerkagent offline",
   "ipam.reservation_expiring": "Reservierung läuft ab",
   "ticket.sla.supervisor_no_response": "Team: Ticket ohne Antwort",
@@ -351,9 +353,15 @@ export function inboxPresentation(
     detail = text(payload.title, 80);
   } else if (kind === "onboarding") {
     const standIn = text(payload.delegatedFor, 80);
+    const names = Array.isArray(payload.names)
+      ? payload.names
+          .map((name) => text(name, 80))
+          .filter((name): name is string => Boolean(name))
+          .join(", ")
+      : "";
     detail =
       [
-        text(payload.employeeName, 80),
+        text(payload.employeeName, 80) ?? (names || null),
         standIn ? `Stellvertretung für ${standIn}` : null,
       ]
         .filter(Boolean)

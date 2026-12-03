@@ -41,6 +41,8 @@ import {
 import { resolveTenantFeatureStates } from "./tenant-features.ts";
 import { pickMailNotice, recordMailNotice } from "./requester-notices.ts";
 import { routeBackupEmail } from "./backup-monitoring.ts";
+import { routeAbacusImportReport } from "./abacus-import-report.ts";
+import { routeBadgeMail } from "./badge-mail.ts";
 import { type Formality, loadFormality, tone } from "./formality.ts";
 import {
   notificationEmailText,
@@ -1636,6 +1638,55 @@ export async function processInboundMessage(
       return;
     }
     const sender = emailFromPerson(graph.from) ?? emailFromPerson(graph.sender);
+    // Adaxes-Report der Schnittstelle Abacus → Adaxes: kein Ticket, sondern
+    // Auswertung bei den Ein-/Austritten. Er kommt vom Support-Postfach
+    // selbst und wird deshalb vor der Prüfung «eigenes Postfach» abgefangen.
+    if (graph.isDraft !== true) {
+      stage = "abacus_import_report";
+      const consumed = await routeAbacusImportReport(admin, {
+        tenantId: channel.tenant_id,
+        sender,
+        mailboxAddress: channel.mailbox_address,
+        subject: subject(graph.subject),
+        body: record(graph.body) ? (asString(graph.body.content) ?? "") : "",
+        messageId: asString(graph.internetMessageId),
+        receivedAt: asString(graph.receivedDateTime),
+      });
+      if (consumed) {
+        await updateMessage(admin, message.id, {
+          processing_status: "ignored",
+          ignore_reason: "abacus_import_report",
+          internet_message_id: asString(graph.internetMessageId),
+          conversation_id: asString(graph.conversationId),
+          from_address: sender,
+          occurred_at: asString(graph.receivedDateTime),
+        });
+        return;
+      }
+      // Badge-Meldung der Infrastruktur: «Badge bereitstellen» beim
+      // passenden Eintritt abhaken und die Badge-ID eintragen.
+      stage = "onboarding_badge";
+      const badgeRecorded = await routeBadgeMail(admin, {
+        tenantId: channel.tenant_id,
+        sender,
+        mailboxAddress: channel.mailbox_address,
+        subject: subject(graph.subject),
+        body: record(graph.body) ? (asString(graph.body.content) ?? "") : "",
+        messageId: asString(graph.internetMessageId),
+        receivedAt: asString(graph.receivedDateTime),
+      });
+      if (badgeRecorded) {
+        await updateMessage(admin, message.id, {
+          processing_status: "ignored",
+          ignore_reason: "onboarding_badge",
+          internet_message_id: asString(graph.internetMessageId),
+          conversation_id: asString(graph.conversationId),
+          from_address: sender,
+          occurred_at: asString(graph.receivedDateTime),
+        });
+        return;
+      }
+    }
     // Backup reports (e.g. Veeam) from configured senders go to backup
     // monitoring instead of becoming tickets; checked before the auto-reply
     // filters because report mails are often marked as auto-submitted.

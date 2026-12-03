@@ -20,6 +20,7 @@ import {
   onboardingDetailRows,
   onboardingDocumentUrl,
   onboardingProgress,
+  tasksWithSubtasks,
   setOnboardingTaskStatus,
   type OnboardingAgent,
   type OnboardingEntry,
@@ -354,7 +355,7 @@ export default function OnboardingScreen() {
                         </Text>
                       </Pressable>
                     ) : null}
-                    {entry.tasks.map((item) => (
+                    {tasksWithSubtasks(entry.tasks).map((item) => (
                       <Pressable
                         accessibilityRole="checkbox"
                         accessibilityState={{
@@ -363,7 +364,10 @@ export default function OnboardingScreen() {
                         }}
                         key={item.id}
                         onPress={() => void toggleTask(item)}
-                        style={styles.task}
+                        style={[
+                          styles.task,
+                          item.parentTaskId ? styles.subtask : null,
+                        ]}
                       >
                         <Ionicons
                           color={
@@ -387,6 +391,9 @@ export default function OnboardingScreen() {
                           >
                             {item.title}
                           </Text>
+                          {item.detail ? (
+                            <Text style={styles.taskDetail}>{item.detail}</Text>
+                          ) : null}
                           <Text style={styles.muted}>
                             Fällig {dateLabel(item.dueOn)} ·{" "}
                             {item.responsibleName}
@@ -636,6 +643,8 @@ const useStyles = makeThemedStyles((c) => ({
   },
   task: { alignItems: "center", flexDirection: "row", gap: 10 },
   taskCopy: { flex: 1, gap: 2 },
+  subtask: { marginLeft: 28 },
+  taskDetail: { color: c.primary, fontSize: 13, fontWeight: "600" },
   taskDone: { opacity: 0.55, textDecorationLine: "line-through" },
   taskTitle: { color: c.foreground, fontSize: 14, fontWeight: "700" },
   title: { color: c.foreground, fontSize: 18, fontWeight: "800" },
