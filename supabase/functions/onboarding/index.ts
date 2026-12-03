@@ -1791,6 +1791,42 @@ async function updateTaskStatus(
     action.taskId,
     { status: action.status },
   );
+  // Erste erledigte ICT-Aufgabe eines Eintritts ohne ICT-Verantwortung: wer
+  // sie abhakt, wird ICT-Verantwortung (nur Agenten aus den Teams der
+  // Abteilung; sonst bleibt der Eintritt unverändert).
+  if (
+    action.status === "completed" &&
+    !task.responsible_user_id &&
+    typeof task.department_id !== "string"
+  ) {
+    await assignIctOnFirstTask(admin, action.tenantId, String(task.entry_id), actorId);
+  }
+}
+
+async function assignIctOnFirstTask(
+  admin: Admin,
+  tenantId: string,
+  entryId: string,
+  actorId: string,
+) {
+  const { data: entry, error } = await admin
+    .from("onboarding_entries")
+    .select("ict_responsible_user_id")
+    .eq("tenant_id", tenantId)
+    .eq("id", entryId)
+    .maybeSingle();
+  if (error || !entry || typeof entry.ict_responsible_user_id === "string") return;
+  const { error: assignError } = await admin.rpc("onboarding_assign_entry", {
+    p_tenant_id: tenantId,
+    p_entry_id: entryId,
+    p_user_id: actorId,
+    p_actor_id: actorId,
+  });
+  // onboarding_assignee_invalid: Person gehört nicht zu den Teams der
+  // Abteilung (z. B. Administrator) – dann bleibt «Nicht zugewiesen».
+  if (assignError && !String(assignError.message ?? "").includes("onboarding_assignee_invalid")) {
+    console.warn("onboarding_ict_auto_assign_failed", assignError.message);
+  }
 }
 async function linkExceptionTicket(
   client: Client,

@@ -1698,7 +1698,7 @@ Mehr dazu unter «Eintritte und Austritte».
 
 1. Öffnen Sie unter **Planung und Betrieb** die **Ein-/Austritte**.
 2. Klicken Sie auf die Karte (oder den Pfeil rechts), um den Eintritt aufzuklappen; alle Eintritte sind zuerst eingeklappt. Die Aufgaben stehen nach Fälligkeit gruppiert: **Überfällig**, **Nächste 7 Tage** und **Später**.
-3. Klicken Sie auf das Kästchen vor einer Aufgabe, um sie als erledigt zu markieren. Ein zweiter Klick öffnet sie wieder.
+3. Klicken Sie auf das Kästchen vor einer Aufgabe, um sie als erledigt zu markieren. Ein zweiter Klick öffnet sie wieder. Hat der Eintritt noch keine ICT-Verantwortung und haken Sie die erste ICT-Aufgabe ab, werden Sie automatisch ICT-Verantwortung (sofern Sie zu einem Team der Abteilung gehören).
 4. «In Arbeit» oder «Blockiert» wählen Sie im Feld rechts. Erledigte Aufgaben klappen Sie unter **Erledigt** auf.
 
 Mehr dazu unter «Eintritte und Austritte».
