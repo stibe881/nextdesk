@@ -242,6 +242,15 @@ Mehr dazu unter «Ein Ticket bearbeiten».
 
 Mehr dazu unter «Ein Ticket bearbeiten».
 
+### Wie wechsle ich die anfragende Person eines Tickets?
+
+1. Öffnen Sie das Ticket.
+2. Klicken Sie unter **Anfragende Person** neben dem Namen auf den Stift (**Anfragende Person wechseln**).
+3. Geben Sie mindestens zwei Buchstaben des Namens oder der E-Mail-Adresse ein und wählen Sie die richtige Person aus der Liste.
+4. Die Änderung wird sofort gespeichert und im Verlauf festgehalten. In der App tippen Sie in den **Details** auf die anfragende Person.
+
+Mehr dazu unter «Ein Ticket bearbeiten».
+
 ### Wie ändere ich Kategorie oder Team eines Tickets?
 
 1. Öffnen Sie das Ticket.
