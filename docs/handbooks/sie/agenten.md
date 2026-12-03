@@ -1390,6 +1390,7 @@ Mehr dazu unter «Wissensdatenbank pflegen».
 3. Beim Ausblenden bestätigen Sie die Rückfrage. Die Anleitungen aus den nextDesk-Handbüchern verschwinden dann für alle aus der Wissensdatenbank, auch im Self-Service. Selbst geschriebene Artikel bleiben.
 4. Beim Einblenden erscheinen sie wieder in der aktuellen Fassung.
 5. Den Schalter sieht, wer Wissensartikel verwalten oder veröffentlichen bzw. die Mandanteneinstellungen verwalten darf.
+6. Nur die Handbuch-Artikel zeigt der Filter **Handbuch** neben **Alle Artikel**, **Intern**, **Extern** und **Entwurf**.
 
 Mehr dazu unter «Wissensdatenbank pflegen».
 
