@@ -5,6 +5,10 @@ import {
   ticketIdsWithOpenSlaBreach,
 } from "../_shared/sla-breach-gate.ts";
 import {
+  CONVERSATION_REQUIRED_MESSAGE,
+  ticketIdsWithoutTeamEntry,
+} from "../_shared/conversation-gate.ts";
+import {
   loadDepartmentScope,
   scopeDepartmentOptions,
 } from "../_shared/department-scope.ts";
@@ -3753,6 +3757,29 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
               error: {
                 code: "sla_breach_reason_required",
                 message: SLA_REASON_REQUIRED_MESSAGE,
+              },
+            },
+            422,
+          );
+        // Ohne Antwort oder interne Notiz des Teams kein Abschluss.
+        const unanswered = await ticketIdsWithoutTeamEntry(
+          context.supabaseAdmin,
+          ticket.tenant_id,
+          [ticket.id],
+        );
+        if (unanswered === null)
+          return response(
+            request,
+            { error: { code: "conversation_lookup_failed" } },
+            503,
+          );
+        if (unanswered.length > 0)
+          return response(
+            request,
+            {
+              error: {
+                code: "ticket_conversation_required",
+                message: CONVERSATION_REQUIRED_MESSAGE,
               },
             },
             422,
