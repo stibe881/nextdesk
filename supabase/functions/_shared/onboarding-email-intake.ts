@@ -8,6 +8,11 @@ import {
   parseOffboardingPdf,
   type OffboardingPdfData,
 } from "./offboarding-pdf-intake.ts";
+import {
+  changeEntryFromPdf,
+  parseChangePdf,
+  type ChangePdfData,
+} from "./change-pdf-intake.ts";
 import { extractPdfTextItems } from "./onboarding-pdf-text.ts";
 import { resolveReporterAccount } from "./onboarding-reporter.ts";
 
@@ -98,6 +103,28 @@ async function firstOffboardingPdf(
       if (parsed) return { data: parsed, pdf };
     } catch {
       // Ein defektes oder unbekanntes PDF ist kein Austritt.
+    }
+  }
+  return null;
+}
+
+async function firstChangePdf(
+  attachments: readonly InboundPdfAttachment[],
+): Promise<{ data: ChangePdfData; pdf: InboundPdfAttachment } | null> {
+  const pdfs = attachments
+    .filter(
+      (attachment) =>
+        attachment.contentType === "application/pdf" &&
+        attachment.bytes.byteLength > 0 &&
+        attachment.bytes.byteLength <= MAX_PDF_BYTES,
+    )
+    .slice(0, MAX_PDFS);
+  for (const pdf of pdfs) {
+    try {
+      const parsed = parseChangePdf(await extractPdfTextItems(pdf.bytes));
+      if (parsed) return { data: parsed, pdf };
+    } catch {
+      // Ein defektes oder unbekanntes PDF ist keine Mutation.
     }
   }
   return null;
@@ -339,7 +366,7 @@ async function processOffboardingEmailTicketIntake(
 ): Promise<OnboardingIntakeOutcome> {
   try {
     const found = await firstOffboardingPdf(input.attachments);
-    if (!found) return "ignored";
+    if (!found) return await processChangeEmailTicketIntake(admin, input);
     const { data, pdf } = found;
     const reporter = data.filledBy;
     const reporterEmail = input.senderEmail?.trim().toLowerCase() || null;
@@ -377,6 +404,86 @@ async function processOffboardingEmailTicketIntake(
         p_supervisor_name: reporter,
         p_details: details,
         p_extra_tasks: buildOffboardingTasks(data),
+        p_source_ticket_number: input.ticketNumber,
+      },
+    );
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (error || !row) return "failed";
+    if (row.created !== true) {
+      await trashDuplicateTicket(admin, input, String(row.entry_id));
+      return "duplicate";
+    }
+    try {
+      const { data: ticket } = await admin
+        .from("tickets")
+        .select("department_id")
+        .eq("id", input.ticketId)
+        .eq("tenant_id", input.tenantId)
+        .maybeSingle();
+      if (typeof ticket?.department_id === "string") {
+        await admin
+          .from("onboarding_entries")
+          .update({ department_id: ticket.department_id })
+          .eq("id", String(row.entry_id))
+          .eq("tenant_id", input.tenantId);
+      }
+    } catch {
+      // Ohne Abteilung bleiben alle Agenten zuweisbar.
+    }
+    await storeSourceDocument(admin, input.tenantId, String(row.entry_id), pdf);
+    await removeSourceTicket(admin, input.tenantId, input.ticketId);
+    return "created";
+  } catch {
+    return "failed";
+  }
+}
+
+/**
+ * Mutationsmeldung der Personal-App (PDF «Zusammenfassung Personal Mutation»):
+ * legt eine Mutation an und ersetzt das Mail-Ticket. Wirft nie; bei jedem
+ * Fehler oder ohne erkennbare Änderung bleibt das Ticket bestehen. Ein zweites
+ * Mail zur selben Mutation kommt in den Papierkorb.
+ */
+async function processChangeEmailTicketIntake(
+  admin: Admin,
+  input: IntakeInput,
+): Promise<OnboardingIntakeOutcome> {
+  try {
+    const found = await firstChangePdf(input.attachments);
+    if (!found) return "ignored";
+    const { data, pdf } = found;
+    const change = changeEntryFromPdf(data);
+    if (!change) return "failed";
+    const reporter = data.filledBy;
+    const reporterEmail = input.senderEmail?.trim().toLowerCase() || null;
+    const reporterUserId = await resolveReporterAccount(
+      admin,
+      input.tenantId,
+      { email: reporterEmail, name: reporter },
+      input.actorId,
+    );
+    if (!reporterUserId) return "failed";
+    const details = {
+      ...change.details,
+      employeeNumber: data.employeeNumber,
+      supervisor: reporter,
+      reporterEmail,
+      reporterUserId,
+    };
+    const fingerprint = await onboardingFingerprint({
+      employeeName: `mutation|${data.employeeName}`,
+      startDate: data.effectiveDate,
+    });
+    const { data: rows, error } = await admin.rpc(
+      "create_onboarding_change_from_email",
+      {
+        p_tenant_id: input.tenantId,
+        p_fingerprint: fingerprint,
+        p_employee_name: data.employeeName,
+        p_starts_on: data.effectiveDate,
+        p_organisation_unit: data.functions[0]?.team ?? null,
+        p_change_types: change.changeTypes,
+        p_details: details,
         p_source_ticket_number: input.ticketNumber,
       },
     );

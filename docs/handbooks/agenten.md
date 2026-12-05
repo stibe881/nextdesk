@@ -2,7 +2,7 @@
 title: Handbuch für Agenten
 description: Tickets annehmen, bearbeiten und lösen – Übersicht, Arbeitsplatz, Personensuche, Ticketliste, Ticketdetail, Phishing-/Junk-Fälle, Störungen, Wissensdatenbank und Stellvertretung.
 audienceLabel: Agenten
-updated: 2026-12-03
+updated: 2026-12-05
 ---
 
 # Handbuch für Agenten
@@ -4152,7 +4152,7 @@ Eintrittsmeldung** auf. Die Eintrittsmeldung selbst (PDF) öffnest du mit **Eint
 
 **Checkliste eines Eintritts.** Jeder Eintritt enthält dieselben Aufgaben: **Badge bereitstellen** (bei einer Meldung per PDF nur, wenn ein Badge bestellt ist), **ICT-Ausstattung bereitstellen** mit je einem Unterpunkt für **Notebook**, **iPhone**, **iPad** und **Surface**, sofern das Gerät im PDF unter «ICT-Ausstattung» steht, **Konto und Zugriffe einrichten** mit dem Unterpunkt **Team in MS Teams zuweisen** und – wenn ein iPhone bestellt ist – **Telefonnummer in MS Teams zuweisen**. Unterpunkte hakst du einzeln ab. Dazu kommen allfällige Abteilungsaufgaben.
 
-**Meldungen per Mail.** Schickt die Personal-App eine Eintritts- oder Austrittsmeldung (PDF) per Mail, legt nextDesk daraus automatisch einen Eintritt bzw. Austritt an und ersetzt das Mail-Ticket. Ein Austritt enthält die Aufgaben aus der Meldung (Rückgabe der ICT-Ausstattung, Gruppenpostfächer) und «Konto und Zugriffe deaktivieren». Kommt dieselbe Meldung (gleiche Person, gleiches Datum) ein zweites Mal, erscheint sie nicht in der Ticketliste, sondern im Papierkorb der Tickets; dort kannst du sie 90 Tage lang wiederherstellen.
+**Meldungen per Mail.** Schickt die Personal-App eine Eintritts-, Austritts- oder Mutationsmeldung (PDF) per Mail, legt nextDesk daraus automatisch einen Eintritt, Austritt bzw. eine Mutation an und ersetzt das Mail-Ticket. Ein Austritt enthält die Aufgaben aus der Meldung (Rückgabe der ICT-Ausstattung, Gruppenpostfächer) und «Konto und Zugriffe deaktivieren». Bei einer Mutation übernimmt nextDesk «Ausführung per» als Stichtag, einen Funktionswechsel als **Funktion/Rolle** (ein neues Team zusätzlich als **Abteilung/Angebot**) und einen Wechsel befristet/unbefristet als **Standort/Pensum** (z. B. «befristet bis 31.03.2027», mit der Aufgabe zur Befristung des Kontos). Enthält die Meldung keine dieser Änderungen, bleibt sie ein Ticket. Kommt dieselbe Meldung (gleiche Person, gleiches Datum) ein zweites Mal, erscheint sie nicht in der Ticketliste, sondern im Papierkorb der Tickets; dort kannst du sie 90 Tage lang wiederherstellen.
 
 **Mutationen.** Mit der Art **Mutation** erfasst du Änderungen bei bestehenden Mitarbeitenden, etwa eine Namensänderung nach einer Heirat oder einen Wechsel von Abteilung/Angebot, Funktion, Standort oder Pensum. In der Liste ist die Karte mit **Mutation** markiert und zeigt bisherige und neue Werte (z. B. «Namensänderung Anna Muster → Anna Meier»). Aufgaben, Zuweisung, Stellvertretung und Löschen funktionieren wie bei Eintritten. Unter **Abteilungsaufgaben** legst du mit der Art **Mutation** zusätzliche Aufgaben für Abteilungen fest.
 
