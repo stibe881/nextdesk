@@ -23,6 +23,13 @@ import {
   type EntraSecurityAction,
   runEntraSecurityAction,
 } from "../_shared/security-entra-actions.ts";
+import {
+  buildEml,
+  DefenderBlockError,
+  defenderBlockErrorMessage,
+  storedMail,
+  submitDefenderBlock,
+} from "../_shared/security-defender-block.ts";
 
 // deno-lint-ignore no-explicit-any
 type Client = any;
@@ -39,12 +46,15 @@ export const MEASURES: readonly Measure[] = [
   "entra_revoke_sessions",
   "entra_force_password_change",
 ];
-export const MEASURE_LABELS: Record<Measure | "replacement_order", string> = {
+type LoggedMeasure = Measure | "replacement_order" | "defender_block_sender";
+
+export const MEASURE_LABELS: Record<LoggedMeasure, string> = {
   intune_sync: "Gerät synchronisieren",
   intune_defender_scan: "Defender-Schnellscan",
   entra_revoke_sessions: ENTRA_ACTION_LABELS.revokeSessions,
   entra_force_password_change: ENTRA_ACTION_LABELS.forcePasswordChange,
   replacement_order: "Ersatzgerät bestellt",
+  defender_block_sender: "Absender in Defender gesperrt",
 };
 const INTUNE_ACTION: Record<"intune_sync" | "intune_defender_scan", string> = {
   intune_sync: "syncDevice",
@@ -332,7 +342,7 @@ async function logMeasure(
     tenantId: string;
     ticketId: string;
     actorId: string;
-    measure: Measure | "replacement_order";
+    measure: LoggedMeasure;
     target: string | null;
     status: "succeeded" | "failed";
     message: string | null;
@@ -559,7 +569,7 @@ export async function caseMeasures(admin: Client, ticketId: string) {
   return list.map((row) => ({
     id: String(row.id),
     measure: String(row.measure),
-    label: MEASURE_LABELS[row.measure as Measure] ?? String(row.measure),
+    label: MEASURE_LABELS[row.measure as LoggedMeasure] ?? String(row.measure),
     target: text(row.target_label),
     status: row.status === "succeeded" ? "succeeded" : "failed",
     message: text(row.message),
@@ -715,4 +725,68 @@ export async function recordCaseIocs(
     p_indicators: [...seen.values()].slice(0, 200),
   });
   return typeof result.data === "number" ? result.data : 0;
+}
+
+// ---------------------------------------------------------------------------
+// Defender: Absender sperren (Massnahme «… in Microsoft Defender … sperren»)
+
+/**
+ * Reicht die gemeldete Mail als Spam bzw. Phishing bei Microsoft ein und legt
+ * einen Sperreintrag für den Absender an. Jeder Versuch steht im Verlauf der
+ * Massnahmen; bei einem Fehler bleibt die Checklisten-Massnahme offen.
+ */
+export async function defenderBlockSender(
+  admin: Client,
+  input: { tenantId: string; ticketId: string; actorId: string; ticketNumber: string | null },
+): Promise<{ status: "succeeded" | "failed"; message: string }> {
+  const [caseResult, reportResult] = await Promise.all([
+    admin.from("security_cases").select("verdict")
+      .eq("tenant_id", input.tenantId).eq("ticket_id", input.ticketId).maybeSingle(),
+    admin.from("phishing_reports").select("reporter_email, original_from, original_mail")
+      .eq("tenant_id", input.tenantId).eq("ticket_id", input.ticketId)
+      .not("original_mail", "is", null)
+      .order("created_at", { ascending: true }).limit(1).maybeSingle(),
+  ]);
+  const verdict = text((caseResult.data as Row | null)?.verdict);
+  const report = (reportResult.data as Row | null) ?? null;
+  const sender = text(report?.original_from);
+  let status: "succeeded" | "failed" = "failed";
+  let message: string;
+  try {
+    const mail = storedMail(report?.original_mail);
+    const recipient = text(report?.reporter_email);
+    if (!mail || !recipient) throw new DefenderBlockError("mail_missing");
+    const token = await entraGraphAccessToken(admin, input.tenantId).catch((error) => {
+      const code = entraTokenErrorCode(error);
+      throw new DefenderBlockError(
+        code === "provider_not_configured" || code === "consent_missing" || code === "rate_limited"
+          ? code
+          : "provider_unavailable",
+      );
+    });
+    const category = verdict === "phishing" || verdict === "targeted" ? "phishing" : "spam";
+    await submitDefenderBlock({
+      accessToken: token,
+      category,
+      recipient,
+      eml: buildEml(mail),
+      note: `nextDesk ${input.ticketNumber ?? ""}`.trim(),
+    });
+    status = "succeeded";
+    message = `${sender ?? "Der Absender"} wurde in Microsoft Defender gesperrt (Tenant Allow/Block List) und die Mail als ${category === "phishing" ? "Phishing" : "Spam"} an Microsoft gemeldet.`;
+  } catch (error) {
+    message = error instanceof DefenderBlockError
+      ? defenderBlockErrorMessage(error)
+      : "Microsoft Defender ist gerade nicht erreichbar. Bitte später erneut versuchen.";
+  }
+  await logMeasure(admin, {
+    tenantId: input.tenantId,
+    ticketId: input.ticketId,
+    actorId: input.actorId,
+    measure: "defender_block_sender",
+    target: sender,
+    status,
+    message,
+  });
+  return { status, message };
 }

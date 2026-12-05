@@ -909,6 +909,7 @@ Mehr dazu unter «Phishing / Junk».
 1. Öffnen Sie den Fall nach dem Urteil.
 2. Gehen Sie die Checkliste durch, zum Beispiel Absender sperren oder Mail aus allen Postfächern entfernen.
 3. Haken Sie erledigte Schritte ab.
+4. Haken Sie **Absender in Microsoft Defender … sperren** ab, sperrt nextDesk den Absender selbst: Die gemeldete Mail geht als Spam bzw. Phishing an Microsoft, und der Absender kommt für 90 Tage auf die Sperrliste (Tenant Allow/Block List). Klappt das nicht, bleibt der Punkt offen und die Meldung sagt, warum; das Ergebnis steht unter **Ausgeführte Massnahmen**.
 
 Mehr dazu unter «Phishing / Junk».
 

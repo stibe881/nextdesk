@@ -3,6 +3,7 @@ import { withSupabase } from "@supabase/server";
 import { isRecord, isUuid, json, noContent } from "../_shared/http.ts";
 import { loadEmailTemplate } from "../_shared/email-templates-store.ts";
 import { defang } from "../_shared/phishing-analysis.ts";
+import { isDefenderBlockAction } from "../_shared/security-defender-block.ts";
 import {
   caseReporterEmails,
   DEFAULT_ACTIONS,
@@ -28,6 +29,7 @@ import {
   recordCaseIocs,
   replacementCatalog,
   runMeasure,
+  defenderBlockSender,
   setIocStatus,
 } from "./intel.ts";
 
@@ -814,6 +816,27 @@ async function handle(
     }
     case "toggleAction": {
       await requireCase(client, action.tenantId, action.ticketId);
+      if (action.done) {
+        // «Absender in Microsoft Defender sperren»: nextDesk sperrt selbst;
+        // klappt das nicht, bleibt die Massnahme offen.
+        const { data: entry } = await admin.from("security_case_actions").select("label, done_at")
+          .eq("id", action.actionId).eq("ticket_id", action.ticketId)
+          .eq("tenant_id", action.tenantId).maybeSingle();
+        const label = typeof entry?.label === "string" ? entry.label : "";
+        if (!entry?.done_at && isDefenderBlockAction(label)) {
+          const { data: ticket } = await admin.from("tickets").select("ticket_number")
+            .eq("id", action.ticketId).eq("tenant_id", action.tenantId).maybeSingle();
+          const result = await defenderBlockSender(admin, {
+            tenantId: action.tenantId,
+            ticketId: action.ticketId,
+            actorId,
+            ticketNumber: typeof ticket?.ticket_number === "string" ? ticket.ticket_number : null,
+          });
+          if (result.status === "failed") {
+            throw new IntelError(422, "defender_block_failed", result.message);
+          }
+        }
+      }
       await admin.from("security_case_actions").update({
         done_at: action.done ? new Date().toISOString() : null,
         done_by: action.done ? actorId : null,
