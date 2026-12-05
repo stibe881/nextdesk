@@ -2,7 +2,7 @@
 title: Installationsanleitung
 description: Inbetriebnahme eines Mandanten – Checkliste, Microsoft Entra SSO, Exchange Online, Verzeichnisabgleich, Intune, Push und Mobile-App.
 audienceLabel: Administratoren
-updated: 2026-12-02
+updated: 2026-12-05
 ---
 
 # Installationsanleitung
@@ -165,7 +165,8 @@ Ausführlich: «Microsoft Intune (Geräte)».
 2. Für **Gerät synchronisieren** und **Defender-Schnellscan** braucht es _DeviceManagementManagedDevices.PrivilegedOperations.All_.
 3. Für **Sitzungen widerrufen** braucht es _User.RevokeSessions.All_.
 4. Für **Passwort-Reset erzwingen** braucht es _User-PasswordProfile.ReadWrite.All_. Für Konten mit Administratorrolle braucht die App zusätzlich eine passende Entra-Rolle.
-5. Fehlt eine Berechtigung, zeigt nextDesk im Fall eine klare Meldung.
+5. Für **Absender in Microsoft Defender sperren** (beim Abhaken der Massnahme) braucht es _ThreatSubmission.ReadWrite.All_.
+6. Fehlt eine Berechtigung, zeigt nextDesk im Fall eine klare Meldung.
 
 Ausführlich: «Microsoft Intune (Geräte)».
 
@@ -539,6 +540,10 @@ Anwendungsberechtigungen mit Administratorzustimmung:
   Konten mit Administratorrolle braucht die App zusätzlich eine passende
   Entra-Rolle (z. B. _Administrator für privilegierte Authentifizierung_);
   sonst lehnt Microsoft den Schritt ab.
+- _ThreatSubmission.ReadWrite.All_ – **Absender in Microsoft Defender
+  sperren**: Beim Abhaken dieser Massnahme meldet nextDesk die Mail als Spam
+  bzw. Phishing an Microsoft und sperrt den Absender für 90 Tage in der
+  Tenant Allow/Block List.
 
 Fehlt eine Berechtigung, zeigt nextDesk im Fall eine klare Meldung, und das
 Team erledigt den Schritt im Entra Admin Center. Ein Gerät isolieren geht nur
