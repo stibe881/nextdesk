@@ -309,6 +309,20 @@ export async function syncSource(
   const active = new Map(
     ((rows ?? []) as Row[]).map((row) => [String(row.incident_key), row]),
   );
+  // Closed by hand while the provider still lists it: stays closed.
+  const { data: dismissedRows, error: dismissedError } = await admin
+    .from("monitoring_incidents")
+    .select("incident_key")
+    .eq("tenant_id", tenantId)
+    .eq("source", "external")
+    .eq("state", "closed")
+    .not("closed_by", "is", null)
+    .gte("closed_at", new Date(Date.now() - 30 * 86_400_000).toISOString())
+    .like("incident_key", `${prefix}%`);
+  if (dismissedError) throw dbFailure();
+  const dismissed = new Set(
+    ((dismissedRows ?? []) as Row[]).map((row) => String(row.incident_key)),
+  );
   const now = new Date().toISOString();
   let opened = 0;
   let closed = 0;
@@ -383,6 +397,7 @@ export async function syncSource(
       }
       continue;
     }
+    if (dismissed.has(incidentKey)) continue;
     const number = await admin.rpc("monitoring_next_incident_number", {
       p_tenant_id: tenantId,
     });

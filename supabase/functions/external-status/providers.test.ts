@@ -124,6 +124,17 @@ Deno.test("Swisscom: schweizweit als Ausfall, regional als Warnung, ohne TV-Send
   assertThrows(() => parseSwisscom({}, "u"));
 });
 
+Deno.test("Swisscom: abgeschlossene Meldungen ergeben keine Störung", () => {
+  const base = { type: "INCIDENT", title: "My Swisscom wie gewohnt verfügbar", nationWide: true };
+  const issues = parseSwisscom([
+    { ...base, id: 1, state: "GREEN" },
+    { ...base, id: 2, state: "YELLOW", stateDescription: "abgeschlossen" },
+    { ...base, id: 3, state: "YELLOW", attributes: [{ type: "endTime", value: "08.12.2026, 09:20" }] },
+    { ...base, id: 4, state: "RED", attributes: [{ type: "startTime", value: "08.12.2026, 08:30" }] },
+  ], "u");
+  assertEquals(issues.map((issue) => issue.id), ["4"]);
+});
+
 Deno.test("Salt: leer ergibt nichts, sonst je Eintrag eine Störung", () => {
   assertEquals(parseSalt({ html: "", status: "success" }, "u"), []);
   const issues = parseSalt({

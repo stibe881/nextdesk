@@ -271,6 +271,16 @@ export function parseInit7(html: string, rss: string | null, statusUrl: string):
  * outages are outages, regional ones (no place given) warnings; TV channel
  * outages are left out.
  */
+/** A Swisscom outage that is already over (state, status text or end time). */
+function swisscomFinished(outage: Record<string, unknown>): boolean {
+  if (outage.state === "GREEN") return true;
+  if (typeof outage.stateDescription === "string" && /abgeschlossen|behoben|closed|resolved/i.test(outage.stateDescription)) {
+    return true;
+  }
+  const attributes = Array.isArray(outage.attributes) ? outage.attributes : [];
+  return attributes.some((attribute) => isRecord(attribute) && attribute.type === "endTime" && !!attribute.value);
+}
+
 export function parseSwisscom(value: unknown, statusUrl: string): ExternalIssue[] {
   if (!Array.isArray(value)) throw new Error("swisscom_status_invalid");
   return value.filter(isRecord).flatMap((outage) => {
@@ -280,6 +290,8 @@ export function parseSwisscom(value: unknown, statusUrl: string): ExternalIssue[
       (services.length > 0 && services.every((service) => /^TV/i.test(service)));
     if (!id || tvOnly) return [];
     if (outage.type && outage.type !== "INCIDENT") return [];
+    // Swisscom keeps finished outages listed for a while («abgeschlossen»).
+    if (swisscomFinished(outage)) return [];
     const title = text(outage.title, 230) ?? "Störung";
     return [{
       id,
