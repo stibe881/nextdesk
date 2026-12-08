@@ -6,6 +6,7 @@ import {
   parseInit7,
   parseMicrosoftIssues,
   parseSalt,
+  saltResolved,
   parseStatuspage,
   parseSwisscom,
 } from "./providers.ts";
@@ -145,4 +146,17 @@ Deno.test("Salt: leer ergibt nichts, sonst je Eintrag eine Störung", () => {
   assertEquals(issues[0].id === issues[1].id, false);
   assertEquals(parseSalt({ html: "<p>Störung im Mobilnetz.</p>" }, "u")[0].title, "Salt: Störung im Netz");
   assertThrows(() => parseSalt({ status: "success" }, "u"));
+});
+
+Deno.test("Salt: behobene Einträge ergeben keine Störung", () => {
+  const issues = parseSalt({
+    html: "<button>Mobilfunk Region Zürich</button><div><p>Der Unterbruch ist seit 10:00 behoben.</p></div>" +
+      "<button>Internet Bern</button><div><p>Unterbruch, wird so schnell wie möglich behoben.</p></div>" +
+      "<button>Festnetz wieder verfügbar</button><div><p>Alles läuft.</p></div>",
+  }, "u");
+  assertEquals(issues.map((issue) => issue.title), ["Salt: Internet Bern"]);
+  assertEquals(issues[0].message, "Unterbruch, wird so schnell wie möglich behoben.");
+  assertEquals(parseSalt({ html: "<p>Das Mobilnetz ist wieder vollständig verfügbar.</p>" }, "u"), []);
+  assertEquals(saltResolved("Die Störung wurde behoben."), true);
+  assertEquals(saltResolved("Wir arbeiten daran, die Störung zu beheben."), false);
 });

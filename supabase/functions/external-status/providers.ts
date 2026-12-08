@@ -318,30 +318,46 @@ export function parseSalt(value: unknown, statusUrl: string): ExternalIssue[] {
   const html = value.html;
   const all = plain(html, 1500);
   if (!all) return [];
-  const titles = [
-    ...html.matchAll(
-      /<(?:h[2-5]|summary|button)[^>]*>([\s\S]*?)<\/(?:h[2-5]|summary|button)>/gi,
-    ),
-  ]
-    .map((match) => plain(match[1], 230))
-    .filter((title): title is string => Boolean(title));
-  const unique = [...new Set(titles)];
   const id = (title: string) => {
     let hash = 0;
     for (const character of title) hash = (hash * 31 + character.charCodeAt(0)) | 0;
     return `t${(hash >>> 0).toString(36)}`;
   };
-  if (!unique.length) {
+  const headings = [
+    ...html.matchAll(
+      /<(?:h[2-5]|summary|button)[^>]*>([\s\S]*?)<\/(?:h[2-5]|summary|button)>/gi,
+    ),
+  ];
+  // Each entry: its title and the text up to the next title.
+  const entries = new Map<string, string>();
+  headings.forEach((match, index) => {
+    const title = plain(match[1], 230);
+    if (!title || entries.has(title)) return;
+    const from = match.index! + match[0].length;
+    const to = headings[index + 1]?.index ?? html.length;
+    entries.set(title, plain(html.slice(from, to), 1500) ?? "");
+  });
+  if (!entries.size) {
+    if (saltResolved(all)) return [];
     return [{ id: id(all.slice(0, 120)), title: "Salt: Störung im Netz", severity: "down", url: statusUrl, message: all, startedAt: null }];
   }
-  return unique.map((title) => ({
-    id: id(title),
-    title: `Salt: ${title}`.slice(0, 250),
-    severity: "down" as const,
-    url: statusUrl,
-    message: all,
-    startedAt: null,
-  }));
+  return [...entries]
+    // Salt leaves «wieder verfügbar» notices on the page for a while.
+    .filter(([title, body]) => !saltResolved(`${title} ${body}`))
+    .map(([title, body]) => ({
+      id: id(title),
+      title: `Salt: ${title}`.slice(0, 250),
+      severity: "down" as const,
+      url: statusUrl,
+      message: body || all,
+      startedAt: null,
+    }));
+}
+
+/** Text of a Salt entry that says the interruption is over. */
+export function saltResolved(text: string): boolean {
+  return /\b(?:ist|sind|wurde|wurden)\s+(?:\S+\s+){0,3}(?:behoben|wiederhergestellt)\b|\bstörung\s+behoben\b|\bwieder\s+(?:\S+\s+){0,2}(?:verfügbar|in\s+betrieb|funktionsfähig|erreichbar)\b|\b(?:has\s+been|is)\s+(?:\S+\s+){0,2}(?:resolved|restored)\b|\b(?:résolu|rétabli)e?s?\b|\b(?:risolt|ripristinat)[aeio]\b/i
+    .test(text);
 }
 
 /**
