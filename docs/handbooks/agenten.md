@@ -2,7 +2,7 @@
 title: Handbuch für Agenten
 description: Tickets annehmen, bearbeiten und lösen – Übersicht, Arbeitsplatz, Personensuche, Ticketliste, Ticketdetail, Phishing-/Junk-Fälle, Störungen, Wissensdatenbank und Stellvertretung.
 audienceLabel: Agenten
-updated: 2026-12-05
+updated: 2026-12-08
 ---
 
 # Handbuch für Agenten
@@ -1098,7 +1098,7 @@ Mehr dazu unter «Störungen».
 1. Öffne die Störung mit der Kennzeichnung **Extern · Anbieter**.
 2. Bestätige sie mit **Bestätigen: ich kümmere mich** oder weise sie unter **Zuständig** einer Person zu.
 3. **Statusseite des Anbieters öffnen** führt zu den Details.
-4. Meldet der Anbieter die Störung als behoben, schliesst sie sich automatisch. Von Hand schliesst du sie nur, wenn die Meldung beim Anbieter hängen bleibt.
+4. Meldet der Anbieter die Störung als behoben, schliesst sie sich automatisch. Von Hand schliesst du sie nur, wenn die Meldung beim Anbieter hängen bleibt; eine von Hand geschlossene Störung bleibt geschlossen, auch wenn der Anbieter sie noch auflistet.
 
 Mehr dazu unter «Störungen».
 
