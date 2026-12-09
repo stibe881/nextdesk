@@ -331,6 +331,8 @@ Mehr dazu unter «Abteilungen und Teams».
 3. Erfassen Sie den Namen des Teams und wählen Sie die Abteilung.
 4. Wählen Sie die Supportstufe: 1st, 2nd oder 3rd Level.
 
+Das einzige aktive 1st-Level-Team einer Abteilung erhält automatisch alle neuen Tickets dieser Abteilung, die ohne Team erfasst werden (Portal, App, Agentenerfassung, Schnittstellen). Ticketregeln und das Standardteam eines Postfachs haben Vorrang. Gibt es mehrere oder kein 1st-Level-Team, bleibt das Ticket ohne Team.
+
 Das einzige aktive 2nd-Level-Team einer Abteilung erhält auch die Tickets, die Agenten als **Spam-/Phishing-Verdacht** markieren. Mehr dazu unter «Abteilungen und Teams».
 
 ### Wie ordne ich Agenten einem Team zu?
