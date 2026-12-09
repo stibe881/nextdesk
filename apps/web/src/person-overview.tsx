@@ -275,6 +275,9 @@ export function PersonOverview({
 
   useEffect(() => {
     rootRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
