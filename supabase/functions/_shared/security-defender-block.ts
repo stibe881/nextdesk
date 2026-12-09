@@ -5,8 +5,9 @@
 // Allow/Block List anlegen. Nutzt die Entra-App der Intune-Verbindung
 // (entra-graph-token.ts), wie die Entra-Massnahmen.
 //
-// Graph (v1.0):
-//   POST /security/threatSubmission/emailThreats
+// Graph (beta – die Threat-Submission-API gibt es nur dort; in v1.0 meldet
+// Graph «Resource not found for the segment 'threatSubmission'»):
+//   POST /beta/security/threatSubmission/emailThreats
 //        {"@odata.type": "#microsoft.graph.security.emailContentThreatSubmission",
 //         "category": "spam" | "phishing", "recipientEmailAddress": …,
 //         "fileContent": <Base64 der .eml>,
@@ -23,7 +24,7 @@ export const DEFENDER_SUBMISSION_ROLE = "ThreatSubmission.ReadWrite.All";
 /** Laufzeit des Sperreintrags in der Tenant Allow/Block List. */
 export const DEFENDER_BLOCK_DAYS = 90;
 
-const GRAPH = "https://graph.microsoft.com/v1.0";
+const GRAPH = "https://graph.microsoft.com/beta";
 const TIMEOUT_MS = 20_000;
 /** Graph nimmt Anfragen bis etwa 4 MB an; Base64 vergrössert um ein Drittel. */
 const MAX_EML_BYTES = 2_500_000;
