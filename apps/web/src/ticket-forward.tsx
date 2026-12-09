@@ -51,8 +51,13 @@ export function TicketForwardDialog({
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement | null>(null);
 
+  // Focus only once when the dialog opens: the ticket view re-renders in the
+  // background (live updates) and passes a new onClose each time.
   useEffect(() => {
     input.current?.focus();
+  }, []);
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !pending) onClose();
     };
