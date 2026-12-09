@@ -21,7 +21,10 @@ import {
   scoreStars,
   type KudosEntry,
 } from "./lib/sla-breach-reasons";
-import type { TicketDrilldown } from "./lib/ticket-drilldown";
+import {
+  WAITING_STATUS_KEYS,
+  type TicketDrilldown,
+} from "./lib/ticket-drilldown";
 import "./team-leadership.css";
 
 import { confirmDialog } from "./app-dialog";
@@ -328,6 +331,7 @@ export function LiveBoard({
                   label: `${agent.displayName} · offen`,
                   agent: agent.id,
                   statusClosed: false,
+                  excludeStatusKeys: WAITING_STATUS_KEYS,
                 }}
                 onOpenTicketList={onOpenTicketList}
               >
@@ -340,6 +344,7 @@ export function LiveBoard({
                     label: `${agent.displayName} · überfällig`,
                     agent: agent.id,
                     statusClosed: false,
+                    excludeStatusKeys: WAITING_STATUS_KEYS,
                     slaBreached: true,
                   }}
                   onOpenTicketList={onOpenTicketList}

@@ -6,6 +6,7 @@ import {
   mergeDrilldownArguments,
   normalizeTicketDrilldown,
   ticketDrilldownRpcArguments,
+  WAITING_STATUS_KEYS,
 } from "./ticket-drilldown";
 
 const dep = "30000000-0000-4000-8000-000000000001";
@@ -141,5 +142,24 @@ describe("labels", () => {
     expect(drilldownChipLabel({ label: "Gelöst", statusClosed: true })).toBe(
       "Aus Bericht: Gelöst",
     );
+  });
+});
+
+describe("excludeStatusKeys", () => {
+  it("leaves waiting statuses out of the open status ids", () => {
+    const statuses = [
+      { id: "a", key: "open", label: "Offen", is_closed: false },
+      { id: "b", key: "waiting_customer", label: "Wartend", is_closed: false },
+      { id: "c", key: "scheduled", label: "Terminiert", is_closed: false },
+      { id: "d", key: "closed", label: "Geschlossen", is_closed: true },
+    ];
+    const drilldown = normalizeTicketDrilldown({
+      label: "Agent · offen",
+      statusClosed: false,
+      excludeStatusKeys: WAITING_STATUS_KEYS,
+    });
+    expect(
+      ticketDrilldownRpcArguments(drilldown, statuses, []).p_status_ids,
+    ).toEqual(["a"]);
   });
 });

@@ -13,6 +13,8 @@ export type TicketDrilldown = {
   /** true: closed/resolved status, false: open status. */
   statusClosed?: boolean;
   statusLabels?: string[];
+  /** Status keys left out (e.g. waiting statuses on the live agent cards). */
+  excludeStatusKeys?: string[];
   priorityLabels?: string[];
   departmentIds?: string[];
   categoryIds?: string[];
@@ -26,8 +28,19 @@ export type TicketDrilldown = {
   slaBreached?: boolean;
 };
 
+/**
+ * Statuses where the agent waits for someone else or a date; the live agent
+ * cards in Teamführung do not count them as open.
+ */
+export const WAITING_STATUS_KEYS = [
+  "waiting_customer",
+  "waiting_vendor",
+  "scheduled",
+];
+
 export type DrilldownStatusRecord = {
   id: string;
+  key?: string;
   label: string;
   is_closed: boolean;
 };
@@ -97,6 +110,7 @@ export function normalizeTicketDrilldown(
   }
   const lists = [
     ["statusLabels", labelList(value.statusLabels)],
+    ["excludeStatusKeys", labelList(value.excludeStatusKeys)],
     ["priorityLabels", labelList(value.priorityLabels)],
     ["departmentIds", uuidList(value.departmentIds)],
     ["categoryIds", uuidList(value.categoryIds)],
@@ -181,11 +195,17 @@ export function ticketDrilldownRpcArguments(
       p_sla_breached: null,
     };
   }
+  const excluded = drilldown.excludeStatusKeys ?? [];
   const closedFilter =
-    drilldown.statusClosed === undefined
+    drilldown.statusClosed === undefined && !excluded.length
       ? null
       : statuses
-          .filter((status) => status.is_closed === drilldown.statusClosed)
+          .filter(
+            (status) =>
+              (drilldown.statusClosed === undefined ||
+                status.is_closed === drilldown.statusClosed) &&
+              !excluded.includes(status.key ?? ""),
+          )
           .map((status) => status.id);
   const labelFilter = drilldown.statusLabels
     ? statuses

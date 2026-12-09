@@ -31,6 +31,11 @@ type Row = Record<string, unknown>;
 const MAX_REQUEST_BYTES = 32 * 1024;
 const MAX_REASSIGN = 100;
 const OPEN_TICKET_LIMIT = 500;
+const WAITING_STATUS_KEYS = new Set([
+  "waiting_customer",
+  "waiting_vendor",
+  "scheduled",
+]);
 const BREACH_TICKET_LIMIT = 10_000;
 
 class HttpError extends Error {
@@ -1487,7 +1492,7 @@ async function liveBoard(
       admin
         .from("tickets")
         .select(
-          "id, ticket_number, subject, department_id, assigned_agent_id, created_at, resolution_due_at, sla_paused_at, status:ticket_statuses!inner(is_closed)",
+          "id, ticket_number, subject, department_id, assigned_agent_id, created_at, resolution_due_at, sla_paused_at, status:ticket_statuses!inner(key, is_closed)",
         )
         .is("deleted_at", null)
         // Phishing-/Junk-Fälle bearbeitet das Sicherheitsteam unter «Phishing / Junk».
@@ -1592,7 +1597,14 @@ async function liveBoard(
     const session = current.get(agent.id);
     const ticket = session ? ticketById.get(session.ticket_id) : undefined;
     const checkin = checkedIn.get(agent.id);
-    const own = openRows.filter((row) => row.assigned_agent_id === agent.id);
+    // Waiting for the customer, a vendor or a scheduled date is not open work.
+    const own = openRows.filter(
+      (row) =>
+        row.assigned_agent_id === agent.id &&
+        !WAITING_STATUS_KEYS.has(
+          String((row.status as Row | null)?.key ?? ""),
+        ),
+    );
     const state = away.has(agent.id)
       ? "away"
       : session

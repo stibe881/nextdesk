@@ -96,6 +96,7 @@ export interface LiveDashboardSnapshot {
 
 interface TicketStatusRecord {
   id: string;
+  key?: string;
   is_closed: boolean;
   label: string;
   sort_order: number;
@@ -478,7 +479,7 @@ export async function loadLiveDashboard(
       await Promise.all([
         client
           .from("ticket_statuses")
-          .select("id, label, is_closed, sort_order")
+          .select("id, key, label, is_closed, sort_order")
           .eq("tenant_id", tenant.id),
         client
           .from("ticket_priorities")
