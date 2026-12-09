@@ -229,16 +229,18 @@ Deno.test(
       "Image references must resolve to signed URLs of the same tenant only.",
     );
     assert(
-      source.includes("decodeArticleImage(action.data, action.contentType)") &&
+      source.includes("decodeArticleImage(action.data)") &&
+        source.includes("detectImageType(bytes)") &&
+        source.includes("IMAGE_EXTENSIONS[contentType]") &&
         source.includes('ascii(8, 12) === "WEBP"') &&
         source.includes('ascii(0, 6) === "GIF89a"') &&
         source.includes("bytes.length > MAX_IMAGE_BYTES"),
-      "Uploads must match their declared type and stay within 5 MB.",
+      "Uploads must be a supported image by content and stay within 5 MB.",
     );
     assert(
       source.includes('action.type === "uploadArticleImage" ||') &&
         source.includes(
-          "`${action.tenantId}/${id}.${IMAGE_EXTENSIONS[action.contentType]}`",
+          "`${action.tenantId}/${id}.${IMAGE_EXTENSIONS[contentType]}`",
         ),
       "Uploads need the article editing right and land in the tenant folder.",
     );

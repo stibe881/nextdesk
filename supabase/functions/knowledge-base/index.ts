@@ -795,11 +795,13 @@ async function readRequestBody(
   return { value, tooLarge: false };
 }
 
-/** Decodes an uploaded image and checks that its content matches the type. */
+/**
+ * Decodes an uploaded image and detects its type from the content. The
+ * declared type is ignored: a file named «.png» may well contain a JPEG.
+ */
 function decodeArticleImage(
   data: string,
-  contentType: string,
-): Uint8Array | null {
+): { bytes: Uint8Array; contentType: string } | null {
   let bytes: Uint8Array;
   try {
     const binary = atob(data);
@@ -808,24 +810,26 @@ function decodeArticleImage(
     return null;
   }
   if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) return null;
+  const contentType = detectImageType(bytes);
+  return contentType ? { bytes, contentType } : null;
+}
+
+/** The supported image type of the content, or null. */
+function detectImageType(bytes: Uint8Array): string | null {
   const ascii = (start: number, end: number) =>
     String.fromCharCode(...bytes.slice(start, end));
-  const matches =
-    (contentType === "image/jpeg" &&
-      bytes[0] === 0xff &&
-      bytes[1] === 0xd8 &&
-      bytes[2] === 0xff) ||
-    (contentType === "image/png" &&
-      bytes[0] === 0x89 &&
-      ascii(1, 4) === "PNG" &&
-      bytes[4] === 0x0d &&
-      bytes[5] === 0x0a) ||
-    (contentType === "image/webp" &&
-      ascii(0, 4) === "RIFF" &&
-      ascii(8, 12) === "WEBP") ||
-    (contentType === "image/gif" &&
-      (ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a"));
-  return matches ? bytes : null;
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
+    return "image/jpeg";
+  if (
+    bytes[0] === 0x89 &&
+    ascii(1, 4) === "PNG" &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a
+  )
+    return "image/png";
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
+  if (ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a") return "image/gif";
+  return null;
 }
 
 /** Alternative text for an uploaded image, safe inside Markdown brackets. */
@@ -1099,13 +1103,14 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
   }
 
   if (action.type === "uploadArticleImage") {
-    const bytes = decodeArticleImage(action.data, action.contentType);
-    if (!bytes) return json(request, { error: { code: "image_invalid" } }, 422);
+    const image = decodeArticleImage(action.data);
+    if (!image) return json(request, { error: { code: "image_invalid" } }, 422);
+    const { bytes, contentType } = image;
     const id = crypto.randomUUID();
-    const path = `${action.tenantId}/${id}.${IMAGE_EXTENSIONS[action.contentType]}`;
+    const path = `${action.tenantId}/${id}.${IMAGE_EXTENSIONS[contentType]}`;
     const { error: uploadError } = await admin.storage
       .from(IMAGE_BUCKET)
-      .upload(path, bytes, { contentType: action.contentType, upsert: false });
+      .upload(path, bytes, { contentType, upsert: false });
     if (uploadError)
       return json(request, { error: { code: "image_upload_failed" } }, 500);
     const { error: insertError } = await admin
@@ -1114,7 +1119,7 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
         id,
         tenant_id: action.tenantId,
         storage_path: path,
-        content_type: action.contentType,
+        content_type: contentType,
         byte_size: bytes.length,
         uploaded_by: actorId,
       });

@@ -123,6 +123,11 @@ export async function functionErrorMessage(
         ? message.trim()
         : "Microsoft Defender hat die Meldung nicht angenommen.";
     }
+    case "image_invalid":
+      return tn(
+        "Das Bild konnte nicht gelesen werden. Bitte verwende ein JPG, PNG, WebP oder GIF bis 5 MB.",
+        "Das Bild konnte nicht gelesen werden. Bitte verwenden Sie ein JPG, PNG, WebP oder GIF bis 5 MB.",
+      );
     case "invalid_request":
     case "validation_failed":
       return tn(
