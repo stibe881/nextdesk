@@ -31,6 +31,8 @@ type PromptRequest = {
   defaultValue: string;
   message: string;
   multiline: boolean;
+  inputType?: "text" | "datetime-local" | undefined;
+  min?: string | undefined;
   resolve: (value: string | null) => void;
 };
 
@@ -73,6 +75,9 @@ export function promptDialog(
     confirmLabel?: string;
     defaultValue?: string;
     multiline?: boolean;
+    /** «datetime-local»: date and time picker, value «YYYY-MM-DDTHH:mm». */
+    inputType?: "text" | "datetime-local";
+    min?: string;
   } = {},
 ): Promise<string | null> {
   return new Promise((resolve) => {
@@ -83,8 +88,13 @@ export function promptDialog(
         message,
         resolve,
         defaultValue: options.defaultValue ?? "",
-        multiline: options.multiline ?? true,
+        multiline:
+          options.inputType === "datetime-local"
+            ? false
+            : (options.multiline ?? true),
         confirmLabel: options.confirmLabel,
+        inputType: options.inputType,
+        min: options.min,
       },
     ];
     emit();
@@ -147,7 +157,12 @@ function DialogView({ request }: { request: DialogRequest }) {
     };
   }, [request.kind, tone]);
 
-  const accept = () => settle(request, true, text);
+  const needsValue =
+    request.kind === "prompt" && request.inputType === "datetime-local";
+  const accept = () => {
+    if (needsValue && !text) return;
+    settle(request, true, text);
+  };
   const cancel = () => settle(request, false);
 
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -218,8 +233,11 @@ function DialogView({ request }: { request: DialogRequest }) {
             <input
               aria-labelledby={`${idBase.current}-title`}
               className="app-dialog__input"
+              min={request.min}
               onChange={(event) => setText(event.target.value)}
               ref={inputRef}
+              required={needsValue}
+              type={request.inputType ?? "text"}
               value={text}
             />
           )
@@ -237,6 +255,7 @@ function DialogView({ request }: { request: DialogRequest }) {
           </button>
           <button
             className={`app-dialog__confirm${tone === "danger" ? " app-dialog__confirm--danger" : ""}`}
+            disabled={needsValue && !text}
             onClick={accept}
             ref={confirmRef}
             type="button"

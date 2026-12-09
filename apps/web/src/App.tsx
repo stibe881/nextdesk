@@ -1,4 +1,5 @@
 import { useVisibleInterval } from "./lib/use-visible-interval";
+import { askScheduledDate, isScheduledStatus } from "./lib/scheduled-status";
 import { useTicketHoverPreview } from "./ticket-hover-preview";
 import {
   agentTour,
@@ -2727,6 +2728,16 @@ function TicketQuickAssign({
         return;
       }
     }
+    const statusOption =
+      open === "status"
+        ? options?.find((option) => option.id === value)
+        : undefined;
+    // «Terminiert» needs its date (it also becomes a reminder).
+    let scheduledAt: string | null = null;
+    if (statusOption && isScheduledStatus(statusOption.id)) {
+      scheduledAt = await askScheduledDate();
+      if (!scheduledAt) return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -2738,6 +2749,7 @@ function TicketQuickAssign({
                 ...(options?.find((option) => option.id === value)?.isClosed
                   ? { confirmClose: true }
                   : {}),
+                ...(scheduledAt ? { scheduledAt } : {}),
                 tenantId: assignment.tenantId,
                 ticketId,
                 type: "updateTicket",
@@ -9155,12 +9167,15 @@ function BulkTicketStatusActions({
           <option value="">
             {loading ? "Status werden geladen …" : "Status auswählen"}
           </option>
-          {statuses.map((status) => (
-            <option key={status.key} value={status.key}>
-              {status.label}
-              {status.isClosed ? " · schliesst Ticket" : ""}
-            </option>
-          ))}
+          {statuses
+            // «Terminiert» needs a date per ticket: set it in the ticket.
+            .filter((status) => !isScheduledStatus(status.key))
+            .map((status) => (
+              <option key={status.key} value={status.key}>
+                {status.label}
+                {status.isClosed ? " · schliesst Ticket" : ""}
+              </option>
+            ))}
         </select>
       </label>
       <div className="ticket-bulk-actions__buttons">

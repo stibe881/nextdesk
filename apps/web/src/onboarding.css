@@ -1319,3 +1319,62 @@ button.onboarding__exception-button {
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+
+/* Abacus-Import: Einstellungen und «HR melden» (Migration 0422). */
+.onboarding-abacus__head-actions {
+  display: flex;
+  gap: 6px;
+}
+.onboarding-abacus__settings,
+.onboarding-abacus__hr-form {
+  display: grid;
+  gap: 10px;
+}
+.onboarding-abacus__settings {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  background: var(--surface-subtle, var(--surface));
+}
+.onboarding-abacus__settings h4 {
+  margin: 0;
+}
+.onboarding-abacus__settings label,
+.onboarding-abacus__hr-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.onboarding-abacus__settings input,
+.onboarding-abacus__settings textarea,
+.onboarding-abacus__hr-form textarea {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-weight: 400;
+}
+.onboarding-abacus__hr {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 100%;
+}
+.onboarding-abacus__unmatched .onboarding-abacus__hr {
+  flex: 0 1 auto;
+}
+.onboarding-abacus__unmatched .onboarding-abacus__hr:has(.onboarding-abacus__hr-form) {
+  flex: 1 1 100%;
+}
+.onboarding-abacus__hr-sent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.onboarding-abacus__hr-sent svg {
+  flex: none;
+  color: var(--primary);
+}

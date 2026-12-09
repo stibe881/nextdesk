@@ -172,6 +172,11 @@ import { slaPauseEventLabel } from "./lib/sla-pause";
 
 import { confirmDialog, promptDialog } from "./app-dialog";
 import { supportLevelLabel } from "./lib/support-levels";
+import {
+  askScheduledDate,
+  formatScheduledFor,
+  isScheduledStatus,
+} from "./lib/scheduled-status";
 type CommentVisibility = "external" | "internal";
 type BillingKind = "internal" | "billable" | "goodwill";
 type RelationType =
@@ -469,6 +474,8 @@ type TicketRecord = {
   /** SLA der Erstreaktion (vom Server berechnet). */
   response_due_at?: string | null;
   first_responded_at?: string | null;
+  /** Status «Terminiert»: the planned date. */
+  scheduled_for?: string | null;
 };
 
 /**
@@ -6529,6 +6536,7 @@ export function TicketDetail({
   async function saveOverviewChange(
     change: {
       statusKey?: string;
+      scheduledAt?: string;
       priorityKey?: string;
       assignedTeamId?: string | null;
       assignedAgentId?: string | null;
@@ -6544,6 +6552,26 @@ export function TicketDetail({
       change.assignedTeamId !== undefined;
     const updatesAgent = change.assignedAgentId !== undefined;
     if (!updatesTicket && !updatesAgent) return;
+    if (
+      isScheduledStatus(change.statusKey) &&
+      change.scheduledAt === undefined &&
+      selectedStatus?.key !== change.statusKey
+    ) {
+      // «Terminiert» needs its date first (it also becomes a reminder).
+      const scheduledAt = await askScheduledDate(
+        detail.ticket.scheduled_for ?? null,
+      );
+      if (!scheduledAt) {
+        setStatusKey(selectedStatus?.key ?? "");
+        return;
+      }
+      await saveOverviewChange(
+        { ...change, scheduledAt },
+        confirmedClose,
+        shouldOfferUndo,
+      );
+      return;
+    }
     const closingStatus = closingStatusForKey(change.statusKey);
     if (closingStatus) {
       const missing = [
@@ -6599,6 +6627,9 @@ export function TicketDetail({
             ? {
                 statusKey: change.statusKey,
                 ...(closingStatus ? { confirmClose: true } : {}),
+                ...(change.scheduledAt
+                  ? { scheduledAt: change.scheduledAt }
+                  : {}),
               }
             : {}),
           ...(change.priorityKey !== undefined
@@ -9302,6 +9333,37 @@ export function TicketDetail({
                     ) : (
                       (selectedStatus?.label ?? "Nicht verfügbar")
                     )}
+                    {isScheduledStatus(selectedStatus?.key) &&
+                    detail.ticket.scheduled_for ? (
+                      <span className="ticket-detail-scheduled">
+                        Termin: {formatScheduledFor(detail.ticket.scheduled_for)}
+                        {detail.canUpdate ? (
+                          <button
+                            className="ticket-detail-scheduled__change"
+                            disabled={busy}
+                            onClick={() => {
+                              void (async () => {
+                                const scheduledAt = await askScheduledDate(
+                                  detail.ticket.scheduled_for ?? null,
+                                );
+                                if (!scheduledAt) return;
+                                await saveOverviewChange(
+                                  {
+                                    statusKey: selectedStatus?.key ?? "",
+                                    scheduledAt,
+                                  },
+                                  false,
+                                  false,
+                                );
+                              })();
+                            }}
+                            type="button"
+                          >
+                            Termin ändern
+                          </button>
+                        ) : null}
+                      </span>
+                    ) : null}
                   </dd>
                 </div>
                 <div

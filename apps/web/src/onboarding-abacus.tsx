@@ -7,8 +7,11 @@ import {
   EyeOff,
   IdCard,
   Link2,
+  Mail,
   Plus,
   RefreshCw,
+  Send,
+  Settings,
   UserRoundSearch,
 } from "lucide-react";
 
@@ -21,6 +24,15 @@ import { supabase } from "./lib/supabase";
  * Importfehler erscheinen als Badges beim Eintrag, angepasste Personen als
  * Karte «Mutation aus Abacus» bis zur Bestätigung.
  */
+
+/** Letzte Meldung an HR («HR melden», Migration 0422). */
+export type AbacusHrNotice = {
+  sentAt: string;
+  sentByName: string | null;
+  recipient: string;
+  message: string;
+  confirmedAt: string | null;
+};
 
 export type AbacusBadge = {
   entryId: string;
@@ -43,6 +55,7 @@ export type AbacusChange = {
   status: "open" | "confirmed";
   confirmedAt: string | null;
   confirmedByName: string | null;
+  hrNotice: AbacusHrNotice | null;
 };
 
 export type AbacusUnmatched = {
@@ -53,10 +66,13 @@ export type AbacusUnmatched = {
   personName: string;
   inDirectory: boolean;
   receivedAt: string;
+  hrNotice?: AbacusHrNotice | null;
 };
 
 export type AbacusOverview = {
   canReview: boolean;
+  /** Adresse der Personalabteilung für «HR melden» (null: nicht hinterlegt). */
+  hrEmail: string | null;
   lastRun: {
     receivedAt: string;
     imported: number;
@@ -84,12 +100,29 @@ function rows(value: unknown): Row[] {
   return Array.isArray(value) ? value.filter(isRow) : [];
 }
 
+function hrNotice(value: unknown): AbacusHrNotice | null {
+  if (!isRow(value)) return null;
+  const sentAt = text(value.sentAt);
+  const recipient = text(value.recipient);
+  const message = text(value.message);
+  return sentAt && recipient && message
+    ? {
+        sentAt,
+        sentByName: text(value.sentByName),
+        recipient,
+        message,
+        confirmedAt: text(value.confirmedAt),
+      }
+    : null;
+}
+
 /** Antwort von `abacus_import_overview` (tolerant, fehlerhafte Zeilen fallen weg). */
 export function parseAbacusOverview(value: unknown): AbacusOverview | null {
   if (!isRow(value)) return null;
   const last = isRow(value.lastRun) ? value.lastRun : null;
   return {
     canReview: value.canReview === true,
+    hrEmail: text(value.hrEmail),
     lastRun:
       last && text(last.receivedAt)
         ? {
@@ -129,6 +162,7 @@ export function parseAbacusOverview(value: unknown): AbacusOverview | null {
               status: row.status === "confirmed" ? "confirmed" : "open",
               confirmedAt: text(row.confirmedAt),
               confirmedByName: text(row.confirmedByName),
+              hrNotice: hrNotice(row.hrNotice),
             },
           ]
         : [],
@@ -146,6 +180,7 @@ export function parseAbacusOverview(value: unknown): AbacusOverview | null {
                 personName: text(row.personName)!,
                 inDirectory: row.inDirectory === true,
                 receivedAt: text(row.receivedAt)!,
+                hrNotice: hrNotice(row.hrNotice),
               },
             ]
           : [],
@@ -260,6 +295,250 @@ export function AbacusEntryBadges({
   );
 }
 
+function rpcErrorText(error: unknown): string {
+  const message =
+    typeof error === "object" && error !== null && "message" in error
+      ? String((error as { message: unknown }).message)
+      : "";
+  if (message.includes("abacus_review_denied"))
+    return "Für Abacus-Importe fehlt die Berechtigung «Abacus-Importe prüfen und Mutationen bestätigen».";
+  if (message.includes("abacus_hr_email_missing"))
+    return "Es ist keine HR-Adresse hinterlegt. Bitte unter «Einstellungen» im Abacus-Import erfassen.";
+  if (message.includes("abacus_hr_email_invalid"))
+    return "Die HR-Adresse ist keine gültige E-Mail-Adresse.";
+  if (message.includes("abacus_mail_channel_missing"))
+    return "Es ist kein aktives Exchange-Postfach verbunden, über das die Mail gesendet werden kann.";
+  if (message.includes("abacus_hr_message_invalid"))
+    return "Bitte einen Text eingeben (höchstens 4000 Zeichen).";
+  if (message.includes("abacus_item_not_found"))
+    return "Dieser Eintrag ist nicht mehr offen. Bitte neu laden.";
+  return "Die Aktion ist nicht gelungen. Bitte erneut versuchen.";
+}
+
+/** «HR melden»: Text erfassen und an die Personalabteilung senden. */
+function AbacusHrNoticeAction({
+  tenantId,
+  itemId,
+  personName,
+  hrEmail,
+  notice,
+  onSent,
+}: {
+  tenantId: string;
+  itemId: string;
+  personName: string;
+  hrEmail: string | null;
+  notice: AbacusHrNotice | null | undefined;
+  onSent: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function send() {
+    if (!supabase || pending || !message.trim()) return;
+    setPending(true);
+    setError("");
+    const { error: rpcError } = await supabase.rpc("send_abacus_hr_notice", {
+      p_tenant_id: tenantId,
+      p_item_id: itemId,
+      p_message: message.trim(),
+    });
+    setPending(false);
+    if (rpcError) {
+      setError(rpcErrorText(rpcError));
+      return;
+    }
+    setOpen(false);
+    setMessage("");
+    await onSent();
+  }
+
+  return (
+    <div className="onboarding-abacus__hr">
+      {notice && !open ? (
+        <p className="onboarding-abacus__hr-sent">
+          <Mail aria-hidden="true" size={14} />
+          An HR gemeldet am {shortDate(notice.sentAt)}
+          {notice.sentByName ? ` von ${notice.sentByName}` : ""} · wartet auf
+          Bestätigung
+        </p>
+      ) : null}
+      {open ? (
+        <div className="onboarding-abacus__hr-form">
+          <label>
+            {`Was muss bei ${personName} angepasst werden?`}
+            <textarea
+              autoFocus
+              disabled={pending}
+              maxLength={4000}
+              onChange={(event) => setMessage(event.target.value)}
+              rows={4}
+              value={message}
+            />
+          </label>
+          <p className="onboarding-abacus__muted">
+            {hrEmail
+              ? `Geht an ${hrEmail}, mit dem Button «Anpassung bestätigen».`
+              : "Es ist noch keine HR-Adresse hinterlegt (Einstellungen)."}
+          </p>
+          {error ? (
+            <p className="form-message form-message--error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <div className="onboarding-abacus__actions">
+            <button
+              className="primary-button"
+              disabled={pending || !message.trim() || !hrEmail}
+              onClick={() => void send()}
+              type="button"
+            >
+              <Send aria-hidden="true" size={15} />
+              {pending ? "Wird gesendet …" : "Senden"}
+            </button>
+            <button
+              className="secondary-button"
+              disabled={pending}
+              onClick={() => {
+                setOpen(false);
+                setError("");
+              }}
+              type="button"
+            >
+              Abbrechen
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="onboarding-abacus__actions">
+          <button
+            className={notice ? "secondary-button" : "primary-button"}
+            onClick={() => setOpen(true)}
+            type="button"
+          >
+            <Mail aria-hidden="true" size={15} />
+            {notice ? "Erneut an HR melden" : "HR melden"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Einstellungen: HR-Adresse und Personen, die nie erscheinen. */
+function AbacusImportSettings({
+  tenantId,
+  onSaved,
+  onClose,
+}: {
+  tenantId: string;
+  onSaved: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [hrEmail, setHrEmail] = useState("");
+  const [ignored, setIgnored] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase
+      .rpc("abacus_import_settings_get", { p_tenant_id: tenantId })
+      .then(({ data, error: loadError }) => {
+        if (loadError) {
+          setError(rpcErrorText(loadError));
+          return;
+        }
+        const row = isRow(data) ? data : {};
+        setHrEmail(text(row.hrEmail) ?? "");
+        setIgnored(
+          Array.isArray(row.ignoredNames)
+            ? row.ignoredNames
+                .filter((name): name is string => typeof name === "string")
+                .join("\n")
+            : "",
+        );
+        setLoaded(true);
+      });
+  }, [tenantId]);
+
+  async function save() {
+    if (!supabase || pending) return;
+    setPending(true);
+    setError("");
+    const { error: saveError } = await supabase.rpc(
+      "abacus_import_settings_save",
+      {
+        p_tenant_id: tenantId,
+        p_hr_email: hrEmail.trim() || null,
+        p_ignored_names: ignored
+          .split("\n")
+          .map((name) => name.trim())
+          .filter(Boolean),
+      },
+    );
+    setPending(false);
+    if (saveError) {
+      setError(rpcErrorText(saveError));
+      return;
+    }
+    await onSaved();
+    onClose();
+  }
+
+  return (
+    <div className="onboarding-abacus__settings">
+      <h4>Einstellungen</h4>
+      <label>
+        E-Mail-Adresse der Personalabteilung (HR)
+        <input
+          disabled={!loaded || pending}
+          inputMode="email"
+          onChange={(event) => setHrEmail(event.target.value)}
+          placeholder="personal@example.ch"
+          type="email"
+          value={hrEmail}
+        />
+      </label>
+      <label>
+        Nie anzeigen (eine Person pro Zeile, Name wie im Report)
+        <textarea
+          disabled={!loaded || pending}
+          onChange={(event) => setIgnored(event.target.value)}
+          rows={3}
+          value={ignored}
+        />
+      </label>
+      {error ? (
+        <p className="form-message form-message--error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="onboarding-abacus__actions">
+        <button
+          className="primary-button"
+          disabled={!loaded || pending}
+          onClick={() => void save()}
+          type="button"
+        >
+          {pending ? "Wird gespeichert …" : "Speichern"}
+        </button>
+        <button
+          className="secondary-button"
+          disabled={pending}
+          onClick={onClose}
+          type="button"
+        >
+          Abbrechen
+        </button>
+      </div>
+    </div>
+  );
+}
+
 type EntryOption = {
   id: string;
   employeeName: string;
@@ -289,6 +568,7 @@ export function AbacusImportPanel({
   const [showDone, setShowDone] = useState(false);
   const [assignFor, setAssignFor] = useState<string | null>(null);
   const [assignEntry, setAssignEntry] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const run = async (
     key: string,
@@ -299,17 +579,7 @@ export function AbacusImportPanel({
     const { error: rpcError } = await call();
     setBusy(null);
     if (rpcError) {
-      const message =
-        typeof rpcError === "object" &&
-        rpcError !== null &&
-        "message" in rpcError
-          ? String((rpcError as { message: unknown }).message)
-          : "";
-      setError(
-        message.includes("abacus_review_denied")
-          ? "Für Abacus-Importe fehlt die Berechtigung «Abacus-Importe prüfen und Mutationen bestätigen»."
-          : "Die Aktion ist nicht gelungen. Bitte erneut versuchen.",
-      );
+      setError(rpcErrorText(rpcError));
       return;
     }
     await onReload();
@@ -343,16 +613,37 @@ export function AbacusImportPanel({
               : "Noch kein Report eingegangen."}
           </p>
         </div>
-        <button
-          aria-label="Abacus-Import neu laden"
-          className="icon-button"
-          onClick={() => void onReload()}
-          title="Neu laden"
-          type="button"
-        >
-          <RefreshCw aria-hidden="true" size={15} />
-        </button>
+        <div className="onboarding-abacus__head-actions">
+          {overview.canReview ? (
+            <button
+              aria-expanded={settingsOpen}
+              aria-label="Einstellungen zum Abacus-Import"
+              className="icon-button"
+              onClick={() => setSettingsOpen((current) => !current)}
+              title="Einstellungen (HR-Adresse, nie anzeigen)"
+              type="button"
+            >
+              <Settings aria-hidden="true" size={15} />
+            </button>
+          ) : null}
+          <button
+            aria-label="Abacus-Import neu laden"
+            className="icon-button"
+            onClick={() => void onReload()}
+            title="Neu laden"
+            type="button"
+          >
+            <RefreshCw aria-hidden="true" size={15} />
+          </button>
+        </div>
       </header>
+      {settingsOpen && overview.canReview ? (
+        <AbacusImportSettings
+          onClose={() => setSettingsOpen(false)}
+          onSaved={onReload}
+          tenantId={tenantId}
+        />
+      ) : null}
 
       {overview.reportMissing ? (
         <p className="onboarding-abacus__alert" role="status">
@@ -396,39 +687,14 @@ export function AbacusImportPanel({
                   </p>
                 )}
                 {overview.canReview ? (
-                  <div className="onboarding-abacus__actions">
-                    <button
-                      className="primary-button"
-                      disabled={busy !== null}
-                      onClick={() =>
-                        void run(`confirm:${change.id}`, () =>
-                          client.rpc("confirm_abacus_change", {
-                            p_tenant_id: tenantId,
-                            p_item_id: change.id,
-                          }),
-                        )
-                      }
-                      type="button"
-                    >
-                      <CheckCircle2 aria-hidden="true" size={15} />
-                      {busy === `confirm:${change.id}`
-                        ? "Wird bestätigt …"
-                        : "Anpassung bestätigen"}
-                    </button>
-                    <button
-                      className="secondary-button"
-                      onClick={() =>
-                        onPlanEntry(
-                          change.displayName ?? change.personName,
-                          "change",
-                        )
-                      }
-                      type="button"
-                    >
-                      <Plus aria-hidden="true" size={15} />
-                      Als Mutation planen
-                    </button>
-                  </div>
+                  <AbacusHrNoticeAction
+                    hrEmail={overview.hrEmail}
+                    itemId={change.id}
+                    notice={change.hrNotice}
+                    onSent={onReload}
+                    personName={change.displayName ?? change.personName}
+                    tenantId={tenantId}
+                  />
                 ) : null}
               </article>
             ))}
@@ -454,7 +720,9 @@ export function AbacusImportPanel({
                         : ""}
                       {change.confirmedByName
                         ? ` von ${change.confirmedByName}`
-                        : ""}
+                        : change.hrNotice?.confirmedAt
+                          ? " von HR"
+                          : ""}
                     </span>
                   </li>
                 ))}
@@ -564,6 +832,16 @@ export function AbacusImportPanel({
                     </div>
                   ) : (
                     <div className="onboarding-abacus__actions">
+                      {item.section !== "badge" ? (
+                        <AbacusHrNoticeAction
+                          hrEmail={overview.hrEmail}
+                          itemId={item.id}
+                          notice={item.hrNotice}
+                          onSent={onReload}
+                          personName={item.personName}
+                          tenantId={tenantId}
+                        />
+                      ) : null}
                       <button
                         className="secondary-button"
                         disabled={entries.length === 0 || busy !== null}

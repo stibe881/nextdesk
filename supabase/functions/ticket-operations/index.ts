@@ -14,6 +14,13 @@ import {
 } from "../_shared/department-scope.ts";
 import { resolveTenantFeatureStates } from "../_shared/tenant-features.ts";
 import {
+  parseScheduledAt,
+  SCHEDULED_DATE_REQUIRED_MESSAGE,
+  SCHEDULED_STATUS_KEY,
+  scheduledLabel,
+  scheduledReminderTitle,
+} from "../_shared/ticket-scheduled.ts";
+import {
   clusterRecentTickets,
   createIncidentOverviewCache,
   INCIDENT_MIN_TICKETS,
@@ -91,6 +98,8 @@ type Action =
       ticketId: string;
       statusKey?: string;
       confirmClose?: boolean;
+      /** Date for the status «Terminiert» (ISO). */
+      scheduledAt?: string;
       priorityKey?: string;
       subject?: string;
       description?: string;
@@ -486,6 +495,7 @@ function parseAction(value: unknown): Action | null {
       "ticketId",
       "statusKey",
       "confirmClose",
+      "scheduledAt",
       "priorityKey",
       "subject",
       "description",
@@ -495,6 +505,9 @@ function parseAction(value: unknown): Action | null {
     ]) &&
     (value.confirmClose === undefined ||
       typeof value.confirmClose === "boolean") &&
+    (value.scheduledAt === undefined ||
+      (typeof value.scheduledAt === "string" &&
+        value.scheduledAt.length <= 40)) &&
     (value.requesterContactId === undefined ||
       isRequesterContactId(value.requesterContactId)) &&
     (value.assignedAgentId === undefined ||
@@ -530,6 +543,8 @@ function parseAction(value: unknown): Action | null {
         typeof value.confirmClose === "boolean"
           ? value.confirmClose
           : undefined,
+      scheduledAt:
+        typeof value.scheduledAt === "string" ? value.scheduledAt : undefined,
       priorityKey:
         typeof value.priorityKey === "string" ? value.priorityKey : undefined,
       subject,
@@ -1095,6 +1110,38 @@ async function mergedTicketDetails(
   } catch {
     return empty;
   }
+}
+
+/**
+ * «Terminiert»: a reminder for the person who set the date, due at that time.
+ * A reminder for an earlier date of the same ticket is replaced.
+ */
+async function addScheduledReminder(
+  admin: any,
+  ticket: any,
+  actorId: string,
+  scheduledFor: string,
+) {
+  const title = scheduledReminderTitle(ticket.ticket_number, ticket.subject);
+  const { error: closeError } = await admin
+    .from("experience_follow_ups")
+    .update({ resolved_at: new Date().toISOString(), resolved_by: actorId })
+    .eq("tenant_id", ticket.tenant_id)
+    .eq("ticket_id", ticket.id)
+    .eq("owner_id", actorId)
+    .eq("title", title)
+    .is("resolved_at", null);
+  if (closeError) console.error("scheduled_reminder_replace_failed", closeError.code);
+  const { error } = await admin.from("experience_follow_ups").insert({
+    tenant_id: ticket.tenant_id,
+    owner_id: actorId,
+    ticket_id: ticket.id,
+    title,
+    description: `Ticket ist auf ${scheduledLabel(scheduledFor)} terminiert.`,
+    due_at: scheduledFor,
+    priority: "normal",
+  });
+  if (error) console.error("scheduled_reminder_failed", error.code);
 }
 
 async function getTicket(admin: any, tenantId: string, ticketId: string) {
@@ -3651,6 +3698,7 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
     return response(request, { error: { code: "ticket_update_denied" } }, 403);
   const update: Record<string, unknown> = {};
   const changedFields: string[] = [];
+  let scheduledChange: string | null = null;
   let statusTransition:
     | {
         fromStatusId: string;
@@ -3680,6 +3728,29 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
       .maybeSingle();
     if (!status)
       return response(request, { error: { code: "status_invalid" } }, 422);
+    // «Terminiert» needs its date: on entering the status and to move it.
+    if (
+      status.key === SCHEDULED_STATUS_KEY &&
+      (status.id !== ticket.status_id || action.scheduledAt !== undefined)
+    ) {
+      const scheduledFor = parseScheduledAt(action.scheduledAt);
+      if (!scheduledFor)
+        return response(
+          request,
+          {
+            error: {
+              code: "ticket_scheduled_date_required",
+              message: SCHEDULED_DATE_REQUIRED_MESSAGE,
+            },
+          },
+          422,
+        );
+      if (scheduledFor !== ticket.scheduled_for) {
+        update.scheduled_for = scheduledFor;
+        scheduledChange = scheduledFor;
+        changedFields.push("scheduledFor");
+      }
+    }
     if (
       status.is_closed &&
       !(await hasPermission(
@@ -4045,9 +4116,18 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
     payload: {
       changedFields,
       ...(statusTransition ? { statusTransition } : {}),
+      ...(scheduledChange ? { scheduledFor: scheduledChange } : {}),
     },
   });
-  return response(request, { data: { updated: true } });
+  if (scheduledChange && typeof actorId === "string") {
+    await addScheduledReminder(context.supabaseAdmin, ticket, actorId, scheduledChange);
+  }
+  return response(request, {
+    data: {
+      updated: true,
+      ...(scheduledChange ? { scheduledFor: scheduledChange } : {}),
+    },
+  });
 });
 export default {
   fetch(request: Request): Response | Promise<Response> {

@@ -2,7 +2,7 @@
 title: Handbuch für Agenten
 description: Tickets annehmen, bearbeiten und lösen – Übersicht, Arbeitsplatz, Personensuche, Ticketliste, Ticketdetail, Phishing-/Junk-Fälle, Störungen, Wissensdatenbank und Stellvertretung.
 audienceLabel: Agenten
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # Handbuch für Agenten
@@ -132,7 +132,7 @@ Mehr dazu unter «Kanban».
 1. Markieren Sie in der Ticketliste die gewünschten Tickets.
 2. Wählen Sie den **Neuen Status**.
 3. Klicken Sie auf **Status für Auswahl setzen**.
-4. Bei dieser Sammelaktion werden Sie nicht automatisch als zugewiesene Person eingetragen.
+4. Bei dieser Sammelaktion werden Sie nicht automatisch als zugewiesene Person eingetragen. **Terminiert** fehlt hier, weil jedes Ticket ein eigenes Datum braucht.
 5. Lösen oder Schliessen klappt nur, wenn jedes ausgewählte Ticket eine Antwort oder interne Notiz des Teams hat; sonst wird nichts geändert und nextDesk nennt die Anzahl der fehlenden Tickets.
 
 Mehr dazu unter «Ticketliste».
@@ -240,6 +240,15 @@ Mehr dazu unter «Ein Ticket bearbeiten».
 3. Alternativ ändern Sie ihn auf der Kachel in Liste und Kanban oder in der App.
 4. Wer den Status ändert, wird automatisch zugewiesene Person (siehe «Wie nehme ich ein Ticket an?»).
 5. Lösen oder schliessen lässt sich ein Ticket erst, wenn in der Unterhaltung mindestens eine Antwort an die anfragende Person oder eine interne Notiz des Teams steht. Nachrichten der anfragenden Person und automatische Einträge zählen nicht.
+
+Mehr dazu unter «Ein Ticket bearbeiten».
+
+### Wie terminiere ich ein Ticket?
+
+1. Öffnen Sie das Ticket.
+2. Wählen Sie beim **Status** den Eintrag **Terminiert** (auch auf der Kachel in Liste und Kanban oder in der App möglich).
+3. Geben Sie im Fenster **Termin festlegen** Datum und Uhrzeit ein und klicken Sie auf **Terminieren**. Ohne Datum wird der Status nicht gesetzt.
+4. Der Termin steht danach unter dem Status und wird Ihnen als Erinnerung eingetragen. Mit **Termin ändern** verschieben Sie ihn; die Erinnerung wird angepasst.
 
 Mehr dazu unter «Ein Ticket bearbeiten».
 
@@ -640,7 +649,7 @@ Mehr dazu unter «SLA-Pause in wartenden Status».
 ### Wie pausiere ich die SLA eines Tickets?
 
 1. Öffnen Sie das Ticket.
-2. Setzen Sie den Status auf **Wartend**, **Wartend auf Kunde** oder **Wartend auf Drittanbieter**.
+2. Setzen Sie den Status auf **Wartend**, **Wartend auf Kunde**, **Wartend auf Drittanbieter** oder **Terminiert**.
 3. Die Liste zeigt dann «SLA pausiert seit …». Die Mandantenadministration kann das pro Status ändern.
 
 Mehr dazu unter «SLA-Pause in wartenden Status».
@@ -1742,14 +1751,14 @@ Mehr dazu unter «Eintritte und Austritte».
 
 Mehr dazu unter «Eintritte und Austritte».
 
-### Wie bestätige ich eine Mutation aus Abacus?
+### Wie melde ich eine Mutation aus Abacus an HR?
 
 1. Öffnen Sie unter **Planung und Betrieb** die **Ein-/Austritte**.
-2. Unter **Abacus-Import → Mutationen aus Abacus** steht pro Person, die Abacus angepasst hat, eine Karte mit Name, Funktion, Abteilung und Mail-Adresse aus Entra.
-3. Prüfen Sie die Angaben im Konto der Person und passen Sie bei Bedarf Gruppen, Postfach oder Signatur an.
-4. Braucht die Änderung mehrere Aufgaben, klicken Sie auf **Als Mutation planen**; das Formular öffnet sich mit dem Namen der Person.
-5. Klicken Sie auf **Anpassung bestätigen**. Die Karte wandert unter **Erledigt** und zeigt, wer wann bestätigt hat.
-6. Bestätigen darf, wer das Recht «Abacus-Importe prüfen und Mutationen bestätigen» hat (Standard: alle Rollen, die Eintritte verwalten).
+2. Unter **Abacus-Import → Mutationen aus Abacus** steht pro Person, die Abacus angepasst hat, eine Karte mit Name, Funktion, Abteilung und Mail-Adresse aus Entra. Steht die Person in mehreren Reports nacheinander, bleibt es bei einer Karte.
+3. Klicken Sie auf **HR melden**, beschreiben Sie, was die Personalabteilung anpassen muss, und klicken Sie auf **Senden**.
+4. Die Personalabteilung erhält eine Mail «Anpassungen bei …» mit Ihrem Text und dem Button **Anpassung bestätigen**. Auf der Karte steht bis dahin «An HR gemeldet am …».
+5. Bestätigt HR, verschwindet die Karte und steht unter **Erledigt** («bestätigt von HR»).
+6. Melden darf, wer das Recht «Abacus-Importe prüfen und Mutationen bestätigen» hat (Standard: alle Rollen, die Eintritte verwalten).
 
 Mehr dazu unter «Eintritte und Austritte».
 
@@ -1760,6 +1769,17 @@ Mehr dazu unter «Eintritte und Austritte».
 3. Klicken Sie auf **Zuordnen**, wählen Sie den Ein- oder Austritt und klicken Sie erneut auf **Zuordnen**. Das Badge erscheint dann bei diesem Eintrag.
 4. Fehlt der Eintritt noch, klicken Sie auf **Eintritt planen**; das Formular öffnet sich mit dem Namen. Sobald der Eintritt gespeichert ist, ordnet nextDesk die Person automatisch zu.
 5. Braucht die Person keinen Eintritt (z. B. ohne IT-Konto), klicken Sie auf **Ausblenden** und bestätigen Sie.
+6. Muss die Personalabteilung etwas korrigieren (z. B. bei einem Importfehler), klicken Sie auf **HR melden**. Bestätigt HR in der Mail, verschwindet die Person aus der Liste.
+
+Mehr dazu unter «Eintritte und Austritte».
+
+### Wie lege ich die HR-Adresse für den Abacus-Import fest?
+
+1. Öffnen Sie unter **Planung und Betrieb** die **Ein-/Austritte**.
+2. Klicken Sie im Bereich **Abacus-Import** oben rechts auf das Zahnrad (**Einstellungen**).
+3. Tragen Sie die **E-Mail-Adresse der Personalabteilung (HR)** ein. An sie gehen die Meldungen von **HR melden**.
+4. Unter **Nie anzeigen** tragen Sie Personen ein (eine pro Zeile, Name wie im Report), die nie unter **Mutationen aus Abacus** oder **In nextDesk nicht gefunden** erscheinen sollen, z. B. die Geschäftsführung.
+5. Klicken Sie auf **Speichern**.
 
 Mehr dazu unter «Eintritte und Austritte».
 
@@ -3355,6 +3375,14 @@ Ticket: der Status «Neu» lässt sich dann direkt ändern. Wählen Sie im selbe
 Schritt eine andere Person aus, gilt diese Auswahl. Bei der Mehrfachauswahl
 (Sammelaktion) wird nicht automatisch zugewiesen.
 
+**Terminiert:** Ist ein Ticket für einen festen Zeitpunkt geplant (Termin vor
+Ort, Installation, Wartungsfenster), setzen Sie den Status **Terminiert**.
+nextDesk fragt dabei nach Datum und Uhrzeit; ohne Datum lässt sich der Status
+nicht setzen. Der Termin erscheint unter dem Status (**Termin ändern**
+verschiebt ihn) und wird Ihnen als Erinnerung eingetragen. Wie die wartenden
+Status hält **Terminiert** die SLA an. Verlässt das Ticket den Status, fällt
+der Termin weg; die Erinnerung bleibt bestehen.
+
 Über der Beschreibung zeigt die kompakte **Ticket-Zeitachse** alle
 Ereignisse, die Reaktions- und Lösungsfrist sowie längere Lücken (orange
 als Hinweis, rot nur bei einer SLA-Verletzung in der Lücke). Darunter
@@ -4128,7 +4156,7 @@ Eintrittsmeldung** auf. Die Eintrittsmeldung selbst (PDF) öffnen Sie mit **Eint
 
 **Mutationen.** Mit der Art **Mutation** erfassen Sie Änderungen bei bestehenden Mitarbeitenden, etwa eine Namensänderung nach einer Heirat oder einen Wechsel von Abteilung/Angebot, Funktion, Standort oder Pensum. In der Liste ist die Karte mit **Mutation** markiert und zeigt bisherige und neue Werte (z. B. «Namensänderung Anna Muster → Anna Meier»). Aufgaben, Zuweisung, Stellvertretung und Löschen funktionieren wie bei Eintritten. Unter **Abteilungsaufgaben** legen Sie mit der Art **Mutation** zusätzliche Aufgaben für Abteilungen fest.
 
-**Abacus-Import.** Der tägliche Mail-Report «Adaxes Abacus Import report», den Adaxes an das Support-Postfach schickt, wird nicht zum Ticket. nextDesk liest daraus die Namen der Abschnitte «neu importiert», «angepasst» und «import errors» und zeigt sie oben unter **Abacus-Import**: Bei passenden Ein- und Austritten erscheinen die Badges **In Abacus erfasst** oder **Importfehler** (bei wiederholten Fehlern «seit X Reports»), bei Eintritten in den nächsten 14 Tagen ohne Import **Noch nicht in Abacus**. Angepasste Personen erscheinen als Karte unter **Mutationen aus Abacus** mit den Angaben aus Entra, bis jemand mit **Anpassung bestätigen** quittiert; bestätigte Karten bleiben 60 Tage unter **Erledigt** sichtbar. Namen ohne passenden Eintrag stehen unter **In nextDesk nicht gefunden** und lassen sich zuordnen, als Eintritt planen oder ausblenden. Meldet ein Report Importfehler, erhalten die berechtigten Personen eine Mitteilung «Abacus-Import: Fehler»; ist bis 08:00 kein Report eingegangen, erscheint ein Hinweis und die Mitteilung «Abacus-Report fehlt». Den Bereich sehen und bedienen Personen mit dem Recht «Abacus-Importe prüfen und Mutationen bestätigen» (Standard: alle Rollen, die Eintritte verwalten; anpassbar unter den Rollenberechtigungen).
+**Abacus-Import.** Der tägliche Mail-Report «Adaxes Abacus Import report», den Adaxes an das Support-Postfach schickt, wird nicht zum Ticket. nextDesk liest daraus die Namen der Abschnitte «neu importiert», «angepasst» und «import errors» und zeigt sie oben unter **Abacus-Import**: Bei passenden Ein- und Austritten erscheinen die Badges **In Abacus erfasst** oder **Importfehler** (bei wiederholten Fehlern «seit X Reports»), bei Eintritten in den nächsten 14 Tagen ohne Import **Noch nicht in Abacus**. Angepasste Personen erscheinen als Karte unter **Mutationen aus Abacus** mit den Angaben aus Entra, pro Person nur einmal, auch wenn sie in mehreren Reports nacheinander steht. Mit **HR melden** geht eine Mail mit dem erfassten Text an die Personalabteilung; bestätigt HR dort mit **Anpassung bestätigen**, verschwindet die Karte und bleibt 60 Tage unter **Erledigt** sichtbar. Namen ohne passenden Eintrag stehen unter **In nextDesk nicht gefunden** und lassen sich zuordnen, als Eintritt planen, an HR melden oder ausblenden. Die HR-Adresse und Personen, die nie erscheinen sollen, stehen in den **Einstellungen** (Zahnrad) des Bereichs. Meldet ein Report Importfehler, erhalten die berechtigten Personen eine Mitteilung «Abacus-Import: Fehler»; ist bis 08:00 kein Report eingegangen, erscheint ein Hinweis und die Mitteilung «Abacus-Report fehlt». Den Bereich sehen und bedienen Personen mit dem Recht «Abacus-Importe prüfen und Mutationen bestätigen» (Standard: alle Rollen, die Eintritte verwalten; anpassbar unter den Rollenberechtigungen).
 
 **Badge-Meldungen.** Die Mail «Ein neuer Badge wurde hinzugefügt» der Infrastruktur wird nicht zum Ticket. Beim Eintritt mit demselben Namen hakt nextDesk **Badge bereitstellen** ab, zeigt die Badge-ID an der Aufgabe und legt den Unterpunkt **Badge-ID im Printserver eingetragen** an, den Sie nach dem Eintragen im Printserver selbst abhaken. Solange der Unterpunkt offen ist, steht die Aufgabe bei den offenen Aufgaben. Meldungen ohne passenden Eintritt erscheinen unter **Abacus-Import → In nextDesk nicht gefunden**.
 

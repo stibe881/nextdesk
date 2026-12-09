@@ -67,3 +67,51 @@ describe("parseAbacusOverview", () => {
     expect(parseAbacusOverview([])).toBeNull();
   });
 });
+
+describe("HR melden", () => {
+  it("liest HR-Adresse und letzte HR-Meldung", () => {
+    const overview = parseAbacusOverview({
+      canReview: true,
+      hrEmail: "personal@example.ch",
+      lastRun: null,
+      reportMissing: false,
+      badges: [],
+      changes: [
+        {
+          id: "c1",
+          personName: "Bisig Noah",
+          receivedAt: "2026-12-09T05:00:00Z",
+          status: "open",
+          hrNotice: {
+            sentAt: "2026-12-09T09:00:00Z",
+            sentByName: "Agent",
+            recipient: "personal@example.ch",
+            message: "Pensum anpassen",
+            confirmedAt: null,
+          },
+        },
+        {
+          id: "c2",
+          personName: "Primorac Jelena",
+          receivedAt: "2026-12-09T05:00:00Z",
+          status: "open",
+          hrNotice: { sentAt: "2026-12-09T09:00:00Z" },
+        },
+      ],
+      unmatched: [
+        {
+          id: "u1",
+          section: "error",
+          personName: "Birashaan Kenkatharan",
+          receivedAt: "2026-12-09T05:00:00Z",
+          hrNotice: null,
+        },
+      ],
+      upcomingWithoutImport: [],
+    });
+    expect(overview?.hrEmail).toBe("personal@example.ch");
+    expect(overview?.changes[0]?.hrNotice?.message).toBe("Pensum anpassen");
+    expect(overview?.changes[1]?.hrNotice).toBeNull();
+    expect(overview?.unmatched[0]?.hrNotice).toBeNull();
+  });
+});

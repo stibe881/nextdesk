@@ -2,7 +2,7 @@
 title: Handbuch für Administratoren
 description: Mandant einrichten – Design, Funktionen, SLA, Abteilungen, Personen, Rollen, Datenschutz und Protokoll.
 audienceLabel: Administratoren
-updated: 2026-12-02
+updated: 2026-12-09
 ---
 
 # Handbuch für Administratoren
@@ -240,7 +240,7 @@ Mehr dazu unter «SLA-Regeln».
 ### Wie lege ich fest, welche Status die SLA anhalten?
 
 1. Öffne das Register **SLA** und suche den Abschnitt **SLA-Pause nach Status**.
-2. Lege pro offenem Status fest, ob er **die SLA anhält**. Voreingestellt halten **Wartend**, **Wartend auf Kunde** und **Wartend auf Drittanbieter** die SLA an.
+2. Lege pro offenem Status fest, ob er **die SLA anhält**. Voreingestellt halten **Wartend**, **Wartend auf Kunde**, **Wartend auf Drittanbieter** und **Terminiert** die SLA an.
 3. Die Änderung wirkt sofort auf offene Tickets in diesem Status. Die Tickets werden pausiert bzw. fortgesetzt.
 
 Du brauchst dafür die mandantenweite Berechtigung **SLA-Profile verwalten**. Jede Änderung steht im Protokoll. Mehr dazu unter «SLA-Pause nach Status».
@@ -939,7 +939,7 @@ löschen.
 
 Im Abschnitt **SLA-Pause nach Status** legst du pro offenem Status fest, ob
 er **die SLA anhält**. Voreingestellt (auch für neue Mandanten) halten
-**Wartend**, **Wartend auf Kunde** und **Wartend auf Drittanbieter** die SLA
+**Wartend**, **Wartend auf Kunde**, **Wartend auf Drittanbieter** und **Terminiert** die SLA
 an; abgeschlossene Status erscheinen nicht, dort endet die SLA ohnehin.
 
 - Solange ein Ticket in einem solchen Status ist, wird keine SLA-Verletzung

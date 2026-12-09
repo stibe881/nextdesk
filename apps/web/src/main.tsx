@@ -6,6 +6,8 @@ import { FormalityBoundary } from "./formality-boundary";
 import { captureOAuthAuthorizationId } from "./oauth-consent";
 import { isReminderActionHash } from "./lib/requester-reminder-action";
 import { RequesterReminderActionPage } from "./requester-reminder-action";
+import { AbacusHrConfirmPage } from "./abacus-hr-confirm";
+import { isAbacusHrHash } from "./lib/abacus-hr-confirm";
 import { isRatingLinkHash } from "./lib/ticket-rating-link";
 import { TicketRatingLinkPage } from "./ticket-rating-link";
 import {
@@ -38,12 +40,15 @@ captureOAuthAuthorizationId();
 const reminderAction = isReminderActionHash(window.location.hash);
 const securityResponse = isSecurityResponseHash(window.location.hash);
 const ratingLink = isRatingLinkHash(window.location.hash);
+const abacusHr = isAbacusHrHash(window.location.hash);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <FormalityBoundary>
       {reminderAction ? (
         <RequesterReminderActionPage />
+      ) : abacusHr ? (
+        <AbacusHrConfirmPage />
       ) : ratingLink ? (
         <TicketRatingLinkPage />
       ) : securityResponse ? (

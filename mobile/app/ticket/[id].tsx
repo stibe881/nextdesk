@@ -21,7 +21,10 @@ import {
 } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
-import { TicketSlaPauseText } from "@/components/ticket-status-badge";
+import {
+  TicketScheduledText,
+  TicketSlaPauseText,
+} from "@/components/ticket-status-badge";
 import {
   MobileFeatureLoadingScreen,
   MobileFeatureUnavailableScreen,
@@ -115,6 +118,7 @@ import {
   addMobileTicketComment,
   loadMobileTicketDetail,
   saveMobileTicketDraft,
+  SCHEDULED_STATUS_KEY,
   updateMobileTicket,
   createMobileTicketCategory,
   updateMobileTicketCategory,
@@ -415,6 +419,8 @@ export default function TicketDetailScreen() {
   const [workspaceAvailable, setWorkspaceAvailable] = useState(true);
   const [selfServiceAvailable, setSelfServiceAvailable] = useState(true);
   const [followUpSheetOpen, setFollowUpSheetOpen] = useState(false);
+  /** The sheet asks for the date of the status «Terminiert». */
+  const [scheduleMode, setScheduleMode] = useState(false);
   const [followUps, setFollowUps] = useState<ExperienceFollowUp[]>([]);
   const [followUpDueAt, setFollowUpDueAt] = useState<Date>(() =>
     oneHourFromNow(),
@@ -1159,6 +1165,8 @@ export default function TicketDetailScreen() {
     description?: string;
     priorityKey?: string;
     requester?: TicketRequester;
+    /** Date of the status «Terminiert» (ISO). */
+    scheduledAt?: string;
     statusKey?: string;
     subject?: string;
   }) {
@@ -1199,6 +1207,15 @@ export default function TicketDetailScreen() {
       setPendingCloseStatus({ key: nextStatus.key, label: nextStatus.label });
       return;
     }
+    // «Terminiert» needs its date first (it also becomes a reminder).
+    if (
+      nextStatus.key === SCHEDULED_STATUS_KEY &&
+      nextStatus.id !== ticket.statusId &&
+      !changes.scheduledAt
+    ) {
+      openScheduleSheet();
+      return;
+    }
 
     const requesterChanged =
       nextRequester !== null &&
@@ -1226,6 +1243,7 @@ export default function TicketDetailScreen() {
         subject: nextSubject,
         description: nextDescription,
         ...(changes.confirmClose ? { confirmClose: true } : {}),
+        ...(changes.scheduledAt ? { scheduledAt: changes.scheduledAt } : {}),
         statusKey: nextStatusKey,
         priorityKey: nextPriorityKey,
         ...(requesterChanged ? { requesterContactId: nextRequester.id } : {}),
@@ -1627,7 +1645,26 @@ export default function TicketDetailScreen() {
     }
   }
 
+  function openScheduleSheet() {
+    const existing = ticket?.scheduledFor
+      ? new Date(ticket.scheduledFor)
+      : null;
+    setScheduleMode(true);
+    setEditingFollowUp(null);
+    setFollowUpDueAt(
+      existing && existing.getTime() > Date.now()
+        ? existing
+        : atTimeFromToday(1, 8),
+    );
+    setFollowUpNote("");
+    setFollowUpError("");
+    setShowCustomDateTimePicker(true);
+    setFollowUpSheetOpen(true);
+    hapticSelection();
+  }
+
   function openFollowUpSheet(followUp?: ExperienceFollowUp) {
+    setScheduleMode(false);
     const existingDueAt = followUp ? followUpDate(followUp.dueAt) : null;
     setEditingFollowUp(followUp ?? null);
     setFollowUpDueAt(
@@ -1658,6 +1695,19 @@ export default function TicketDetailScreen() {
           "Bitte wählen Sie einen zukünftigen Zeitpunkt.",
         ),
       );
+      return;
+    }
+    if (scheduleMode) {
+      setFollowUpSheetOpen(false);
+      await saveChange({
+        scheduledAt: followUpDueAt.toISOString(),
+        statusKey: SCHEDULED_STATUS_KEY,
+      });
+      if (canSetFollowUp) {
+        void loadOpenFollowUps(ticket.id)
+          .then(setFollowUps)
+          .catch(() => undefined);
+      }
       return;
     }
     const description = followUpNote.trim();
@@ -2336,6 +2386,9 @@ export default function TicketDetailScreen() {
             ) : null}
             {/* Waiting statuses stop the SLA (no countdown while paused). */}
             <TicketSlaPauseText pausedAt={ticket.slaPausedAt} />
+            {status?.key === SCHEDULED_STATUS_KEY ? (
+              <TicketScheduledText scheduledFor={ticket.scheduledFor} />
+            ) : null}
           </View>
 
           {ticket.mergedInto ? (
@@ -3943,7 +3996,9 @@ export default function TicketDetailScreen() {
           onRequestClose={() => setFollowUpSheetOpen(false)}
           transparent
           visible={
-            followUpSheetOpen && !checkingFeatures && Boolean(confirmedTenantId)
+            followUpSheetOpen &&
+            (scheduleMode ||
+              (!checkingFeatures && Boolean(confirmedTenantId)))
           }
         >
           <KeyboardAvoidingView
@@ -3967,7 +4022,7 @@ export default function TicketDetailScreen() {
               <View style={styles.experienceSheetHeader}>
                 <View>
                   <Text style={[styles.selectionEyebrow, tokenStyles.muted]}>
-                    ERINNERUNG
+                    {scheduleMode ? "STATUS TERMINIERT" : "ERINNERUNG"}
                   </Text>
                   <Text
                     style={[
@@ -3975,7 +4030,7 @@ export default function TicketDetailScreen() {
                       tokenStyles.foreground,
                     ]}
                   >
-                    Erinnerung setzen
+                    {scheduleMode ? "Termin festlegen" : "Erinnerung setzen"}
                   </Text>
                 </View>
                 <Pressable
@@ -4150,7 +4205,25 @@ export default function TicketDetailScreen() {
                     {followUpSummary(followUpDueAt)}
                   </Text>
                 </View>
-                <View style={styles.followUpNoteField}>
+                {scheduleMode ? (
+                  <Text
+                    style={[
+                      styles.experienceSheetDescription,
+                      tokenStyles.muted,
+                    ]}
+                  >
+                    {tn(
+                      "Der Termin wird dir auch als Erinnerung eingetragen.",
+                      "Der Termin wird Ihnen auch als Erinnerung eingetragen.",
+                    )}
+                  </Text>
+                ) : null}
+                <View
+                  style={[
+                    styles.followUpNoteField,
+                    scheduleMode && { display: "none" },
+                  ]}
+                >
                   <Text style={[styles.followUpSheetLabel, tokenStyles.muted]}>
                     NOTIZ (OPTIONAL)
                   </Text>
@@ -4208,9 +4281,11 @@ export default function TicketDetailScreen() {
                   >
                     {savingFollowUp
                       ? "Wird gespeichert …"
-                      : editingFollowUp
-                        ? "Erinnerung speichern"
-                        : "Erinnerung setzen"}
+                      : scheduleMode
+                        ? "Terminieren"
+                        : editingFollowUp
+                          ? "Erinnerung speichern"
+                          : "Erinnerung setzen"}
                   </Text>
                 </Pressable>
               </ScrollView>
