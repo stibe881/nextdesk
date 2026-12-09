@@ -24,6 +24,26 @@ function loadImage(file: File): Promise<HTMLImageElement> {
 
 const SUPPORTED_TYPES: readonly string[] = KNOWLEDGE_IMAGE_TYPES;
 
+/** The supported image type of the file's content (not its name), or null. */
+export function sniffImageType(head: Uint8Array): string | null {
+  const ascii = (start: number, end: number) =>
+    String.fromCharCode(...head.slice(start, end));
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)
+    return "image/jpeg";
+  if (head[0] === 0x89 && ascii(1, 4) === "PNG") return "image/png";
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
+  if (ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a") return "image/gif";
+  return null;
+}
+
+async function contentType(file: File): Promise<string | null> {
+  try {
+    return sniffImageType(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Downscales large images to at most 1600 px on the longer edge (as JPEG).
  * Small images in a supported format stay untouched; GIFs are kept as they
@@ -33,8 +53,12 @@ export async function prepareKnowledgeImage(file: File): Promise<File> {
   if (!file.type.startsWith("image/")) {
     throw new Error(`«${file.name}» ist kein Bild.`);
   }
-  if (file.type === "image/gif" && file.size <= MAX_KNOWLEDGE_IMAGE_BYTES) {
-    return file;
+  // The browser derives the type from the file name; the content decides.
+  const actualType = await contentType(file);
+  if (actualType === "image/gif" && file.size <= MAX_KNOWLEDGE_IMAGE_BYTES) {
+    return file.type === actualType
+      ? file
+      : new File([file], file.name, { type: actualType });
   }
   let image: HTMLImageElement;
   try {
@@ -51,10 +75,13 @@ export async function prepareKnowledgeImage(file: File): Promise<File> {
   );
   if (
     scale === 1 &&
-    SUPPORTED_TYPES.includes(file.type) &&
+    actualType !== null &&
+    SUPPORTED_TYPES.includes(actualType) &&
     file.size <= MAX_KNOWLEDGE_IMAGE_BYTES
   ) {
-    return file;
+    return file.type === actualType
+      ? file
+      : new File([file], file.name, { type: actualType });
   }
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
