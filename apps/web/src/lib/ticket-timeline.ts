@@ -52,7 +52,7 @@ export type TimelinePeriod = {
 };
 
 export type TimelineGapReason =
-  "waiting_vendor" | "waiting_customer" | "waiting" | "idle";
+  "waiting_vendor" | "waiting_customer" | "waiting" | "scheduled" | "idle";
 
 export type TimelineGap = {
   id: string;
@@ -513,6 +513,7 @@ const GAP_LABELS: Record<TimelineGapReason, string> = {
   waiting_vendor: "Wartet auf Drittanbieter",
   waiting_customer: "Wartet auf Kundenrückmeldung",
   waiting: "Wartend",
+  scheduled: "Terminiert",
   idle: "Keine Aktivität",
 };
 
@@ -716,7 +717,11 @@ export function buildTicketTimeline(
     let reason: TimelineGapReason = "idle";
     let best = 0;
     for (const segment of segments) {
-      if (!segment.key?.startsWith("waiting")) continue;
+      if (
+        !segment.key?.startsWith("waiting") &&
+        segment.key !== "scheduled"
+      )
+        continue;
       const covered = overlap(start, end, segment.start, segment.end);
       if (covered > best && covered >= duration / 2) {
         best = covered;
@@ -725,7 +730,9 @@ export function buildTicketTimeline(
             ? "waiting_vendor"
             : segment.key === "waiting_customer"
               ? "waiting_customer"
-              : "waiting";
+              : segment.key === "scheduled"
+                ? "scheduled"
+                : "waiting";
       }
     }
     if (reason === "idle") {

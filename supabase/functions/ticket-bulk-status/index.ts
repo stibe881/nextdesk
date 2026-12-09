@@ -1,4 +1,5 @@
 import { ticketIdsWithOpenSlaBreach } from "../_shared/sla-breach-gate.ts";
+import { SCHEDULED_STATUS_KEY } from "../_shared/ticket-scheduled.ts";
 import { ticketIdsWithoutTeamEntry } from "../_shared/conversation-gate.ts";
 import { withSupabase } from "@supabase/server";
 
@@ -830,6 +831,21 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
             : cleanupPending,
       },
     });
+  }
+
+  // «Terminiert» needs a date per ticket: only in the ticket itself.
+  if (action.statusKey === SCHEDULED_STATUS_KEY) {
+    return response(
+      request,
+      {
+        error: {
+          code: "ticket_scheduled_date_required",
+          message:
+            "«Terminiert» braucht ein Datum und wird deshalb im einzelnen Ticket gesetzt.",
+        },
+      },
+      422,
+    );
   }
 
   // Resolving or closing needs the cause of every SLA breach first.

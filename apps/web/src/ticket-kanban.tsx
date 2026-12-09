@@ -1,4 +1,5 @@
 import { tn } from "./lib/formality";
+import { askScheduledDate, isScheduledStatus } from "./lib/scheduled-status";
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { useTicketHoverPreview } from "./ticket-hover-preview";
 
@@ -82,6 +83,12 @@ export function TicketKanban({
     ) {
       return;
     }
+    // «Terminiert» needs its date (it also becomes a reminder).
+    let scheduledAt: string | null = null;
+    if (isScheduledStatus(status.key)) {
+      scheduledAt = await askScheduledDate();
+      if (!scheduledAt) return;
+    }
     const ticketId = ticket.recordId ?? ticket.id;
     setMoving(ticketId);
     setError("");
@@ -94,6 +101,7 @@ export function TicketKanban({
           ticketId,
           statusKey: status.key,
           ...(status.isClosed ? { confirmClose: true } : {}),
+          ...(scheduledAt ? { scheduledAt } : {}),
         },
       },
     );

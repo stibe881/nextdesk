@@ -132,6 +132,33 @@ export function TicketSlaPauseText({
   );
 }
 
+/** Status «Terminiert»: the planned date. */
+export function TicketScheduledText({
+  scheduledFor,
+}: {
+  scheduledFor: string | null | undefined;
+}) {
+  const colors = useAppColors();
+  if (!scheduledFor) return null;
+  const date = new Date(scheduledFor);
+  if (!Number.isFinite(date.getTime())) return null;
+  const label = `Termin: ${new Intl.DateTimeFormat("de-CH", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date)}`;
+  return (
+    <View accessibilityLabel={label} style={styles.priority}>
+      <Ionicons color={colors.primaryText} name="calendar-outline" size={12} />
+      <Text style={[styles.createdText, { color: colors.primaryText }]}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 /** Requesting person on ticket cards (agents); nothing for own tickets. */
 export function TicketRequesterText({
   name,

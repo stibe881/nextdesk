@@ -9941,6 +9941,28 @@ body:has(.ticket-list-filter-panel) {
   overflow: visible;
 }
 
+/* Status «Terminiert»: the planned date below the status. */
+.ticket-detail-scheduled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.ticket-detail-scheduled__change {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 .ticket-detail-fact--catalog-link {
   grid-column: 1 / -1;
 }

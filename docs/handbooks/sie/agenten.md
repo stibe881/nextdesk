@@ -2,7 +2,7 @@
 title: Handbuch für Agenten
 description: Tickets annehmen, bearbeiten und lösen – Übersicht, Arbeitsplatz, Personensuche, Ticketliste, Ticketdetail, Phishing-/Junk-Fälle, Störungen, Wissensdatenbank und Stellvertretung.
 audienceLabel: Agenten
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # Handbuch für Agenten
@@ -132,7 +132,7 @@ Mehr dazu unter «Kanban».
 1. Markieren Sie in der Ticketliste die gewünschten Tickets.
 2. Wählen Sie den **Neuen Status**.
 3. Klicken Sie auf **Status für Auswahl setzen**.
-4. Bei dieser Sammelaktion werden Sie nicht automatisch als zugewiesene Person eingetragen.
+4. Bei dieser Sammelaktion werden Sie nicht automatisch als zugewiesene Person eingetragen. **Terminiert** fehlt hier, weil jedes Ticket ein eigenes Datum braucht.
 5. Lösen oder Schliessen klappt nur, wenn jedes ausgewählte Ticket eine Antwort oder interne Notiz des Teams hat; sonst wird nichts geändert und nextDesk nennt die Anzahl der fehlenden Tickets.
 
 Mehr dazu unter «Ticketliste».
@@ -240,6 +240,15 @@ Mehr dazu unter «Ein Ticket bearbeiten».
 3. Alternativ ändern Sie ihn auf der Kachel in Liste und Kanban oder in der App.
 4. Wer den Status ändert, wird automatisch zugewiesene Person (siehe «Wie nehme ich ein Ticket an?»).
 5. Lösen oder schliessen lässt sich ein Ticket erst, wenn in der Unterhaltung mindestens eine Antwort an die anfragende Person oder eine interne Notiz des Teams steht. Nachrichten der anfragenden Person und automatische Einträge zählen nicht.
+
+Mehr dazu unter «Ein Ticket bearbeiten».
+
+### Wie terminiere ich ein Ticket?
+
+1. Öffnen Sie das Ticket.
+2. Wählen Sie beim **Status** den Eintrag **Terminiert** (auch auf der Kachel in Liste und Kanban oder in der App möglich).
+3. Geben Sie im Fenster **Termin festlegen** Datum und Uhrzeit ein und klicken Sie auf **Terminieren**. Ohne Datum wird der Status nicht gesetzt.
+4. Der Termin steht danach unter dem Status und wird Ihnen als Erinnerung eingetragen. Mit **Termin ändern** verschieben Sie ihn; die Erinnerung wird angepasst.
 
 Mehr dazu unter «Ein Ticket bearbeiten».
 
@@ -640,7 +649,7 @@ Mehr dazu unter «SLA-Pause in wartenden Status».
 ### Wie pausiere ich die SLA eines Tickets?
 
 1. Öffnen Sie das Ticket.
-2. Setzen Sie den Status auf **Wartend**, **Wartend auf Kunde** oder **Wartend auf Drittanbieter**.
+2. Setzen Sie den Status auf **Wartend**, **Wartend auf Kunde**, **Wartend auf Drittanbieter** oder **Terminiert**.
 3. Die Liste zeigt dann «SLA pausiert seit …». Die Mandantenadministration kann das pro Status ändern.
 
 Mehr dazu unter «SLA-Pause in wartenden Status».
@@ -3354,6 +3363,14 @@ Ticket bearbeiten darf. Das gilt auch für ein neues, noch nicht zugewiesenes
 Ticket: der Status «Neu» lässt sich dann direkt ändern. Wählen Sie im selben
 Schritt eine andere Person aus, gilt diese Auswahl. Bei der Mehrfachauswahl
 (Sammelaktion) wird nicht automatisch zugewiesen.
+
+**Terminiert:** Ist ein Ticket für einen festen Zeitpunkt geplant (Termin vor
+Ort, Installation, Wartungsfenster), setzen Sie den Status **Terminiert**.
+nextDesk fragt dabei nach Datum und Uhrzeit; ohne Datum lässt sich der Status
+nicht setzen. Der Termin erscheint unter dem Status (**Termin ändern**
+verschiebt ihn) und wird Ihnen als Erinnerung eingetragen. Wie die wartenden
+Status hält **Terminiert** die SLA an. Verlässt das Ticket den Status, fällt
+der Termin weg; die Erinnerung bleibt bestehen.
 
 Über der Beschreibung zeigt die kompakte **Ticket-Zeitachse** alle
 Ereignisse, die Reaktions- und Lösungsfrist sowie längere Lücken (orange

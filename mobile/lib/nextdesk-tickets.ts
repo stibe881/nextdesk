@@ -151,6 +151,8 @@ export type MobileTicketDetail = {
   firstRespondedAt: string | null;
   resolutionDueAt: string | null;
   closedAt: string | null;
+  /** Status «Terminiert»: the planned date. */
+  scheduledFor: string | null;
   subcategoryId: string | null;
   statusId: string;
   priorityId: string;
@@ -793,6 +795,7 @@ export async function loadMobileTicketDetail(
     firstRespondedAt: optionalText(record.first_responded_at),
     resolutionDueAt: optionalText(record.resolution_due_at),
     closedAt: optionalText(record.closed_at),
+    scheduledFor: optionalText(record.scheduled_for),
     subcategoryId:
       typeof record.subcategory_id === "string" ? record.subcategory_id : null,
     statusId: record.status_id,
@@ -832,6 +835,8 @@ export async function updateMobileTicket(input: {
   subject: string;
   description: string;
   confirmClose?: boolean;
+  /** Date of the status «Terminiert» (ISO). */
+  scheduledAt?: string;
   statusKey?: string;
   priorityKey?: string;
   requesterContactId?: string;
@@ -843,6 +848,7 @@ export async function updateMobileTicket(input: {
     subject: input.subject,
     description: input.description,
     ...(input.confirmClose === true ? { confirmClose: true } : {}),
+    ...(input.scheduledAt ? { scheduledAt: input.scheduledAt } : {}),
     ...(input.statusKey ? { statusKey: input.statusKey } : {}),
     ...(input.priorityKey ? { priorityKey: input.priorityKey } : {}),
     ...(input.requesterContactId
@@ -1017,3 +1023,6 @@ export async function loadTicketFilterDirectory(
     : [];
   return { agents, departments };
 }
+
+/** Status «Terminiert»: setting it needs a date (and adds a reminder). */
+export const SCHEDULED_STATUS_KEY = "scheduled";
