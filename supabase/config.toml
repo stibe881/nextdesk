@@ -500,3 +500,7 @@ verify_jwt = true
 [functions.ticket-csv-import]
 import_map = "./functions/deno.json"
 verify_jwt = true
+
+[functions.abacus-hr-confirm]
+import_map = "./functions/deno.json"
+verify_jwt = false

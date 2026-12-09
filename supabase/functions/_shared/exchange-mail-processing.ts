@@ -3132,6 +3132,128 @@ async function dispatchServiceStatusMail(
   }
 }
 
+/**
+ * «HR melden» (Abacus-Import, Migration 0422): Mail an die Personalabteilung
+ * mit dem Text der Meldung und dem Button «Anpassung bestätigen». Der Link
+ * öffnet /#hr-bestaetigung=<token>; erst der Klick dort bestätigt (Mail-
+ * Scanner, die Links vorab öffnen, ändern nichts).
+ */
+async function dispatchAbacusHrNoticeMail(
+  admin: Admin,
+  message: Message,
+  channel: Channel,
+): Promise<void> {
+  const ignore = (reason: string) =>
+    updateMessage(admin, message.id, {
+      processing_status: "ignored",
+      ignore_reason: reason,
+    });
+  try {
+    if (!(await claimMessage(admin, message.id))) return;
+    const row = await admin
+      .from("mail_messages")
+      .select("abacus_hr_notice_id")
+      .eq("id", message.id)
+      .maybeSingle();
+    const noticeId = asString(row.data?.abacus_hr_notice_id);
+    const notice = noticeId
+      ? await admin
+          .from("abacus_hr_notices")
+          .select("person_name, message, recipient, token, sent_by")
+          .eq("id", noticeId)
+          .eq("tenant_id", message.tenant_id)
+          .maybeSingle()
+      : null;
+    const recipient = emailAddress(notice?.data?.recipient);
+    const token = asString(notice?.data?.token);
+    const personName = asString(notice?.data?.person_name);
+    const text = asString(notice?.data?.message);
+    if (!recipient || !token || !personName || !text) {
+      await ignore("abacus_hr_notice_unavailable");
+      return;
+    }
+    const sentBy = asString(notice?.data?.sent_by);
+    const [tenant, settings, sender] = await Promise.all([
+      admin.from("tenants").select("name").eq("id", message.tenant_id).maybeSingle(),
+      admin
+        .from("tenant_settings")
+        .select("portal_name")
+        .eq("tenant_id", message.tenant_id)
+        .maybeSingle(),
+      sentBy
+        ? admin.from("user_profiles").select("display_name").eq("id", sentBy).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    const portalName =
+      asString(settings.data?.portal_name) ??
+      asString(tenant.data?.name) ??
+      "nextDesk";
+    const senderName = asString((sender as { data: Row | null }).data?.display_name);
+    const formality = await loadFormality(admin, message.tenant_id);
+    const branding = await customerEmailBranding(
+      admin,
+      message.tenant_id,
+      portalName,
+      true,
+    );
+    const html = renderCustomerTicketEmail({
+      kind: "notification",
+      subject: `Anpassungen bei ${personName}`,
+      ticketNumber: null,
+      intro: `Beim Mitarbeitenden ${personName} müssen Anpassungen vorgenommen werden.`,
+      text: senderName ? `${text}\n\nGemeldet von ${senderName}.` : text,
+      replyHint: tone(
+        formality,
+        "Sind die Anpassungen erledigt, bestätige sie mit dem Button. Die Meldung verschwindet dann in nextDesk.",
+        "Sind die Anpassungen erledigt, bestätigen Sie sie bitte mit dem Button. Die Meldung verschwindet dann in nextDesk.",
+      ),
+      actions: [
+        {
+          label: "Anpassung bestätigen",
+          url: `${APP_ORIGIN}/#hr-bestaetigung=${encodeURIComponent(token)}`,
+          primary: true,
+        },
+      ],
+      branding: branding.branding,
+      attachmentNotice: false,
+      formality,
+    });
+    if (!(await activeChannel(admin, channel))) {
+      await ignore("channel_reconfigured");
+      return;
+    }
+    const mailbox = graphMailboxIdentifier(
+      channel.mailbox_object_id,
+      channel.mailbox_address,
+    );
+    await graphRequestForChannel(admin, channel, `/users/${mailbox}/sendMail`, {
+      method: "POST",
+      body: JSON.stringify({
+        message: {
+          subject: `Anpassungen bei ${personName} – ${portalName}`.slice(0, 250),
+          body: { contentType: "HTML", content: html },
+          toRecipients: [{ emailAddress: { address: recipient } }],
+          internetMessageHeaders: [
+            { name: "X-Auto-Response-Suppress", value: "All" },
+            { name: "X-nextDesk-Abacus-Hr-Notice", value: noticeId ?? "" },
+          ],
+          ...(branding.logoAttachment
+            ? { attachments: [branding.logoAttachment] }
+            : {}),
+        },
+        saveToSentItems: true,
+      }),
+    });
+    await markProcessed(admin, message);
+    await admin
+      .from("exchange_mail_channels")
+      .update({ last_outbound_at: new Date().toISOString() })
+      .eq("id", channel.id);
+  } catch (error) {
+    await retryOrFail(admin, message, error);
+  }
+}
+
 export async function dispatchOutboundMessage(
   admin: Admin,
   rawMessage: Message,
@@ -3189,6 +3311,10 @@ export async function dispatchOutboundMessage(
     message.kind === "status_change"
   ) {
     await dispatchServiceStatusMail(admin, message, channel);
+    return;
+  }
+  if (message.kind === "abacus_hr_notice") {
+    await dispatchAbacusHrNoticeMail(admin, message, channel);
     return;
   }
   try {
