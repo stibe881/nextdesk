@@ -115,6 +115,14 @@ export async function functionErrorMessage(
       );
     case "inventory_count_not_running":
       return "Abgeschlossene Inventuren können nicht gelöscht werden.";
+    case "defender_block_failed": {
+      // Grund von Microsoft Defender (vom Server bereits auf Deutsch).
+      const message = (payload?.error as { message?: unknown } | undefined)
+        ?.message;
+      return typeof message === "string" && message.trim()
+        ? message.trim()
+        : "Microsoft Defender hat die Meldung nicht angenommen.";
+    }
     case "invalid_request":
     case "validation_failed":
       return tn(

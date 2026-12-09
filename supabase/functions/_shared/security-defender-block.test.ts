@@ -58,7 +58,7 @@ Deno.test("Anfrage: Sperre des Absenders mit Laufzeit", () => {
     note: "nextDesk ICT-1",
     now: new Date("2026-12-05T00:00:00Z"),
   });
-  if (!request.url.endsWith("/security/threatSubmission/emailThreats")) throw new Error(request.url);
+  if (!request.url.endsWith("graph.microsoft.com/beta/security/threatSubmission/emailThreats")) throw new Error(request.url);
   const body = JSON.parse(String(request.init.body));
   if (body.category !== "spam" || body.recipientEmailAddress !== "person@example.ch") {
     throw new Error("body");

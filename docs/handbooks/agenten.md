@@ -3639,6 +3639,11 @@ dieser Status ist:
 - findest du es in der Ticketliste mit dem Suchfilter `sla:pausiert`;
 - bleibt die Pause bestehen, wenn du zwischen zwei wartenden Status wechselst.
 
+Im **Leitstand** der Teamführung zählen Tickets in **Wartend auf Kunde**,
+**Wartend auf Drittanbieter** und **Terminiert** auf den Karten der Agenten
+nicht zu **offen** und **überfällig**. Ein Klick auf die Zahl zeigt die
+Tickets ohne diese Status.
+
 Setze das Ticket wieder auf einen bearbeitenden Status (z. B. **In
 Bearbeitung**), läuft die SLA weiter: Die Fristen für Erstantwort (falls noch
 offen) und Lösung werden um die pausierte Zeit verschoben. Gezählt wird nur
