@@ -1561,7 +1561,7 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 3. Wählen Sie bei Bedarf unter **Nachfolgeartikel** den Artikel, der ihn ersetzt.
 4. Speichern Sie den Artikel.
 
-In der Artikelliste steht danach «Nicht mehr bestellen» und, falls gewählt, der Nachfolger. Für einen solchen Auslaufartikel gibt es keinen Hinweis «Unter Mindestbestand» und keine automatische Nachbestellung mehr. Der Restbestand bleibt buchbar und im Shop bestellbar. Mit dem Schieber machen Sie die Markierung wieder rückgängig.
+In der Artikelliste steht danach «Nicht mehr bestellen» und, falls gewählt, der Nachfolger; ein Klick auf seinen Namen öffnet den Nachfolgeartikel. Für einen solchen Auslaufartikel gibt es keinen Hinweis «Unter Mindestbestand» und keine automatische Nachbestellung mehr. Der Restbestand bleibt buchbar und im Shop bestellbar. Mit dem Schieber machen Sie die Markierung wieder rückgängig.
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 

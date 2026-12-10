@@ -24721,3 +24721,14 @@ button.inventory__metric--link:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* Nachfolgeartikel im Hinweis «Nicht mehr bestellen»: öffnet den Artikel. */
+.inventory__successor-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -2212,6 +2212,7 @@ export function Inventory({
                     onArticleQueryChange={setArticleQuery}
                     onChanged={onChanged}
                     onImagesChanged={load}
+                    onOpenItem={openItem}
                     onOpenLocation={(locationId) => {
                       setRevealLocation((current) => ({
                         id: locationId,
@@ -2788,6 +2789,7 @@ function InventoryItems({
   onArticleQueryChange: setArticleQuery,
   onChanged,
   onImagesChanged,
+  onOpenItem,
   onOpenLocation,
   onShowAll,
   tenantId,
@@ -2795,6 +2797,8 @@ function InventoryItems({
   articleQuery: string;
   /** Springt zum Lagerplatz unter «Lagerorte». */
   onOpenLocation: (locationId: string) => void;
+  /** Zeigt nur diesen Artikel (z. B. den Nachfolgeartikel). */
+  onOpenItem: (itemId: string) => void;
   onArticleQueryChange: (query: string) => void;
   /** «Ausbuchen» by hand (role «Lagerverwaltung»). */
   canIssue: boolean;
@@ -3134,9 +3138,21 @@ function InventoryItems({
                           <span className="inventory__discontinued">
                             Nicht mehr bestellen
                             {item.successorItemId &&
-                            itemNameById.get(item.successorItemId)
-                              ? ` · Nachfolger: ${itemNameById.get(item.successorItemId)}`
-                              : ""}
+                            itemNameById.get(item.successorItemId) ? (
+                              <>
+                                {" · Nachfolger: "}
+                                <button
+                                  className="inventory__successor-link"
+                                  onClick={() =>
+                                    onOpenItem(item.successorItemId!)
+                                  }
+                                  title="Nachfolgeartikel öffnen"
+                                  type="button"
+                                >
+                                  {itemNameById.get(item.successorItemId)}
+                                </button>
+                              </>
+                            ) : null}
                           </span>
                         ) : null}
                         <span className="inventory__item-actions">
