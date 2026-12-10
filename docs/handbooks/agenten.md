@@ -1551,7 +1551,7 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 1. Öffne **Lager → Artikel**.
 2. Klicke beim Artikel auf **Bestellungen**.
 3. Die Liste zeigt jede Bestellung mit Datum, Menge, Lieferant und der Person, die bestellt hat, die neueste zuoberst. Auch Shop-Bedarfe, die unter **Beschaffung** als bestellt markiert wurden, stehen dort.
-4. Als Lagerverwaltung erfasst du unter **Bestellung erfassen** eine neue Bestellung: Menge und **Bestellt am** sind Pflicht, Lieferant und Notiz sind freiwillig. Klicke auf **Bestellung speichern**. Ist im Shop-Katalog ein Link zum Lieferanten hinterlegt, öffnet **Beim Lieferanten ansehen** unter der Artikelnummer die Seite in einem neuen Tab.
+4. Als Lagerverwaltung erfasst du unter **Bestellung erfassen** eine neue Bestellung: Menge und **Bestellt am** sind Pflicht, Lieferant, Liefertermin und Notiz sind freiwillig. Klicke auf **Bestellung speichern**. Ist im Shop-Katalog ein Link zum Lieferanten hinterlegt, öffnet **Beim Lieferanten ansehen** unter der Artikelnummer die Seite in einem neuen Tab.
 5. Eine falsch erfasste Bestellung löschst du mit dem Papierkorb.
 
 ### Wie markiere ich einen Artikel, den wir nicht mehr bestellen?
