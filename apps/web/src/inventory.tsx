@@ -1,6 +1,7 @@
 import { tn } from "./lib/formality";
 import {
   createContext,
+  Fragment,
   type FormEvent,
   useCallback,
   useContext,
@@ -336,6 +337,63 @@ export function locationAreaPositions(
     start = end;
   }
   return result;
+}
+
+/** Ein Abschnitt der Lagerplatzliste: ein einzelner Platz oder ein Bereich. */
+export type LocationListSegment<Location> =
+  | { kind: "place"; location: Location }
+  | { kind: "area"; key: string; label: string; members: Location[] };
+
+/**
+ * Fasst die Plätze eines Bereichs samt ihren Boxen zu einem Abschnitt
+ * zusammen, damit die Liste den Bereich eingeklappt zeigen kann.
+ */
+export function locationListSegments<
+  Location extends { id: string; parentLocationId: string | null },
+>(
+  places: readonly Location[],
+  areas: ReadonlyMap<string, LocationAreaPosition>,
+): LocationListSegment<Location>[] {
+  const segments: LocationListSegment<Location>[] = [];
+  const groupOf = new Map<
+    string,
+    Extract<LocationListSegment<Location>, { kind: "area" }>
+  >();
+  let current: Extract<LocationListSegment<Location>, { kind: "area" }> | null =
+    null;
+  for (const place of places) {
+    if (place.parentLocationId) {
+      const group = groupOf.get(place.parentLocationId);
+      if (group && group === current) {
+        group.members.push(place);
+        groupOf.set(place.id, group);
+        continue;
+      }
+      current = null;
+      segments.push({ kind: "place", location: place });
+      continue;
+    }
+    const area = areas.get(place.id);
+    if (area && area.position !== "first" && current?.label === area.label) {
+      current.members.push(place);
+      groupOf.set(place.id, current);
+      continue;
+    }
+    if (area) {
+      current = {
+        kind: "area",
+        key: place.id,
+        label: area.label,
+        members: [place],
+      };
+      groupOf.set(place.id, current);
+      segments.push(current);
+      continue;
+    }
+    current = null;
+    segments.push({ kind: "place", location: place });
+  }
+  return segments;
 }
 
 /**
@@ -4049,6 +4107,10 @@ function InventoryStore({
   const [editing, setEditing] = useState(false);
   // Standardmässig zugeklappt: nur der Kopf des Lagers ist sichtbar.
   const [open, setOpen] = useState(false);
+  // Bereiche sind eingeklappt, bis man sie aufklappt.
+  const [openAreas, setOpenAreas] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const panelId = useId();
   const activePlaces = places.filter((place) => place.active);
   const allOccupants = useContext(LocationOccupantsContext);
@@ -4073,6 +4135,30 @@ function InventoryStore({
   const placeById = useMemo(
     () => new Map(places.map((place) => [place.id, place])),
     [places],
+  );
+  const segments = useMemo(
+    () => locationListSegments(places, areaPositions),
+    [areaPositions, places],
+  );
+  const renderRow = (location: InventoryLocation) => (
+    <InventoryLocationRow
+      area={areaPositions.get(location.id) ?? null}
+      boxes={boxesOf(location.id)}
+      canManage={canManage}
+      parent={
+        location.parentLocationId
+          ? (placeById.get(location.parentLocationId) ?? null)
+          : null
+      }
+      key={location.id}
+      labelSelected={labelSelection.has(location.id)}
+      location={location}
+      onChanged={onChanged}
+      onShowStock={() => onShowStock(location.id)}
+      onToggleLabel={(checked) => onToggleLabels([location.id], checked)}
+      tenantId={tenantId}
+      warehouses={warehouses}
+    />
   );
   const boxesOf = (placeId: string) =>
     places.filter((place) => place.parentLocationId === placeId);
@@ -4180,28 +4266,35 @@ function InventoryStore({
         ) : null}
         {places.length > 0 ? (
           <ul className="inventory__places">
-            {places.map((location) => (
-              <InventoryLocationRow
-                area={areaPositions.get(location.id) ?? null}
-                boxes={boxesOf(location.id)}
-                canManage={canManage}
-                parent={
-                  location.parentLocationId
-                    ? (placeById.get(location.parentLocationId) ?? null)
-                    : null
-                }
-                key={location.id}
-                labelSelected={labelSelection.has(location.id)}
-                location={location}
-                onChanged={onChanged}
-                onShowStock={() => onShowStock(location.id)}
-                onToggleLabel={(checked) =>
-                  onToggleLabels([location.id], checked)
-                }
-                tenantId={tenantId}
-                warehouses={warehouses}
-              />
-            ))}
+            {segments.map((segment) => {
+              if (segment.kind === "place") return renderRow(segment.location);
+              const expanded = openAreas.has(segment.key);
+              return (
+                <Fragment key={segment.key}>
+                  <InventoryAreaSummaryRow
+                    expanded={expanded}
+                    label={segment.label}
+                    labelSelection={labelSelection}
+                    members={segment.members}
+                    occupants={(allOccupants.get(segment.key) ?? []).filter(
+                      (occupant) =>
+                        occupant.area && occupant.label === segment.label,
+                    )}
+                    onShowStock={() => onShowStock(segment.key)}
+                    onToggle={() =>
+                      setOpenAreas((current) => {
+                        const next = new Set(current);
+                        if (next.has(segment.key)) next.delete(segment.key);
+                        else next.add(segment.key);
+                        return next;
+                      })
+                    }
+                    onToggleLabels={onToggleLabels}
+                  />
+                  {expanded ? segment.members.map(renderRow) : null}
+                </Fragment>
+              );
+            })}
           </ul>
         ) : adding ? null : (
           <p className="inventory__store-empty">
@@ -4215,6 +4308,112 @@ function InventoryStore({
         )}
       </div>
     </section>
+  );
+}
+
+/** Titel eines eingeklappten Bereichs, z. B. «G01.01.01–04 – Monitor – 8 Stk». */
+export function areaSummaryTitle(
+  label: string,
+  occupants: readonly { itemName: string; quantity: string }[],
+): string {
+  if (occupants.length === 0) return label;
+  return [
+    label,
+    occupants
+      .map((occupant) => `${occupant.itemName} – ${occupant.quantity}`)
+      .join(" | "),
+  ].join(" – ");
+}
+
+/** Kopfzeile eines Bereichs; klappt seine Lagerplätze auf und zu. */
+function InventoryAreaSummaryRow({
+  expanded,
+  label,
+  labelSelection,
+  members,
+  occupants,
+  onShowStock,
+  onToggle,
+  onToggleLabels,
+}: {
+  expanded: boolean;
+  label: string;
+  labelSelection: ReadonlySet<string>;
+  members: readonly InventoryLocation[];
+  occupants: readonly LocationOccupant[];
+  onShowStock: () => void;
+  onToggle: () => void;
+  onToggleLabels: (ids: readonly string[], checked: boolean) => void;
+}) {
+  const active = members.filter((member) => member.active);
+  const placeCount = members.filter(
+    (member) => !member.parentLocationId,
+  ).length;
+  const boxCount = members.length - placeCount;
+  const allSelected =
+    active.length > 0 &&
+    active.every((member) => labelSelection.has(member.id));
+  const title = areaSummaryTitle(label, occupants);
+  return (
+    <li className={`inventory__area-summary${expanded ? " is-expanded" : ""}`}>
+      {active.length > 0 ? (
+        <label className="inventory__check">
+          <input
+            checked={allSelected}
+            onChange={(event) =>
+              onToggleLabels(
+                active.map((member) => member.id),
+                event.target.checked,
+              )
+            }
+            type="checkbox"
+          />
+          <span className="sr-only">
+            Alle Lagerplätze des Bereichs {label} für Etiketten auswählen
+          </span>
+        </label>
+      ) : (
+        <span aria-hidden="true" />
+      )}
+      <MapPin aria-hidden="true" className="inventory__place-icon" size={16} />
+      <button
+        aria-expanded={expanded}
+        className="inventory__area-toggle"
+        onClick={onToggle}
+        title={expanded ? "Lagerplätze zuklappen" : "Lagerplätze aufklappen"}
+        type="button"
+      >
+        {expanded ? (
+          <ChevronDown aria-hidden="true" size={16} />
+        ) : (
+          <ChevronRight aria-hidden="true" size={16} />
+        )}
+        <strong>{title}</strong>
+        <small>
+          {[
+            `${placeCount} Lagerplätze`,
+            boxCount > 0
+              ? boxCount === 1
+                ? "1 Box"
+                : `${boxCount} Boxen`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </small>
+      </button>
+      <span aria-hidden="true" />
+      <span className="inventory__location-buttons">
+        <button
+          className="text-button"
+          onClick={onShowStock}
+          title="Artikel in diesem Bereich anzeigen"
+          type="button"
+        >
+          Bestand
+        </button>
+      </span>
+    </li>
   );
 }
 

@@ -24094,6 +24094,41 @@ button.inventory__metric--link:focus-visible {
   border-top-color: transparent;
 }
 
+/* Eingeklappter Bereich: eine Zeile für alle seine Lagerplätze. */
+.inventory__area-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inventory__area-toggle svg {
+  flex: none;
+  align-self: center;
+  color: var(--muted);
+}
+
+.inventory__area-toggle strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inventory__area-toggle small {
+  color: var(--muted);
+}
+
+.inventory__places > li.inventory__area-summary.is-expanded {
+  background: var(--surface-subtle);
+}
+
 /* Boxen auf einem Lagerplatz: eingerückt unter ihrem Platz. */
 .inventory__places > li.is-box {
   padding-left: 56px;

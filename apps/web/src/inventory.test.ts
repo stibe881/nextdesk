@@ -8,6 +8,8 @@ import {
   parseLocationCodes,
   parseSourceReservationRules,
   locationAreaPositions,
+  locationListSegments,
+  areaSummaryTitle,
   nextBoxCodes,
   relocationEntries,
   relocationMoves,
@@ -499,5 +501,40 @@ describe("Lagerplatz löschen mit Umbuchung", () => {
       "error" in
         relocationMoves(entries, [[{ toLocationId: "", quantity: "2" }]]),
     ).toBe(true);
+  });
+});
+
+describe("locationListSegments", () => {
+  it("fasst die Plätze eines Bereichs samt Boxen zusammen", () => {
+    const place = (id: string, parentLocationId: string | null = null) => ({
+      id,
+      parentLocationId,
+    });
+    const areas = new Map([
+      ["a", { label: "G01.01.01–02", position: "first" as const, size: 2 }],
+      ["b", { label: "G01.01.01–02", position: "last" as const, size: 2 }],
+    ]);
+    const segments = locationListSegments(
+      [place("a"), place("b"), place("box", "b"), place("c")],
+      areas,
+    );
+    expect(segments).toEqual([
+      {
+        kind: "area",
+        key: "a",
+        label: "G01.01.01–02",
+        members: [place("a"), place("b"), place("box", "b")],
+      },
+      { kind: "place", location: place("c") },
+    ]);
+  });
+
+  it("zeigt Artikel und Menge im Titel", () => {
+    expect(
+      areaSummaryTitle("G01.01.01–04", [
+        { itemName: "Lenovo Monitor", quantity: "8 Stk" },
+      ]),
+    ).toBe("G01.01.01–04 – Lenovo Monitor – 8 Stk");
+    expect(areaSummaryTitle("G01.01.01–04", [])).toBe("G01.01.01–04");
   });
 });
