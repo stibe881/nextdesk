@@ -1012,44 +1012,53 @@ export default function InventoryScreen() {
                     )}
                   </View>
 
-                  {canReceive && areaOptions.length > 0 ? (
+                  {canReceive ? (
                     <View style={styles.field}>
                       <Text style={styles.fieldLabel}>
                         Bis Lagerplatz (Bereich, optional)
                       </Text>
                       <Text style={styles.itemMeta}>
-                        Mehrere Plätze gelten als ein Lagerplatz: Die Menge wird
-                        einmal gebucht, und alle Plätze sind belegt, bis der
-                        Bestand ausgebucht ist. Nur beim Einbuchen.
+                        {!receiptLocationId
+                          ? tn(
+                              "Wähle zuerst oben den ersten Lagerplatz. Danach kannst du hier weitere Plätze derselben Reihe zu einem Bereich zusammenfassen.",
+                              "Wählen Sie zuerst oben den ersten Lagerplatz. Danach können Sie hier weitere Plätze derselben Reihe zu einem Bereich zusammenfassen.",
+                            )
+                          : areaOptions.length === 0
+                            ? "Für diesen Lagerplatz gibt es keine weiteren Plätze in derselben Reihe."
+                            : "Mehrere Plätze gelten als ein Lagerplatz: Die Menge wird einmal gebucht, und alle Plätze sind belegt, bis der Bestand ausgebucht ist."}
                       </Text>
-                      <View style={styles.locationList}>
-                        {[null, ...areaOptions].map((location) => {
-                          const selected = (location?.id ?? null) === areaEnd;
-                          return (
-                            <Pressable
-                              accessibilityRole="radio"
-                              accessibilityState={{ selected }}
-                              key={location?.id ?? "single"}
-                              onPress={() =>
-                                setReceiptEndLocationId(location?.id ?? null)
-                              }
-                              style={[
-                                styles.locationChip,
-                                selected && styles.locationChipSelected,
-                              ]}
-                            >
-                              <Text
+                      {areaOptions.length > 0 ? (
+                        <View style={styles.locationList}>
+                          {[null, ...areaOptions].map((location) => {
+                            const selected = (location?.id ?? null) === areaEnd;
+                            return (
+                              <Pressable
+                                accessibilityRole="radio"
+                                accessibilityState={{ selected }}
+                                key={location?.id ?? "single"}
+                                onPress={() =>
+                                  setReceiptEndLocationId(location?.id ?? null)
+                                }
                                 style={[
-                                  styles.locationChipText,
-                                  selected && styles.locationChipTextSelected,
+                                  styles.locationChip,
+                                  selected && styles.locationChipSelected,
                                 ]}
                               >
-                                {location ? location.name : "Nur dieser Platz"}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
+                                <Text
+                                  style={[
+                                    styles.locationChipText,
+                                    selected && styles.locationChipTextSelected,
+                                  ]}
+                                >
+                                  {location
+                                    ? `bis ${location.name}`
+                                    : "Nur dieser Platz"}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      ) : null}
                     </View>
                   ) : null}
                 </>
