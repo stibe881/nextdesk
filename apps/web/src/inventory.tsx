@@ -1899,7 +1899,9 @@ export function Inventory({
               ))}
           </nav>
 
-          {loading ? (
+          {/* Nach einer Änderung bleibt die Ansicht stehen (offene Lager,
+              Scrollposition); «wird geladen» nur beim ersten Laden. */}
+          {loading && !workspace ? (
             <p className="inventory__state">Lager wird geladen …</p>
           ) : null}
           {message ? (
@@ -1918,7 +1920,7 @@ export function Inventory({
             </div>
           ) : null}
 
-          {!loading && workspace ? (
+          {workspace ? (
             <div className="inventory__content" role="tabpanel">
               {activeSection === "Übersicht" ? (
                 <InventoryOverview
@@ -4278,11 +4280,6 @@ function InventoryLocationRow({
           ) : activeBoxes > 0 ? (
             <span className="inventory__place-box">
               {activeBoxes === 1 ? "1 Box" : `${activeBoxes} Boxen`}
-            </span>
-          ) : null}
-          {area?.position === "first" ? (
-            <span className="inventory__place-area">
-              Bereich · {area.size} Plätze
             </span>
           ) : null}
           {location.note ? <small>{location.note}</small> : null}
