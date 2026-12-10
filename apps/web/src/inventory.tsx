@@ -339,6 +339,9 @@ export function locationAreaPositions(
   return result;
 }
 
+/** Sprung zu einem Lagerplatz; nonce erlaubt denselben Platz erneut. */
+type LocationReveal = { id: string; nonce: number };
+
 /** Ein Abschnitt der Lagerplatzliste: ein einzelner Platz oder ein Bereich. */
 export type LocationListSegment<Location> =
   | { kind: "place"; location: Location }
@@ -1678,6 +1681,10 @@ export function Inventory({
   onFocusConsumed?: () => void;
   tenantId: string;
 }) {
+  // Lagerplatz, zu dem die Artikelliste springt.
+  const [revealLocation, setRevealLocation] = useState<LocationReveal | null>(
+    null,
+  );
   const [activeSection, setActiveSection] =
     useState<InventorySection>("Übersicht");
   // "+" menu: show the articles with the create form open.
@@ -2203,6 +2210,13 @@ export function Inventory({
                     onArticleQueryChange={setArticleQuery}
                     onChanged={onChanged}
                     onImagesChanged={load}
+                    onOpenLocation={(locationId) => {
+                      setRevealLocation((current) => ({
+                        id: locationId,
+                        nonce: (current?.nonce ?? 0) + 1,
+                      }));
+                      setActiveSection("Lagerorte");
+                    }}
                     tenantId={tenantId}
                   />
                 ) : null}
@@ -2212,6 +2226,7 @@ export function Inventory({
                     labelBranding={labelBranding}
                     locations={workspace.locations}
                     onChanged={onChanged}
+                    reveal={revealLocation}
                     onShowStock={(locationId) => {
                       setFocusId(undefined);
                       setFocusLocation(locationId);
@@ -2771,10 +2786,13 @@ function InventoryItems({
   onArticleQueryChange: setArticleQuery,
   onChanged,
   onImagesChanged,
+  onOpenLocation,
   onShowAll,
   tenantId,
 }: {
   articleQuery: string;
+  /** Springt zum Lagerplatz unter «Lagerorte». */
+  onOpenLocation: (locationId: string) => void;
   onArticleQueryChange: (query: string) => void;
   /** «Ausbuchen» by hand (role «Lagerverwaltung»). */
   canIssue: boolean;
@@ -3184,16 +3202,37 @@ function InventoryItems({
                   ) : null}
                   <td className="inventory__location-cell">
                     {item.stock.length > 1 ? (
-                      <ul className="inventory__stock-places">
-                        {item.stock.map((entry) => (
-                          <li key={entry.locationId}>
-                            {entry.label}{" "}
-                            <small>
-                              {quantity(entry.physicalQuantity, item.unit)}
-                            </small>
-                          </li>
-                        ))}
-                      </ul>
+                      <details className="inventory__stock-places">
+                        <summary>{item.stock.length} Lagerplätze</summary>
+                        <ul>
+                          {item.stock.map((entry) => (
+                            <li key={entry.locationId}>
+                              <button
+                                className="inventory__stock-place"
+                                onClick={() => onOpenLocation(entry.locationId)}
+                                title="Zum Lagerplatz unter «Lagerorte»"
+                                type="button"
+                              >
+                                {entry.label}
+                              </button>{" "}
+                              <small>
+                                {quantity(entry.physicalQuantity, item.unit)}
+                              </small>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : item.stock[0] ? (
+                      <button
+                        className="inventory__stock-place"
+                        onClick={() =>
+                          onOpenLocation(item.stock[0]!.locationId)
+                        }
+                        title="Zum Lagerplatz unter «Lagerorte»"
+                        type="button"
+                      >
+                        {item.stock[0].label}
+                      </button>
                     ) : (
                       (item.locationName ?? "Nicht zugeordnet")
                     )}
@@ -4005,6 +4044,7 @@ function InventoryLocations({
   locations,
   onChanged,
   onShowStock,
+  reveal,
   tenantId,
   warehouses,
 }: {
@@ -4013,6 +4053,7 @@ function InventoryLocations({
   locations: readonly InventoryLocation[];
   onChanged: InventoryChangedHandler;
   onShowStock: (locationId: string) => void;
+  reveal: LocationReveal | null;
   tenantId: string;
   warehouses: readonly InventoryWarehouse[];
 }) {
@@ -4139,6 +4180,7 @@ function InventoryLocations({
               onShowStock={onShowStock}
               onToggleLabels={toggleLabels}
               places={group.places}
+              reveal={reveal}
               tenantId={tenantId}
               warehouse={group.warehouse}
               warehouses={warehouses}
@@ -4152,6 +4194,7 @@ function InventoryLocations({
               onShowStock={onShowStock}
               onToggleLabels={toggleLabels}
               places={orphans}
+              reveal={reveal}
               tenantId={tenantId}
               warehouse={null}
               warehouses={warehouses}
@@ -4171,6 +4214,7 @@ function InventoryStore({
   onShowStock,
   onToggleLabels,
   places,
+  reveal,
   tenantId,
   warehouse,
   warehouses,
@@ -4181,6 +4225,7 @@ function InventoryStore({
   onShowStock: (locationId: string) => void;
   onToggleLabels: (ids: readonly string[], checked: boolean) => void;
   places: readonly InventoryLocation[];
+  reveal: LocationReveal | null;
   tenantId: string;
   warehouse: InventoryWarehouse | null;
   warehouses: readonly InventoryWarehouse[];
@@ -4222,6 +4267,38 @@ function InventoryStore({
     () => locationListSegments(places, areaPositions),
     [areaPositions, places],
   );
+  // Sprung aus der Artikelliste: Lager und Bereich aufklappen, Zeile zeigen.
+  const revealedNonce = useRef(0);
+  const [scrollTarget, setScrollTarget] = useState<string | null>(null);
+  useEffect(() => {
+    if (!reveal || reveal.nonce === revealedNonce.current) return;
+    if (!places.some((place) => place.id === reveal.id)) return;
+    revealedNonce.current = reveal.nonce;
+    setOpen(true);
+    const area = segments.find(
+      (segment) =>
+        segment.kind === "area" &&
+        segment.members.some((member) => member.id === reveal.id),
+    );
+    setScrollTarget(
+      area?.kind === "area"
+        ? `inventory-area-${area.key}`
+        : `inventory-location-${reveal.id}`,
+    );
+  }, [places, reveal, segments]);
+  useEffect(() => {
+    if (!scrollTarget) return;
+    const element = document.getElementById(scrollTarget);
+    setScrollTarget(null);
+    if (!element) return;
+    element.scrollIntoView({ block: "center" });
+    element.classList.add("is-revealed");
+    const timer = window.setTimeout(
+      () => element.classList.remove("is-revealed"),
+      2500,
+    );
+    return () => window.clearTimeout(timer);
+  }, [scrollTarget]);
   const renderRow = (location: InventoryLocation) => (
     <InventoryLocationRow
       area={areaPositions.get(location.id) ?? null}
@@ -4354,6 +4431,7 @@ function InventoryStore({
               return (
                 <Fragment key={segment.key}>
                   <InventoryAreaSummaryRow
+                    areaKey={segment.key}
                     expanded={expanded}
                     label={segment.label}
                     labelSelection={labelSelection}
@@ -4409,6 +4487,7 @@ export function areaSummaryTitle(
 
 /** Kopfzeile eines Bereichs; klappt seine Lagerplätze auf und zu. */
 function InventoryAreaSummaryRow({
+  areaKey,
   expanded,
   label,
   labelSelection,
@@ -4418,6 +4497,7 @@ function InventoryAreaSummaryRow({
   onToggle,
   onToggleLabels,
 }: {
+  areaKey: string;
   expanded: boolean;
   label: string;
   labelSelection: ReadonlySet<string>;
@@ -4437,7 +4517,10 @@ function InventoryAreaSummaryRow({
     active.every((member) => labelSelection.has(member.id));
   const title = areaSummaryTitle(label, occupants);
   return (
-    <li className={`inventory__area-summary${expanded ? " is-expanded" : ""}`}>
+    <li
+      className={`inventory__area-summary${expanded ? " is-expanded" : ""}`}
+      id={`inventory-area-${areaKey}`}
+    >
       {active.length > 0 ? (
         <label className="inventory__check">
           <input
@@ -4968,6 +5051,7 @@ function InventoryLocationRow({
     <>
       <li
         className={rowClass || undefined}
+        id={`inventory-location-${location.id}`}
         title={
           area
             ? `Teil des Bereichs ${area.label} (${area.size} Lagerplätze)`
