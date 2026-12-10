@@ -1517,6 +1517,18 @@ function baseNotificationPresentation(
         title: "Lob von Kund:innen",
       };
     }
+    case "ticket.quality_review": {
+      const rating = notificationPayloadNumber(notification, "rating");
+      const comment = notificationPayloadText(notification, "comment", 400);
+      return {
+        description: tn(
+          `Deine Teamleitung hat ${ticketLabel} ${rating ? `mit ${rating}/5 ` : ""}bewertet${comment ? `: «${comment}»` : "."}`,
+          `Ihre Teamleitung hat ${ticketLabel} ${rating ? `mit ${rating}/5 ` : ""}bewertet${comment ? `: «${comment}»` : "."}`,
+        ),
+        Icon: BadgeCheck,
+        title: "Qualitätsprüfung",
+      };
+    }
     case "ticket.vendor_reminder": {
       const vendor =
         notificationPayloadText(notification, "vendorName", 160) ??
@@ -9241,8 +9253,8 @@ function BulkTicketStatusActions({
             </strong>
             <p>
               {tn(
-                "Wähle das Haupt-Ticket. Die anderen Tickets werden darin zusammengeführt, also gelöst, verweisen auf das Haupt-Ticket und erscheinen in dessen Verlauf. Das Haupt-Ticket muss offen sein.",
-                "Wählen Sie das Haupt-Ticket. Die anderen Tickets werden darin zusammengeführt, also gelöst, verweisen auf das Haupt-Ticket und erscheinen in dessen Verlauf. Das Haupt-Ticket muss offen sein.",
+                "Wähle das Haupt-Ticket. Die anderen Tickets werden darin zusammengeführt: Beiträge, Beschreibung und Anhänge wandern ins Haupt-Ticket, die Tickets selbst werden geschlossen und verweisen darauf. Das Haupt-Ticket muss offen sein.",
+                "Wählen Sie das Haupt-Ticket. Die anderen Tickets werden darin zusammengeführt: Beiträge, Beschreibung und Anhänge wandern ins Haupt-Ticket, die Tickets selbst werden geschlossen und verweisen darauf. Das Haupt-Ticket muss offen sein.",
               )}
             </p>
             <fieldset className="ticket-bulk-actions__merge-list">

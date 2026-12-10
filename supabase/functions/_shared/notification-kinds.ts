@@ -66,6 +66,8 @@ export function notificationCategory(kind: string): NotificationCategory | null 
     return "mention";
   }
   if (kind.startsWith("ticket.watch.")) return "mention";
+  // Feedback from the team lead's quality check (rating below 4 or a comment).
+  if (kind === "ticket.quality_review") return "mention";
   if (kind === "ticket.resolved") return "resolved";
   if (kind === "ticket.kudos") return "resolved";
   if (kind === "ticket.approval.requested") return "approval";

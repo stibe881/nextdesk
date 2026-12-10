@@ -139,6 +139,7 @@ const EXACT_PUSH_KINDS: Record<string, string> = {
   "ticket.supervisor_answer": "supervisor_answer",
   "ticket.resolved": "resolved",
   "ticket.kudos": "kudos",
+  "ticket.quality_review": "quality_review",
   "ticket.approval.requested": "approval",
   "ticket.department_question.asked": "department_question_asked",
   "ticket.department_question.answered": "department_question_answered",
@@ -271,6 +272,7 @@ const titles = (): Record<string, [string, InboxIcon]> => ({
   watched: ["Beobachtetes Ticket geändert", "ticket-outline"],
   resolved: ["Ticket gelöst", "checkmark-circle-outline"],
   kudos: ["Lob erhalten", "checkmark-circle-outline"],
+  quality_review: ["Qualitätsprüfung", "checkmark-circle-outline"],
   approval: ["Freigabe benötigt", "checkmark-circle-outline"],
   department_question_asked: [
     tn("Rückfrage an dein Team", "Rückfrage an Ihr Team"),
@@ -404,6 +406,16 @@ export function inboxPresentation(
         count ? `${count} Ausfälle in 30 Tagen` : null,
         "Fall eröffnet",
       ]
+        .filter(Boolean)
+        .join(" · ") || null;
+  }
+  if (kind === "quality_review") {
+    // Rating and the team lead's comment come first, the ticket after.
+    const rating =
+      typeof payload.rating === "number" ? `${payload.rating}/5` : null;
+    const comment = text(payload.comment, 160);
+    detail =
+      [rating, comment ? `«${comment}»` : null, detail]
         .filter(Boolean)
         .join(" · ") || null;
   }

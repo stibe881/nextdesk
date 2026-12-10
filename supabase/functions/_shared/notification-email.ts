@@ -215,6 +215,14 @@ function ticketEvents(
         "Ein Ticket wurde sehr gut bewertet. Danke für Ihren Einsatz!",
       ),
     ],
+    "ticket.quality_review": [
+      "Qualitätsprüfung",
+      tone(
+        formality,
+        "Deine Teamleitung hat ein Ticket von dir bewertet. Die Rückmeldung findest du in nextDesk unter Mitteilungen.",
+        "Ihre Teamleitung hat ein Ticket von Ihnen bewertet. Die Rückmeldung finden Sie in nextDesk unter Mitteilungen.",
+      ),
+    ],
     "ticket.approval.requested": [
       "Freigabe benötigt",
       tone(

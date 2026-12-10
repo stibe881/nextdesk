@@ -2,7 +2,7 @@
 title: Handbuch für Agenten
 description: Tickets annehmen, bearbeiten und lösen – Übersicht, Arbeitsplatz, Personensuche, Ticketliste, Ticketdetail, Phishing-/Junk-Fälle, Störungen, Wissensdatenbank und Stellvertretung.
 audienceLabel: Agenten
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # Handbuch für Agenten
@@ -500,7 +500,7 @@ Mehr dazu unter «Mail weiterleiten».
 3. Suche unter **Hauptticket suchen** das Hauptticket.
 4. Klicke beim richtigen Treffer auf **In dieses Ticket zusammenführen**.
 5. Prüfe die Vorschau: resultierende Priorität und Frist, Zuständigkeit, betroffene Personen, verschobene Zeiten und Checklistenpunkte sowie wer eine Info-Mail erhält.
-6. Bestätige mit **Zusammenführen bestätigen**. Das aktuelle Ticket wird gelöst und läuft im Hauptticket weiter.
+6. Bestätige mit **Zusammenführen bestätigen**. Beiträge, Beschreibung und Anhänge des aktuellen Tickets wandern ins Hauptticket; das aktuelle Ticket wird geschlossen und verweist darauf.
 7. Kam das Ticket per Mail, erhält die anfragende Person eine Mail mit der Nummer des Haupttickets und dem Hinweis, weshalb sie kommt (statt der «gelöst»-Mail).
 
 Mehr dazu unter «Weitere Aktionen im Ticket».
@@ -510,7 +510,7 @@ Mehr dazu unter «Weitere Aktionen im Ticket».
 1. Markiere in der Ticketliste zwei bis zwanzig Tickets (in der App: **Auswählen** und die Tickets antippen).
 2. Wähle in der blauen Leiste **Zusammenführen** (in der App unten **Zusammenführen**).
 3. Wähle das **Haupt-Ticket**. Vorgewählt ist der **Vorschlag**: das offene Ticket mit den meisten Beiträgen, sonst ein zugewiesenes, sonst das älteste. Das Haupt-Ticket muss offen sein.
-4. Prüfe die Vorschau (Priorität, Frist, Zuständigkeit, betroffene Personen, Info-Mails) und bestätige mit **Zusammenführen**. Die anderen Tickets werden gelöst, verweisen auf das Haupt-Ticket und erscheinen in dessen Verlauf.
+4. Prüfe die Vorschau (Priorität, Frist, Zuständigkeit, betroffene Personen, Info-Mails) und bestätige mit **Zusammenführen**. Beiträge, Beschreibung und Anhänge der anderen Tickets wandern ins Haupt-Ticket; die anderen Tickets werden geschlossen und verweisen darauf.
 5. Kam ein zusammengeführtes Ticket per Mail, erhält die anfragende Person statt «Dein Ticket wurde gelöst» eine eigene Mail. Darin steht, dass zu ihrem Anliegen mehrere Tickets entstanden sind, und nennt die Nummer, unter der es weitergeht.
 
 Mehr dazu unter «Ticketliste».
@@ -629,6 +629,24 @@ Mehr dazu unter «Weitere Aktionen im Ticket».
 4. Spätestens beim Lösen oder Schliessen ist die Ursache Pflicht (auch bei der Sammelaktion). In der App erscheint die Frage direkt; wähle den Hauptgrund und tippe auf **Speichern und «Gelöst»**.
 
 Mehr dazu unter «An Drittanbieter übergeben».
+
+### Wie bewerte ich eine Stichprobe in der Qualitätsprüfung?
+
+1. Öffne **Teamführung → Qualitätsprüfung**. nextDesk zeigt bis zu fünf zufällig gewählte, gelöste Tickets der letzten 30 Tage, die noch nicht bewertet sind.
+2. Lies Anliegen und **Letzte Antwort an die anfragende Person**.
+3. Wähle unter **Bewertung** eine Note von 1 (ungenügend) bis 5 (hervorragend) und setze die Häkchen bei **Lösung korrekt**, **Ton passend** und **Dokumentation vollständig**.
+4. Schreibe bei Bedarf ein **Feedback (optional)**.
+5. Klicke auf **Bewertung speichern**. Mit **Neue Stichprobe** lädst du andere Tickets.
+
+Liegt die Bewertung unter 4 oder enthält sie ein Feedback, erhält der Agent, der das Ticket gelöst hat, eine Mitteilung. Mehr dazu unter «Teamführung: Qualitätsprüfung».
+
+### Wie sehe ich die Rückmeldung zu einer Qualitätsprüfung?
+
+1. Öffne die Mitteilungen über die **Glocke** oben (im Web und in der App).
+2. Die Mitteilung **Qualitätsprüfung** nennt das Ticket, die Note und das Feedback deiner Teamleitung.
+3. Klicke darauf, um das Ticket zu öffnen.
+
+Mehr dazu unter «Teamführung: Qualitätsprüfung».
 
 ### Wie trage ich fehlende Ursachen von SLA-Verletzungen nach?
 
@@ -3556,15 +3574,19 @@ direkt auf die Zeile ziehen (max. 25 MiB pro Datei).
 
 Beim Zusammenführen läuft ein Duplikat im **Haupt-Ticket** weiter:
 
-- **Status**: Das Duplikat wird gelöst und verweist auf das Haupt-Ticket. Kam
-  es per Mail, erhält die anfragende Person eine Mail mit der neuen Nummer.
+- **Status**: Das Duplikat wird geschlossen (nicht gelöst, es zählt also
+  nicht als gelöstes Ticket) und verweist auf das Haupt-Ticket. Kam es per
+  Mail, erhält die anfragende Person eine Mail mit der neuen Nummer.
+- **Unterhaltung**: Alle Beiträge des Duplikats (Antworten, Mails, Notizen)
+  und seine Anhänge wandern ins Haupt-Ticket und stehen dort in zeitlicher
+  Reihenfolge. Seine Beschreibung steht in der internen Notiz «Zusammengeführt
+  aus …». Hatte das Duplikat eine andere anfragende Person, werden seine
+  externen Beiträge und Anhänge im Haupt-Ticket intern, damit niemand fremde
+  Unterhaltungen sieht.
 - **Übernahme ins Haupt-Ticket**: die höhere Priorität und die frühere
   Antwort- und Lösungsfrist; Team, zuständige Person, Kategorie, Assets und
   Zusatzfelder, falls sie im Haupt-Ticket noch leer sind. Erfasste
   Arbeitszeiten und offene Checklistenpunkte werden verschoben.
-- **Verlauf**: Im Haupt-Ticket steht eine interne Notiz «Zusammengeführt aus
-  …». Der Bereich **Zusammengeführte Tickets** zeigt die Beiträge und Anhänge
-  jedes Duplikats (aufklappbar).
 - **Antworten**: Externe Antworten im Haupt-Ticket gehen in Kopie auch an die
   anfragenden Personen der Duplikate. Antwortet jemand per Mail auf ein
   zusammengeführtes Ticket, landet die Antwort im Haupt-Ticket.
@@ -3572,7 +3594,7 @@ Beim Zusammenführen läuft ein Duplikat im **Haupt-Ticket** weiter:
   Personen betroffen». Ab drei Personen erscheint der Hinweis **Möglicher
   Störfall** mit **Störungsmeldung veröffentlichen** und **Fall erstellen**.
 - **Aufheben**: Über **Zusammenführung aufheben** im zusammengeführten Ticket
-  wird alles zurückgestellt.
+  wird alles zurückgestellt, auch Beiträge und Anhänge.
 
 Wie oft zusammengeführt wird, zeigt das Service-Reporting im Bereich
 **Zusammengeführte Tickets** (nach Eingangskanal, Art und Personen mit den
@@ -4708,6 +4730,26 @@ die Netzwerkdaten der betroffenen Adresse.
 wie «Welche IP hat der Drucker im 2. OG?», «Wie viele Adressen sind in VLAN
 20 frei?» oder «Reserviere die nächste freie IP im Server-Netz» stellen. Es
 gelten dieselben Rechte und Abteilungsgrenzen wie in der Weboberfläche.
+
+## Teamführung: Qualitätsprüfung
+
+Leitungen von Abteilungen (Recht für Teamführung) bewerten unter
+**Teamführung → Qualitätsprüfung** Stichproben gelöster Tickets ihrer
+Abteilungen. Die Stichprobe umfasst bis zu fünf zufällig gewählte Tickets der
+letzten 30 Tage, die noch nicht bewertet wurden. Pro Ticket gibt es eine Note
+von 1 bis 5, drei Häkchen (**Lösung korrekt**, **Ton passend**,
+**Dokumentation vollständig**) und ein optionales Feedback.
+
+- **Wer sieht die Bewertung?** Die Leitungen der Abteilung: unter
+  **Coaching** (die letzten 20 Bewertungen pro Agent) und im
+  **Monatsbericht** (Durchschnitt pro Agent).
+- **Was erfährt der Agent?** Liegt die Note unter 4 oder gibt es ein
+  Feedback, erhält der Agent, der das Ticket gelöst hat, die Mitteilung
+  **Qualitätsprüfung** mit Note und Feedback, je nach Einstellung auch als
+  Push (Kategorie wie Erwähnungen) oder E-Mail. Der Push nennt nur die Note,
+  das Feedback steht in den Mitteilungen. Bewertungen ab 4 ohne Feedback
+  bleiben ohne Mitteilung.
+- Wird ein Ticket erneut bewertet, ersetzt die neue Bewertung die alte.
 
 ## Benachrichtigungen und Erreichbarkeit
 

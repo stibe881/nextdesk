@@ -523,7 +523,7 @@ export default function TicketsScreen() {
     const summary = preview ? mergePreviewLines(preview) : [];
     Alert.alert(
       "Tickets zusammenführen?",
-      `Die anderen ${ids.length - 1} Tickets werden in ${primary.ticketNumber} zusammengeführt, also gelöst und mit Verweis auf dieses Ticket.${
+      `Die anderen ${ids.length - 1} Tickets werden in ${primary.ticketNumber} zusammengeführt: Beiträge, Beschreibung und Anhänge wandern hierher, die Tickets selbst werden geschlossen.${
         summary.length ? `\n\n${summary.join("\n")}` : ""
       }`,
       [

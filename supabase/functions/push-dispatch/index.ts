@@ -85,6 +85,7 @@ export function payloadKind(
   | "requester_reminder"
   | "children_done"
   | "kudos"
+  | "quality_review"
   | "project"
   | "onboarding"
   | "security_report" {
@@ -105,6 +106,7 @@ export function payloadKind(
   if (kind === "ticket.requester_reminder") return "requester_reminder";
   if (kind === "ticket.children_done") return "children_done";
   if (kind === "ticket.kudos") return "kudos";
+  if (kind === "ticket.quality_review") return "quality_review";
   if (kind === "ticket.security_report") return "security_report";
   // Phishing-/Junk-Fälle haben eine eigene Einstellung, aber denselben Mitteilungstext.
   if (isSecurityCaseNotificationKind(kind)) return "security_report";
@@ -563,6 +565,24 @@ async function deliverSingle(admin: any, row: ClaimRow): Promise<void> {
         : {}),
     };
   }
+  // Quality check: only the rating; the comment stays in the app.
+  let qualityReview: { qualityRating?: number } = {};
+  if (row.kind === "ticket.quality_review" && row.notification_id) {
+    const { data: notification } = await admin
+      .from("ticket_notifications")
+      .select("payload")
+      .eq("id", row.notification_id)
+      .maybeSingle();
+    const rating = notification?.payload?.rating;
+    if (
+      typeof rating === "number" &&
+      Number.isInteger(rating) &&
+      rating >= 1 &&
+      rating <= 5
+    ) {
+      qualityReview = { qualityRating: rating };
+    }
+  }
   // Incident («Störung»): number, title and why the alert was sent.
   let incident: Record<string, string> = {};
   if (
@@ -686,6 +706,7 @@ async function deliverSingle(admin: any, row: ClaimRow): Promise<void> {
       ...ruleReminder,
       ...vendorReminder,
       ...kudos,
+      ...qualityReview,
       ...securityEvent,
       ...ipam,
       ...inventory,

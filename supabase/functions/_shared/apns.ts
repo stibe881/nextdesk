@@ -32,6 +32,7 @@ export type ApnsPayloadKind =
   | "vendor_reminder"
   | "children_done"
   | "kudos"
+  | "quality_review"
   | "security_report"
   | "incident"
   | "ipam"
@@ -97,6 +98,8 @@ export type ApnsPayloadInput = {
   /** Customer praise: display name of the requester (never e-mail) and score. */
   kudosRequesterName?: string;
   kudosScore?: number;
+  /** Quality check by the team lead: rating 1–5 (the comment is not pushed). */
+  qualityRating?: number;
   /** Forwarded to a stand-in: name of the absent person. */
   delegatedFromName?: string;
   /** Incident («Störung») from monitoring. */
@@ -459,6 +462,17 @@ function alertFor(
       return {
         title: "Lob von Kund:innen",
         body: `${from} hat ${ticketNumber} sehr gut bewertet${score}. ${tone(formality, "Danke für deinen Einsatz!", "Danke für Ihren Einsatz!")}`,
+      };
+    }
+    case "quality_review": {
+      const rating = input.qualityRating ? ` mit ${input.qualityRating}/5` : "";
+      return {
+        title: "Qualitätsprüfung",
+        body: tone(
+          formality,
+          `Deine Teamleitung hat ${ticketNumber}${rating} bewertet. Die Rückmeldung findest du in den Mitteilungen.`,
+          `Ihre Teamleitung hat ${ticketNumber}${rating} bewertet. Die Rückmeldung finden Sie in den Mitteilungen.`,
+        ),
       };
     }
     case "incident": {
