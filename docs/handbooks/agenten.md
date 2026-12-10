@@ -1596,10 +1596,22 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
+### Wie erfasse ich Boxen auf einem Lagerplatz?
+
+1. Öffne **Lager → Lagerorte** und klappe das Lager auf.
+2. Klicke beim Lagerplatz auf **+ Box**.
+3. Trage unter **Anzahl Boxen** ein, wie viele Boxen dazukommen (höchstens 20 auf einmal).
+4. Bei einer einzelnen Box kannst du unter **Code der Box** einen eigenen Code eintragen. Lässt du das Feld leer, heisst die Box wie der Lagerplatz mit «.B1», «.B2» usw. dahinter, z. B. «G01.01.01.B1».
+5. Trage bei Bedarf eine **Bemerkung** ein und klicke auf **Box erfassen** bzw. **… Boxen erfassen**.
+
+Die Boxen stehen eingerückt direkt unter ihrem Lagerplatz, beim Lagerplatz steht die Anzahl Boxen. Eine Box ist ein eigener Lagerort: Du kannst Bestand darauf buchen, sie zählen und ein Etikett dafür drucken. Die Box gehört immer zum Lager ihres Lagerplatzes. Wird der Lagerplatz gelöscht, werden auch seine Boxen gelöscht.
+
+Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
+
 ### Wie drucke ich Etiketten für Lagerorte?
 
 1. Öffne **Lager → Lagerorte**.
-2. Wähle die Lagerorte mit dem Kästchen vor dem Lagerplatz aus. **Alle für Etiketten** in der Karte wählt alle Plätze eines Lagers, **Alle sichtbaren** alle Plätze.
+2. Wähle die Lagerorte mit dem Kästchen vor dem Lagerplatz aus. **Alle für Etiketten** in der Karte wählt alle Plätze eines Lagers samt ihren Boxen, **Alle sichtbaren** alle Plätze und Boxen. Für eine einzelne Box setzt du das Kästchen vor der Box.
 3. Klicke auf **Etiketten drucken**.
 4. Wähle im Druckdialog Format, QR-Inhalt (**App** oder **Web**) und **Anzahl Etiketten** und drucke.
 
@@ -4154,7 +4166,7 @@ Mit **Löschen** im Formular entfernst du einen Artikel endgültig (auch aus dem
 Shop). Hat er schon Bewegungen oder Reservationen, lässt er sich nicht löschen;
 nextDesk bietet dann an, ihn zu **archivieren**.
 
-Unter **Lagerorte** steht jedes Lager als eigene Karte mit Standort und Anzahl Lagerplätze; darin sind die Lagerplätze als Liste aufgeführt, sortiert nach Code. **Lager erfassen** (oben rechts) legt ein neues Lager an, **Lagerplatz** in der Karte einen neuen Platz in diesem Lager; mit **Mehrere auf einmal** erfasst du eine ganze Liste oder einen Bereich wie «WSICT.03.01» bis «WSICT.03.12» in einem Schritt. **Bestand** zeigt die Artikel an einem Lagerplatz. Neben jedem Lagerplatz steht zudem, welcher Artikel dort liegt und wie viel; gehört der Platz zu einem Bereich, steht dahinter «Bereich …» – so erkennst du, dass derselbe Bestand auch die anderen Plätze belegt. Die Plätze eines Bereichs sind zudem links mit einer blauen Klammer verbunden, und beim ersten Platz steht «Bereich · 4 Plätze».
+Unter **Lagerorte** steht jedes Lager als eigene Karte mit Standort und Anzahl Lagerplätze; darin sind die Lagerplätze als Liste aufgeführt, sortiert nach Code. **Lager erfassen** (oben rechts) legt ein neues Lager an, **Lagerplatz** in der Karte einen neuen Platz in diesem Lager; mit **Mehrere auf einmal** erfasst du eine ganze Liste oder einen Bereich wie «WSICT.03.01» bis «WSICT.03.12» in einem Schritt. **Bestand** zeigt die Artikel an einem Lagerplatz. Neben jedem Lagerplatz steht zudem, welcher Artikel dort liegt und wie viel; gehört der Platz zu einem Bereich, steht dahinter «Bereich …» – so erkennst du, dass derselbe Bestand auch die anderen Plätze belegt. Mit **+ Box** erfasst du Boxen auf einem Lagerplatz; sie stehen eingerückt darunter, sind eigene Lagerorte mit Bestand und Etikett und gehören zum Lager ihres Platzes. Die Plätze eines Bereichs sind zudem links mit einer blauen Klammer verbunden, und beim ersten Platz steht «Bereich · 4 Plätze».
 
 ![Lagerplätze mit eingelagerten Artikeln und Bereich](images/ag-lagerorte-belegt.jpg)
 

@@ -8,6 +8,8 @@ import {
   parseLocationCodes,
   parseSourceReservationRules,
   locationAreaPositions,
+  nextBoxCodes,
+  withBoxesBelowPlaces,
 } from "./inventory";
 
 const tenantId = "00000000-0000-4000-8000-000000000001";
@@ -391,5 +393,38 @@ describe("locationAreaPositions", () => {
     expect(result.get("e")?.position).toBe("last");
     expect(result.has("f")).toBe(false);
     expect(result.has("g")).toBe(false);
+  });
+});
+
+describe("Boxen auf Lagerplätzen", () => {
+  const location = (
+    id: string,
+    name: string,
+    parentLocationId: string | null = null,
+  ) => ({
+    id,
+    name,
+    parentLocationId,
+  });
+  it("stellt die Boxen direkt unter ihren Lagerplatz", () => {
+    const ordered = withBoxesBelowPlaces([
+      location("b2", "G01.01.01.B2", "p1"),
+      location("p2", "G01.01.02"),
+      location("b1", "G01.01.01.B1", "p1"),
+      location("p1", "G01.01.01"),
+      location("x", "X.B1", "unbekannt"),
+    ]);
+    expect(ordered.map((entry) => entry.id)).toEqual([
+      "p1",
+      "b1",
+      "b2",
+      "p2",
+      "x",
+    ]);
+  });
+  it("schlägt fortlaufende freie Codes vor", () => {
+    expect(
+      nextBoxCodes("G01.01.01", ["G01.01.01.B1", "g01.01.01.b3"], 3),
+    ).toEqual(["G01.01.01.B2", "G01.01.01.B4", "G01.01.01.B5"]);
   });
 });

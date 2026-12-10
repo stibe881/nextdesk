@@ -18,6 +18,7 @@ import {
   ChevronRight,
   CircleCheck,
   ClipboardList,
+  Box,
   MapPin,
   PackageCheck,
   Pencil,
@@ -222,6 +223,60 @@ export function locationAreaPositions(
   return result;
 }
 
+/**
+ * Lagerplätze nach Code, die Boxen eines Platzes direkt darunter. Eine Box,
+ * deren Lagerplatz nicht in der Liste steht, erscheint am Ende.
+ */
+export function withBoxesBelowPlaces<
+  Location extends {
+    id: string;
+    name: string;
+    parentLocationId: string | null;
+  },
+>(locations: readonly Location[]): Location[] {
+  const byName = (left: Location, right: Location) =>
+    left.name.localeCompare(right.name, "de-CH", { numeric: true });
+  const ids = new Set(locations.map((location) => location.id));
+  const boxes = new Map<string, Location[]>();
+  for (const location of locations) {
+    if (location.parentLocationId && ids.has(location.parentLocationId)) {
+      boxes.set(location.parentLocationId, [
+        ...(boxes.get(location.parentLocationId) ?? []),
+        location,
+      ]);
+    }
+  }
+  const result: Location[] = [];
+  for (const place of locations
+    .filter(
+      (location) =>
+        !location.parentLocationId || !ids.has(location.parentLocationId),
+    )
+    .sort(byName)) {
+    result.push(place, ...(boxes.get(place.id) ?? []).sort(byName));
+  }
+  return result;
+}
+
+/**
+ * Codes für neue Boxen auf einem Lagerplatz: «‹Platz›.B1», «‹Platz›.B2» …,
+ * fortlaufend nach den bereits vergebenen Codes.
+ */
+export function nextBoxCodes(
+  placeName: string,
+  takenNames: readonly string[],
+  count: number,
+): string[] {
+  const prefix = `${placeName.trim()}.B`;
+  const taken = new Set(takenNames.map((name) => name.toUpperCase()));
+  const codes: string[] = [];
+  for (let number = 1; codes.length < count && number < 1000; number += 1) {
+    const code = `${prefix}${number}`;
+    if (!taken.has(code.toUpperCase())) codes.push(code);
+  }
+  return codes;
+}
+
 function parseItemStock(value: unknown): InventoryItemStock[] | null {
   if (value === undefined) return [];
   if (!Array.isArray(value)) return null;
@@ -259,6 +314,8 @@ type InventoryLocation = {
   note: string | null;
   /** Lager, zu dem der Lagerort gehört; null = ohne Lager. */
   warehouseId: string | null;
+  /** Lagerplatz, auf dem diese Box steht; null = selbst ein Lagerplatz. */
+  parentLocationId: string | null;
 };
 
 /** Lager mit Standort; seine Lagerplätze sind Lagerorte. */
@@ -413,6 +470,8 @@ type LocationInput = {
   note?: string | null;
   /** Lager; null nimmt den Lagerort aus seinem Lager. */
   warehouseId?: string | null;
+  /** Lagerplatz, auf dem eine neue Box steht (nur beim Erfassen). */
+  parentLocationId?: string;
 };
 
 type InventoryAction =
@@ -702,7 +761,15 @@ function parseDepartment(value: unknown): InventoryDepartment | null {
 function parseLocation(value: unknown): InventoryLocation | null {
   if (!isRecord(value)) return null;
   if (
-    !hasOnlyKeys(value, ["id", "name", "code", "active", "note", "warehouseId"])
+    !hasOnlyKeys(value, [
+      "id",
+      "name",
+      "code",
+      "active",
+      "note",
+      "warehouseId",
+      "parentLocationId",
+    ])
   )
     return null;
   return typeof value.id === "string" &&
@@ -714,7 +781,10 @@ function parseLocation(value: unknown): InventoryLocation | null {
       typeof value.note === "string") &&
     (value.warehouseId === undefined ||
       value.warehouseId === null ||
-      typeof value.warehouseId === "string")
+      typeof value.warehouseId === "string") &&
+    (value.parentLocationId === undefined ||
+      value.parentLocationId === null ||
+      typeof value.parentLocationId === "string")
     ? {
         active: value.active,
         code: nullableText(value.code),
@@ -723,6 +793,10 @@ function parseLocation(value: unknown): InventoryLocation | null {
         note: typeof value.note === "string" ? nullableText(value.note) : null,
         warehouseId:
           typeof value.warehouseId === "string" ? value.warehouseId : null,
+        parentLocationId:
+          typeof value.parentLocationId === "string"
+            ? value.parentLocationId
+            : null,
       }
     : null;
 }
@@ -3336,24 +3410,22 @@ function InventoryLocations({
       }
       return next;
     });
-  const byName = (left: InventoryLocation, right: InventoryLocation) =>
-    left.name.localeCompare(right.name, "de-CH", { numeric: true });
   // Lagerplätze je Lager; «Ohne Lager» zuletzt. Archivierte Lager ohne Plätze
   // entfallen; «Ohne Lager» erscheint, wenn es Plätze hat oder (für die
   // Verwaltung) noch kein Lager existiert.
-  const orphans = locations
-    .filter(
+  const orphans = withBoxesBelowPlaces(
+    locations.filter(
       (location) =>
         location.warehouseId === null ||
         !warehouseById.has(location.warehouseId),
-    )
-    .sort(byName);
+    ),
+  );
   const groups = warehouses
     .map((warehouse) => ({
       warehouse,
-      places: locations
-        .filter((location) => location.warehouseId === warehouse.id)
-        .sort(byName),
+      places: withBoxesBelowPlaces(
+        locations.filter((location) => location.warehouseId === warehouse.id),
+      ),
     }))
     .filter((group) => group.warehouse.active || group.places.length > 0);
   const showOrphans =
@@ -3492,14 +3564,30 @@ function InventoryStore({
   const panelId = useId();
   const activePlaces = places.filter((place) => place.active);
   const allOccupants = useContext(LocationOccupantsContext);
-  const areaPositions = useMemo(
-    () =>
-      locationAreaPositions(
-        places.map((place) => place.id),
-        allOccupants,
-      ),
-    [allOccupants, places],
+  // Bereiche verbinden nur Lagerplätze; eine Box auf einem Platz mitten im
+  // Bereich setzt die Klammer fort.
+  const areaPositions = useMemo(() => {
+    const positions = locationAreaPositions(
+      places
+        .filter((place) => !place.parentLocationId)
+        .map((place) => place.id),
+      allOccupants,
+    );
+    for (const place of places) {
+      if (!place.parentLocationId) continue;
+      const parent = positions.get(place.parentLocationId);
+      if (parent && parent.position !== "last") {
+        positions.set(place.id, { ...parent, position: "middle" });
+      }
+    }
+    return positions;
+  }, [allOccupants, places]);
+  const placeById = useMemo(
+    () => new Map(places.map((place) => [place.id, place])),
+    [places],
   );
+  const boxesOf = (placeId: string) =>
+    places.filter((place) => place.parentLocationId === placeId);
   const allSelected =
     activePlaces.length > 0 &&
     activePlaces.every((place) => labelSelection.has(place.id));
@@ -3607,7 +3695,13 @@ function InventoryStore({
             {places.map((location) => (
               <InventoryLocationRow
                 area={areaPositions.get(location.id) ?? null}
+                boxes={boxesOf(location.id)}
                 canManage={canManage}
+                parent={
+                  location.parentLocationId
+                    ? (placeById.get(location.parentLocationId) ?? null)
+                    : null
+                }
                 key={location.id}
                 labelSelected={labelSelection.has(location.id)}
                 location={location}
@@ -3941,9 +4035,11 @@ function WarehouseSelect({
 /** Ein Lagerort mit Bearbeiten, Löschen (archivieren) und Reaktivieren. */
 function InventoryLocationRow({
   area,
+  boxes,
   canManage,
   labelSelected,
   location,
+  parent,
   onChanged,
   onShowStock,
   onToggleLabel,
@@ -3951,6 +4047,10 @@ function InventoryLocationRow({
   warehouses,
 }: {
   area: LocationAreaPosition | null;
+  /** Boxen auf diesem Lagerplatz (aktive und archivierte). */
+  boxes: readonly InventoryLocation[];
+  /** Lagerplatz, auf dem diese Box steht; null bei einem Lagerplatz. */
+  parent: InventoryLocation | null;
   canManage: boolean;
   labelSelected: boolean;
   location: InventoryLocation;
@@ -4001,7 +4101,8 @@ function InventoryLocationRow({
         values: {
           code: place.trim(),
           note: note.trim() || null,
-          warehouseId: warehouseId || null,
+          // Eine Box gehört immer zum Lager ihres Lagerplatzes.
+          ...(parent ? {} : { warehouseId: warehouseId || null }),
         },
       },
       "Der Lagerort wurde gespeichert.",
@@ -4025,13 +4126,15 @@ function InventoryLocationRow({
       "Der Lagerort ist wieder aktiv.",
     );
   const purge = useContext(InventoryPurgeContext);
+  const [addingBoxes, setAddingBoxes] = useState(false);
+  const activeBoxes = boxes.filter((box) => box.active).length;
 
   if (editing) {
     return (
       <li className="inventory__location-edit">
         <form onSubmit={(event) => void save(event)}>
           <FormGrid cols={2}>
-            <FormField label="Lagerort" required>
+            <FormField label={parent ? "Box" : "Lagerort"} required>
               <input
                 autoComplete="off"
                 onChange={(event) => setPlace(event.target.value)}
@@ -4039,11 +4142,13 @@ function InventoryLocationRow({
                 value={place}
               />
             </FormField>
-            <WarehouseSelect
-              onChange={setWarehouseId}
-              value={warehouseId}
-              warehouses={warehouses}
-            />
+            {parent ? null : (
+              <WarehouseSelect
+                onChange={setWarehouseId}
+                value={warehouseId}
+                warehouses={warehouses}
+              />
+            )}
             <FormField label="Bemerkung" optional>
               <input
                 autoComplete="off"
@@ -4079,123 +4184,301 @@ function InventoryLocationRow({
   const rowClass = [
     location.active ? "" : "is-inactive",
     area ? `is-area is-area-${area.position}` : "",
+    parent ? "is-box" : "",
   ]
     .filter(Boolean)
     .join(" ");
   return (
-    <li
-      className={rowClass || undefined}
-      title={
-        area
-          ? `Teil des Bereichs ${area.label} (${area.size} Lagerplätze)`
-          : undefined
-      }
-    >
-      {location.active ? (
-        <label className="inventory__check">
-          <input
-            checked={labelSelected}
-            onChange={(event) => onToggleLabel(event.target.checked)}
-            type="checkbox"
-          />
-          <span className="sr-only">
-            Für Etikett auswählen: {location.name}
-          </span>
-        </label>
-      ) : (
-        <span aria-hidden="true" />
-      )}
-      <MapPin aria-hidden="true" className="inventory__place-icon" size={16} />
-      <div className="inventory__place-name">
-        <strong>{location.name}</strong>
-        {area?.position === "first" ? (
-          <span className="inventory__place-area">
-            Bereich · {area.size} Plätze
-          </span>
-        ) : null}
-        {location.note ? <small>{location.note}</small> : null}
-        {occupants.length > 0 ? (
-          <small className="inventory__place-occupants">
-            {occupants
-              .map(
-                (occupant) =>
-                  `${occupant.itemName} · ${occupant.quantity}${
-                    occupant.area ? ` · Bereich ${occupant.label}` : ""
-                  }`,
-              )
-              .join(" | ")}
-          </small>
-        ) : null}
-      </div>
-      {!location.active ? (
-        <span className="inventory__place-state">Gelöscht</span>
-      ) : null}
-      <span className="inventory__location-buttons">
+    <>
+      <li
+        className={rowClass || undefined}
+        title={
+          area
+            ? `Teil des Bereichs ${area.label} (${area.size} Lagerplätze)`
+            : undefined
+        }
+      >
         {location.active ? (
-          <button
-            className="text-button"
-            onClick={onShowStock}
-            title="Artikel an diesem Lagerplatz anzeigen"
-            type="button"
-          >
-            Bestand
-          </button>
+          <label className="inventory__check">
+            <input
+              checked={labelSelected}
+              onChange={(event) => onToggleLabel(event.target.checked)}
+              type="checkbox"
+            />
+            <span className="sr-only">
+              Für Etikett auswählen: {location.name}
+            </span>
+          </label>
+        ) : (
+          <span aria-hidden="true" />
+        )}
+        {parent ? (
+          <Box aria-hidden="true" className="inventory__place-icon" size={16} />
+        ) : (
+          <MapPin
+            aria-hidden="true"
+            className="inventory__place-icon"
+            size={16}
+          />
+        )}
+        <div className="inventory__place-name">
+          <strong>{location.name}</strong>
+          {parent ? (
+            <span className="inventory__place-box">Box auf {parent.name}</span>
+          ) : activeBoxes > 0 ? (
+            <span className="inventory__place-box">
+              {activeBoxes === 1 ? "1 Box" : `${activeBoxes} Boxen`}
+            </span>
+          ) : null}
+          {area?.position === "first" ? (
+            <span className="inventory__place-area">
+              Bereich · {area.size} Plätze
+            </span>
+          ) : null}
+          {location.note ? <small>{location.note}</small> : null}
+          {occupants.length > 0 ? (
+            <small className="inventory__place-occupants">
+              {occupants
+                .map(
+                  (occupant) =>
+                    `${occupant.itemName} · ${occupant.quantity}${
+                      occupant.area ? ` · Bereich ${occupant.label}` : ""
+                    }`,
+                )
+                .join(" | ")}
+            </small>
+          ) : null}
+        </div>
+        {!location.active ? (
+          <span className="inventory__place-state">Gelöscht</span>
         ) : null}
-        {canManage ? (
-          location.active ? (
-            <>
-              <button
-                aria-label={`${location.name} bearbeiten`}
-                className="icon-button"
-                disabled={saving}
-                onClick={() => setEditing(true)}
-                title="Bearbeiten"
-                type="button"
-              >
-                <Pencil aria-hidden="true" size={15} />
-              </button>
-              <button
-                aria-label={`${location.name} löschen`}
-                className="icon-button"
-                disabled={saving}
-                onClick={() => void archive()}
-                title="Löschen"
-                type="button"
-              >
-                <Trash2 aria-hidden="true" size={15} />
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                aria-label={`${location.name} wieder aktivieren`}
-                className="icon-button"
-                disabled={saving}
-                onClick={() => void reactivate()}
-                title="Wieder aktivieren"
-                type="button"
-              >
-                <RotateCcw aria-hidden="true" size={15} />
-              </button>
-              {purge ? (
+        <span className="inventory__location-buttons">
+          {location.active ? (
+            <button
+              className="text-button"
+              onClick={onShowStock}
+              title={
+                parent
+                  ? "Artikel in dieser Box anzeigen"
+                  : "Artikel an diesem Lagerplatz anzeigen"
+              }
+              type="button"
+            >
+              Bestand
+            </button>
+          ) : null}
+          {canManage && location.active && !parent ? (
+            <button
+              aria-expanded={addingBoxes}
+              className="text-button"
+              onClick={() => setAddingBoxes((current) => !current)}
+              title="Boxen auf diesem Lagerplatz erfassen"
+              type="button"
+            >
+              <Plus aria-hidden="true" size={14} /> Box
+            </button>
+          ) : null}
+          {canManage ? (
+            location.active ? (
+              <>
                 <button
-                  aria-label={`${location.name} endgültig löschen`}
-                  className="icon-button icon-button--danger"
+                  aria-label={`${location.name} bearbeiten`}
+                  className="icon-button"
                   disabled={saving}
-                  onClick={() =>
-                    void purge("location", location.id, location.name)
-                  }
-                  title="Endgültig löschen"
+                  onClick={() => setEditing(true)}
+                  title="Bearbeiten"
+                  type="button"
+                >
+                  <Pencil aria-hidden="true" size={15} />
+                </button>
+                <button
+                  aria-label={`${location.name} löschen`}
+                  className="icon-button"
+                  disabled={saving}
+                  onClick={() => void archive()}
+                  title="Löschen"
                   type="button"
                 >
                   <Trash2 aria-hidden="true" size={15} />
                 </button>
-              ) : null}
-            </>
-          )
+              </>
+            ) : (
+              <>
+                <button
+                  aria-label={`${location.name} wieder aktivieren`}
+                  className="icon-button"
+                  disabled={saving}
+                  onClick={() => void reactivate()}
+                  title="Wieder aktivieren"
+                  type="button"
+                >
+                  <RotateCcw aria-hidden="true" size={15} />
+                </button>
+                {purge ? (
+                  <button
+                    aria-label={`${location.name} endgültig löschen`}
+                    className="icon-button icon-button--danger"
+                    disabled={saving}
+                    onClick={() =>
+                      void purge("location", location.id, location.name)
+                    }
+                    title="Endgültig löschen"
+                    type="button"
+                  >
+                    <Trash2 aria-hidden="true" size={15} />
+                  </button>
+                ) : null}
+              </>
+            )
+          ) : null}
+        </span>
+      </li>
+      {addingBoxes ? (
+        <li className="inventory__location-edit">
+          <InventoryBoxCreateForm
+            boxes={boxes}
+            onChanged={onChanged}
+            onDone={() => setAddingBoxes(false)}
+            place={location}
+            tenantId={tenantId}
+          />
+        </li>
+      ) : null}
+    </>
+  );
+}
+
+/** Eine oder mehrere Boxen auf einem Lagerplatz erfassen. */
+function InventoryBoxCreateForm({
+  boxes,
+  onChanged,
+  onDone,
+  place,
+  tenantId,
+}: {
+  boxes: readonly InventoryLocation[];
+  onChanged: InventoryChangedHandler;
+  onDone: () => void;
+  place: InventoryLocation;
+  tenantId: string;
+}) {
+  const [count, setCount] = useState(1);
+  const [code, setCode] = useState("");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [progress, setProgress] = useState("");
+  const clientRequest = useClientRequestId(tenantId, `box-create-${place.id}`);
+  const suggested = nextBoxCodes(
+    place.name,
+    boxes.map((box) => box.name),
+    Math.min(Math.max(count, 1), 20),
+  );
+  // Bei einer einzelnen Box lässt sich der Code frei wählen.
+  const codes = count === 1 && code.trim() ? [code.trim()] : suggested;
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (saving || codes.length === 0) return;
+    setSaving(true);
+    let created = 0;
+    for (const [index, boxCode] of codes.entries()) {
+      if (codes.length > 1) setProgress(`${index + 1} von ${codes.length} …`);
+      const last = index === codes.length - 1;
+      const saved = await onChanged(
+        {
+          type: "manageLocation",
+          tenantId,
+          operation: "create",
+          values: {
+            code: boxCode,
+            parentLocationId: place.id,
+            ...(note.trim() ? { note: note.trim() } : {}),
+          },
+          clientRequestId: clientRequest.requestId(),
+        },
+        last
+          ? created + 1 === 1
+            ? `Die Box «${boxCode}» wurde erfasst.`
+            : `${created + 1} Boxen wurden erfasst.`
+          : `Box «${boxCode}» erfasst.`,
+      );
+      clientRequest.discard();
+      if (!saved) break;
+      created += 1;
+    }
+    setProgress("");
+    setSaving(false);
+    if (created === codes.length) onDone();
+  };
+
+  return (
+    <form
+      className="inventory__store-form"
+      onSubmit={(event) => void submit(event)}
+    >
+      <FormGrid cols={3}>
+        <FormField
+          hint="Wie viele Boxen auf diesem Lagerplatz neu dazukommen (höchstens 20)."
+          label="Anzahl Boxen"
+          required
+        >
+          <input
+            max={20}
+            min={1}
+            onChange={(event) =>
+              setCount(
+                Math.min(Math.max(Number(event.target.value) || 1, 1), 20),
+              )
+            }
+            required
+            type="number"
+            value={count}
+          />
+        </FormField>
+        {count === 1 ? (
+          <FormField
+            hint={`Leer lassen für «${suggested[0] ?? ""}». Er steht auf der Etikette.`}
+            label="Code der Box"
+            optional
+          >
+            <input
+              autoComplete="off"
+              onChange={(event) => setCode(event.target.value)}
+              placeholder={suggested[0] ?? ""}
+              value={code}
+            />
+          </FormField>
         ) : null}
-      </span>
-    </li>
+        <FormField label="Bemerkung" optional>
+          <input
+            autoComplete="off"
+            maxLength={500}
+            onChange={(event) => setNote(event.target.value)}
+            value={note}
+          />
+        </FormField>
+      </FormGrid>
+      {count > 1 ? (
+        <p className="inventory__box-codes">Codes: {codes.join(", ")}</p>
+      ) : null}
+      <div className="inventory__location-actions">
+        <button
+          className="secondary-button"
+          disabled={saving}
+          onClick={onDone}
+          type="button"
+        >
+          Abbrechen
+        </button>
+        <button disabled={saving || codes.length === 0} type="submit">
+          {saving
+            ? progress || "Wird gespeichert …"
+            : count === 1
+              ? "Box erfassen"
+              : `${codes.length} Boxen erfassen`}
+        </button>
+      </div>
+    </form>
   );
 }
 

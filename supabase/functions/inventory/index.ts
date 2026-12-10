@@ -213,6 +213,8 @@ export type WorkspaceLocation = {
   warehouseId: string | null;
   /** Optional remark («Bemerkung»); not shown on labels or in pick lists. */
   note: string | null;
+  /** Place (Lagerplatz) this box sits on; null for a place itself. */
+  parentLocationId: string | null;
 };
 
 /** A warehouse with its site; its places are inventory locations. */
@@ -316,6 +318,8 @@ type LocationValues = {
   active?: boolean;
   /** Warehouse of the place; null removes it from its warehouse. */
   warehouseId?: string | null;
+  /** Place a new box sits on (only when creating a box). */
+  parentLocationId?: string;
 };
 
 type WarehouseValues = {
@@ -784,7 +788,13 @@ function parseItemValues(value: unknown): ItemValues | null {
 function parseLocationValues(value: unknown): LocationValues | null {
   if (
     !isRecord(value) ||
-    !hasOnlyKeys(value, ["code", "note", "active", "warehouseId"])
+    !hasOnlyKeys(value, [
+      "code",
+      "note",
+      "active",
+      "warehouseId",
+      "parentLocationId",
+    ])
   ) {
     return null;
   }
@@ -821,6 +831,16 @@ function parseLocationValues(value: unknown): LocationValues | null {
     } else {
       return null;
     }
+  }
+  if (Object.hasOwn(value, "parentLocationId")) {
+    // A box takes the warehouse of its place, so both together are invalid.
+    if (
+      !isUuid(value.parentLocationId) ||
+      Object.hasOwn(value, "warehouseId")
+    ) {
+      return null;
+    }
+    result.parentLocationId = value.parentLocationId.toLowerCase();
   }
   return result;
 }
@@ -961,6 +981,14 @@ function parseManageAction(
     (type === "manageItem"
       ? !validItemCreate(values as ItemValues)
       : !Object.hasOwn(values, "code"))
+  ) {
+    return null;
+  }
+  // A box is placed on its place when it is created and stays there.
+  if (
+    type === "manageLocation" &&
+    operation !== "create" &&
+    Object.hasOwn(values, "parentLocationId")
   ) {
     return null;
   }
@@ -1822,17 +1850,30 @@ function workspaceLocation(value: unknown): WorkspaceLocation | typeof INVALID {
     value.note === null || value.note === undefined
       ? null
       : requiredText(value.note, 1, 500);
+  const parentLocationId =
+    value.parent_location_id === null || value.parent_location_id === undefined
+      ? null
+      : requiredUuid(value.parent_location_id);
   if (
     id === INVALID ||
     name === INVALID ||
     code === INVALID ||
     warehouseId === INVALID ||
     note === INVALID ||
+    parentLocationId === INVALID ||
     typeof value.active !== "boolean"
   ) {
     return INVALID;
   }
-  return { id, name, code, active: value.active, warehouseId, note };
+  return {
+    id,
+    name,
+    code,
+    active: value.active,
+    warehouseId,
+    note,
+    parentLocationId,
+  };
 }
 
 function workspaceWarehouse(
@@ -2551,7 +2592,7 @@ async function workspace(
     serviceRows(
       admin
         .from("inventory_locations")
-        .select("id,name,code,active,warehouse_id,note")
+        .select("id,name,code,active,warehouse_id,note,parent_location_id")
         .eq("tenant_id", action.tenantId)
         .order("name", { ascending: true })
         .limit(MAX_LOCATIONS + 1),
@@ -3830,6 +3871,46 @@ async function manage(
       "Die Angaben sind nicht zulässig.",
     );
   }
+  // A box needs an active place (not itself a box) in this workspace. The
+  // database checks the same again when the box is placed (0427).
+  const parentLocationId = action.values?.parentLocationId ?? null;
+  if (parentLocationId !== null) {
+    const parent = await admin
+      .from("inventory_locations")
+      .select("id")
+      .eq("tenant_id", action.tenantId)
+      .eq("id", parentLocationId)
+      .eq("active", true)
+      .is("parent_location_id", null)
+      .maybeSingle();
+    if (parent.error) databaseFailure(parent.error);
+    if (!parent.data) {
+      throw new HttpError(
+        422,
+        "location_parent_unavailable",
+        "Der Lagerplatz für die Box existiert nicht oder ist nicht aktiv.",
+      );
+    }
+    // Creating with an existing code would change that location instead of
+    // adding a box (upsert by code).
+    const sameCode = await admin
+      .from("inventory_locations")
+      .select("id")
+      .eq("tenant_id", action.tenantId)
+      .eq("code", location.code)
+      .maybeSingle();
+    if (sameCode.error) databaseFailure(sameCode.error);
+    if (sameCode.data) {
+      throw new HttpError(
+        409,
+        "location_code_taken",
+        msg(
+          "Diesen Code gibt es bereits. Wähle für die Box einen eigenen Code.",
+          "Diesen Code gibt es bereits. Wählen Sie für die Box einen eigenen Code.",
+        ),
+      );
+    }
+  }
   const raw = await serviceRpc(
     admin,
     INVENTORY_RPC_NAMES.upsertLocation,
@@ -3851,7 +3932,8 @@ async function manage(
   const hasWarehouse = Boolean(
     action.values && Object.hasOwn(action.values, "warehouseId"),
   );
-  if (hasNote || hasWarehouse) {
+  const hasParent = parentLocationId !== null;
+  if (hasNote || hasWarehouse || hasParent) {
     const savedLocationId =
       action.operation === "create" ? receipt.id : action.locationId;
     const warehouseId = action.values?.warehouseId ?? null;
@@ -3878,6 +3960,8 @@ async function manage(
         .update({
           ...(hasWarehouse ? { warehouse_id: warehouseId } : {}),
           ...(hasNote ? { note: action.values?.note ?? null } : {}),
+          // The database gives the box the warehouse of its place.
+          ...(hasParent ? { parent_location_id: parentLocationId } : {}),
         })
         .eq("tenant_id", action.tenantId)
         .eq("id", savedLocationId);
