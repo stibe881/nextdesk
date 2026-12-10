@@ -172,6 +172,56 @@ export function locationOccupants(
   return result;
 }
 
+/** Lage eines Lagerplatzes in einem Bereich (mehrere Plätze, ein Bestand). */
+export type LocationAreaPosition = {
+  /** Bezeichnung des Bereichs, z. B. «G01.01.01–04». */
+  label: string;
+  position: "first" | "middle" | "last";
+  /** Anzahl der aufeinanderfolgenden Plätze dieses Bereichs. */
+  size: number;
+};
+
+/**
+ * Fasst aufeinanderfolgende Lagerplätze desselben Bereichs zusammen, damit
+ * die Liste sie mit einer Klammer verbinden kann.
+ */
+export function locationAreaPositions(
+  locationIds: readonly string[],
+  occupants: ReadonlyMap<string, readonly LocationOccupant[]>,
+): Map<string, LocationAreaPosition> {
+  const areaOf = (id: string | undefined) =>
+    id === undefined
+      ? null
+      : (occupants.get(id)?.find((occupant) => occupant.area)?.label ?? null);
+  const result = new Map<string, LocationAreaPosition>();
+  let start = 0;
+  while (start < locationIds.length) {
+    const label = areaOf(locationIds[start]);
+    let end = start + 1;
+    while (
+      label !== null &&
+      end < locationIds.length &&
+      areaOf(locationIds[end]) === label
+    )
+      end += 1;
+    const size = end - start;
+    if (label !== null && size > 1) {
+      for (let index = start; index < end; index += 1) {
+        const id = locationIds[index];
+        if (id === undefined) continue;
+        result.set(id, {
+          label,
+          position:
+            index === start ? "first" : index === end - 1 ? "last" : "middle",
+          size,
+        });
+      }
+    }
+    start = end;
+  }
+  return result;
+}
+
 function parseItemStock(value: unknown): InventoryItemStock[] | null {
   if (value === undefined) return [];
   if (!Array.isArray(value)) return null;
@@ -3441,6 +3491,15 @@ function InventoryStore({
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const activePlaces = places.filter((place) => place.active);
+  const allOccupants = useContext(LocationOccupantsContext);
+  const areaPositions = useMemo(
+    () =>
+      locationAreaPositions(
+        places.map((place) => place.id),
+        allOccupants,
+      ),
+    [allOccupants, places],
+  );
   const allSelected =
     activePlaces.length > 0 &&
     activePlaces.every((place) => labelSelection.has(place.id));
@@ -3547,6 +3606,7 @@ function InventoryStore({
           <ul className="inventory__places">
             {places.map((location) => (
               <InventoryLocationRow
+                area={areaPositions.get(location.id) ?? null}
                 canManage={canManage}
                 key={location.id}
                 labelSelected={labelSelection.has(location.id)}
@@ -3880,6 +3940,7 @@ function WarehouseSelect({
 
 /** Ein Lagerort mit Bearbeiten, Löschen (archivieren) und Reaktivieren. */
 function InventoryLocationRow({
+  area,
   canManage,
   labelSelected,
   location,
@@ -3889,6 +3950,7 @@ function InventoryLocationRow({
   tenantId,
   warehouses,
 }: {
+  area: LocationAreaPosition | null;
   canManage: boolean;
   labelSelected: boolean;
   location: InventoryLocation;
@@ -4014,8 +4076,21 @@ function InventoryLocationRow({
     );
   }
 
+  const rowClass = [
+    location.active ? "" : "is-inactive",
+    area ? `is-area is-area-${area.position}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <li className={location.active ? undefined : "is-inactive"}>
+    <li
+      className={rowClass || undefined}
+      title={
+        area
+          ? `Teil des Bereichs ${area.label} (${area.size} Lagerplätze)`
+          : undefined
+      }
+    >
       {location.active ? (
         <label className="inventory__check">
           <input
@@ -4033,6 +4108,11 @@ function InventoryLocationRow({
       <MapPin aria-hidden="true" className="inventory__place-icon" size={16} />
       <div className="inventory__place-name">
         <strong>{location.name}</strong>
+        {area?.position === "first" ? (
+          <span className="inventory__place-area">
+            Bereich · {area.size} Plätze
+          </span>
+        ) : null}
         {location.note ? <small>{location.note}</small> : null}
         {occupants.length > 0 ? (
           <small className="inventory__place-occupants">

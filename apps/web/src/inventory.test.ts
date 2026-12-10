@@ -7,6 +7,7 @@ import {
   parseMutationReceipt,
   parseLocationCodes,
   parseSourceReservationRules,
+  locationAreaPositions,
 } from "./inventory";
 
 const tenantId = "00000000-0000-4000-8000-000000000001";
@@ -356,5 +357,39 @@ describe("Bestand auf mehreren Lagerplätzen", () => {
       label: "GL01.01.01–04",
       area: true,
     });
+  });
+});
+
+describe("locationAreaPositions", () => {
+  const occupant = (label: string, area: boolean) => ({
+    area,
+    itemName: "Monitor",
+    label,
+    quantity: "8 stk",
+  });
+  it("verbindet aufeinanderfolgende Plätze desselben Bereichs", () => {
+    const occupants = new Map([
+      ["a", [occupant("G01.01.01–04", true)]],
+      ["b", [occupant("G01.01.01–04", true)]],
+      ["c", [occupant("G01.01.01–04", true)]],
+      ["d", [occupant("G01.02.01–04", true)]],
+      ["e", [occupant("G01.02.01–04", true)]],
+      ["f", [occupant("G01.03.01", false)]],
+    ]);
+    const result = locationAreaPositions(
+      ["a", "b", "c", "d", "e", "f", "g"],
+      occupants,
+    );
+    expect(result.get("a")).toEqual({
+      label: "G01.01.01–04",
+      position: "first",
+      size: 3,
+    });
+    expect(result.get("b")?.position).toBe("middle");
+    expect(result.get("c")?.position).toBe("last");
+    expect(result.get("d")?.position).toBe("first");
+    expect(result.get("e")?.position).toBe("last");
+    expect(result.has("f")).toBe(false);
+    expect(result.has("g")).toBe(false);
   });
 });
