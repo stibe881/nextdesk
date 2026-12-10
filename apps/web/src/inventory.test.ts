@@ -9,6 +9,7 @@ import {
   parseSourceReservationRules,
   locationAreaPositions,
   locationListSegments,
+  matchLocationByText,
   areaSummaryTitle,
   nextBoxCodes,
   relocationEntries,
@@ -536,5 +537,22 @@ describe("locationListSegments", () => {
       ]),
     ).toBe("G01.01.01–04 – Lenovo Monitor – 8 Stk");
     expect(areaSummaryTitle("G01.01.01–04", [])).toBe("G01.01.01–04");
+  });
+});
+
+describe("matchLocationByText", () => {
+  const locations = [
+    { id: "1", name: "G10.04.03" },
+    { id: "2", name: "G10.04.04" },
+    { id: "3", name: "WSICT.01" },
+  ];
+  it("wählt bei genauer Eingabe, auch ohne Gross-/Kleinschreibung", () => {
+    expect(matchLocationByText(locations, "g10.04.04", false)?.id).toBe("2");
+    expect(matchLocationByText(locations, "G10.04", false)).toBeNull();
+  });
+  it("nimmt beim Verlassen einen eindeutigen Teil", () => {
+    expect(matchLocationByText(locations, "wsict", true)?.id).toBe("3");
+    expect(matchLocationByText(locations, "G10.04", true)).toBeNull();
+    expect(matchLocationByText(locations, "  ", true)).toBeNull();
   });
 });
