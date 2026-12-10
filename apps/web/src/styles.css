@@ -24593,15 +24593,36 @@ button.inventory__metric--link:focus-visible {
 }
 
 /* Lager: Bestand auf mehreren Lagerplätzen bzw. Bereichen (inventory.tsx). */
-.inventory__stock-places {
+.inventory__stock-places > summary {
+  color: var(--primary);
+  cursor: pointer;
+}
+.inventory__stock-places > ul {
   display: grid;
   gap: 2px;
-  margin: 0;
+  margin: 6px 0 0;
   padding: 0;
   list-style: none;
 }
 .inventory__stock-places small {
   color: var(--muted);
+}
+.inventory__stock-place {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  cursor: pointer;
+}
+.inventory__stock-place:hover {
+  text-decoration: underline;
+}
+/* Lagerplatz, zu dem die Artikelliste gesprungen ist. */
+.inventory__places > li.is-revealed {
+  background: var(--primary-soft, var(--surface-subtle));
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 /* Lagerplatz-Codes nicht mitten im Code umbrechen. */
 .inventory__location-cell {

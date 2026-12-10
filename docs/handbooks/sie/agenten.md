@@ -1529,9 +1529,10 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 ### Wie sehe ich, auf welchen Lagerplätzen ein Artikel liegt?
 
 1. Öffnen Sie **Lager → Artikel**.
-2. In der Spalte **Lagerort** stehen alle Lagerplätze mit Bestand, jeweils mit der Menge. Ein Bereich erscheint als ein Eintrag, zum Beispiel «G10.2.1–4».
-3. Oder öffnen Sie **Lager → Lagerorte** und klappen Sie das Lager auf. Bei jedem Lagerplatz steht, welcher Artikel dort liegt und wie viel, bei einem Bereich zusätzlich «Bereich G10.2.1–4».
-4. In der App scannen Sie den QR-Code des Lagerplatzes: Angezeigt werden alle Artikel an diesem Platz, auch wenn der Platz zu einem Bereich gehört.
+2. Liegt der Artikel auf mehreren Plätzen, steht in der Spalte **Lagerort** zum Beispiel «7 Lagerplätze». Klicken Sie darauf, um alle Plätze mit Bestand und Menge aufzuklappen. Ein Bereich erscheint als ein Eintrag, zum Beispiel «G10.2.1–4».
+3. Klicken Sie auf einen Lagerplatz, um direkt zu ihm unter **Lager → Lagerorte** zu springen. Er wird dort kurz hervorgehoben.
+4. Oder öffnen Sie **Lager → Lagerorte** und klappen Sie das Lager auf. Bei jedem Lagerplatz steht, welcher Artikel dort liegt und wie viel, bei einem Bereich zusätzlich «Bereich G10.2.1–4».
+5. In der App scannen Sie den QR-Code des Lagerplatzes: Angezeigt werden alle Artikel an diesem Platz, auch wenn der Platz zu einem Bereich gehört.
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
@@ -4140,9 +4141,10 @@ buchen Sie weiterhin unter **Bewegungen**.
 ![Ausbuchen: Lagerort mit verfügbarer Menge wählen](images/ag-lager-ausbuchen-bereich.jpg)
 
 **Mehrere Lagerplätze:** Liegt ein Artikel auf mehreren Lagerplätzen, listet die
-Spalte **Lagerort** in der Artikelliste alle Plätze mit ihrer Menge auf. Ein
-Bereich (eine Buchung über mehrere Plätze) erscheint als ein Eintrag wie
-«WSICT.01.01–03».
+Spalte **Lagerort** in der Artikelliste die Anzahl Plätze; ein Klick klappt alle
+Plätze mit ihrer Menge auf. Ein Bereich (eine Buchung über mehrere Plätze)
+erscheint als ein Eintrag wie «WSICT.01.01–03». Ein Klick auf einen Platz
+springt direkt zu ihm unter **Lagerorte**.
 
 Mit **Löschen** im Formular entfernen Sie einen Artikel endgültig (auch aus dem
 Shop). Hat er schon Bewegungen oder Reservationen, lässt er sich nicht löschen;
