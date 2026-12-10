@@ -35,7 +35,11 @@ import {
 } from "@/lib/inventory";
 import { areaEndOptions } from "@/lib/inventory-area";
 import { useInventoryItemImages } from "@/lib/inventory-images";
-import { isStoredAt, stockPlacesText } from "@/lib/inventory-stock";
+import {
+  bookingLocationChoices,
+  isStoredAt,
+  stockPlacesText,
+} from "@/lib/inventory-stock";
 import { loadCurrentTenant } from "@/lib/nextdesk-client";
 import { makeThemedStyles, useAppColors } from "@/lib/themed-styles";
 import { useMobileSessionGuard } from "@/lib/use-mobile-session-guard";
@@ -95,6 +99,8 @@ export default function InventoryScreen() {
   const [receiptEndLocationId, setReceiptEndLocationId] = useState<
     string | null
   >(null);
+  // Suche nach dem Lagerort im Buchungsblatt.
+  const [locationQuery, setLocationQuery] = useState("");
   const [receiptRequestId, setReceiptRequestId] = useState("");
   // Separate id: a receipt and an issue of the same sheet are two bookings.
   const [issueRequestId, setIssueRequestId] = useState("");
@@ -180,6 +186,14 @@ export default function InventoryScreen() {
   const locations = overview?.locations ?? [];
   // The area end only counts while it still fits the chosen start place.
   const areaOptions = areaEndOptions(locations, receiptLocationId);
+  const locationChoices = receiptItem
+    ? bookingLocationChoices(
+        locations,
+        receiptItem,
+        locationQuery,
+        receiptLocationId,
+      )
+    : { choices: [], hidden: 0 };
   const areaEnd =
     receiptEndLocationId &&
     areaOptions.some((location) => location.id === receiptEndLocationId)
@@ -206,6 +220,7 @@ export default function InventoryScreen() {
       matching?.id ?? (locations.length === 1 ? locations[0].id : null),
     );
     setReceiptEndLocationId(null);
+    setLocationQuery("");
     setReceiptRequestId(newInventoryRequestId());
     setIssueRequestId(newInventoryRequestId());
     setReceiptItem(item);
@@ -684,91 +699,6 @@ export default function InventoryScreen() {
                     </View>
                   </View>
 
-                  <View style={styles.field}>
-                    <Text style={styles.fieldLabel}>Lagerort</Text>
-                    {locations.length === 0 ? (
-                      <Text style={styles.itemMeta}>
-                        {tn(
-                          "Es ist noch kein Lagerort erfasst. Lege ihn in der Webversion an.",
-                          "Es ist noch kein Lagerort erfasst. Legen Sie ihn in der Webversion an.",
-                        )}
-                      </Text>
-                    ) : (
-                      <View style={styles.locationList}>
-                        {locations.map((location) => {
-                          const selected = location.id === receiptLocationId;
-                          return (
-                            <Pressable
-                              accessibilityRole="radio"
-                              accessibilityState={{ selected }}
-                              key={location.id}
-                              onPress={() => {
-                                setReceiptLocationId(location.id);
-                                setReceiptEndLocationId(null);
-                              }}
-                              style={[
-                                styles.locationChip,
-                                selected && styles.locationChipSelected,
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.locationChipText,
-                                  selected && styles.locationChipTextSelected,
-                                ]}
-                              >
-                                {location.warehouseName
-                                  ? `${location.name} · ${location.warehouseName}`
-                                  : location.name}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                    )}
-                  </View>
-
-                  {canReceive && areaOptions.length > 0 ? (
-                    <View style={styles.field}>
-                      <Text style={styles.fieldLabel}>
-                        Bis Lagerplatz (Bereich, optional)
-                      </Text>
-                      <Text style={styles.itemMeta}>
-                        Mehrere Plätze gelten als ein Lagerplatz: Die Menge wird
-                        einmal gebucht, und alle Plätze sind belegt, bis der
-                        Bestand ausgebucht ist. Nur beim Einbuchen.
-                      </Text>
-                      <View style={styles.locationList}>
-                        {[null, ...areaOptions].map((location) => {
-                          const selected = (location?.id ?? null) === areaEnd;
-                          return (
-                            <Pressable
-                              accessibilityRole="radio"
-                              accessibilityState={{ selected }}
-                              key={location?.id ?? "single"}
-                              onPress={() =>
-                                setReceiptEndLocationId(location?.id ?? null)
-                              }
-                              style={[
-                                styles.locationChip,
-                                selected && styles.locationChipSelected,
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.locationChipText,
-                                  selected && styles.locationChipTextSelected,
-                                ]}
-                              >
-                                {location ? location.name : "Nur dieser Platz"}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                    </View>
-                  ) : null}
-
                   {receiptError ? (
                     <View style={styles.errorCard}>
                       <Ionicons
@@ -847,6 +777,130 @@ export default function InventoryScreen() {
                       Kein verfügbarer Bestand zum Ausbuchen.
                     </Text>
                   ) : null}
+
+                  <View style={styles.field}>
+                    <Text style={styles.fieldLabel}>Lagerort</Text>
+                    {locations.length === 0 ? (
+                      <Text style={styles.itemMeta}>
+                        {tn(
+                          "Es ist noch kein Lagerort erfasst. Lege ihn in der Webversion an.",
+                          "Es ist noch kein Lagerort erfasst. Legen Sie ihn in der Webversion an.",
+                        )}
+                      </Text>
+                    ) : (
+                      <>
+                        <View style={styles.locationSearch}>
+                          <Ionicons
+                            color={colors.subtle}
+                            name="search"
+                            size={17}
+                          />
+                          <TextInput
+                            accessibilityLabel="Lagerort suchen"
+                            autoCapitalize="characters"
+                            autoCorrect={false}
+                            clearButtonMode="while-editing"
+                            onChangeText={setLocationQuery}
+                            placeholder="Lagerort suchen, z. B. G10.04"
+                            placeholderTextColor={colors.subtle}
+                            style={styles.searchInput}
+                            value={locationQuery}
+                          />
+                        </View>
+                        {locationChoices.choices.length === 0 ? (
+                          <Text style={styles.itemMeta}>
+                            {locationQuery.trim()
+                              ? "Kein Lagerort gefunden."
+                              : tn(
+                                  "Tippe einen Teil des Codes, um den Lagerort zu finden.",
+                                  "Tippen Sie einen Teil des Codes, um den Lagerort zu finden.",
+                                )}
+                          </Text>
+                        ) : (
+                          <View style={styles.locationList}>
+                            {locationChoices.choices.map((location) => {
+                              const selected =
+                                location.id === receiptLocationId;
+                              return (
+                                <Pressable
+                                  accessibilityRole="radio"
+                                  accessibilityState={{ selected }}
+                                  key={location.id}
+                                  onPress={() => {
+                                    setReceiptLocationId(location.id);
+                                    setReceiptEndLocationId(null);
+                                  }}
+                                  style={[
+                                    styles.locationChip,
+                                    selected && styles.locationChipSelected,
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.locationChipText,
+                                      selected &&
+                                        styles.locationChipTextSelected,
+                                    ]}
+                                  >
+                                    {location.name}
+                                  </Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        )}
+                        {locationChoices.hidden > 0 ? (
+                          <Text style={styles.itemMeta}>
+                            {tn(
+                              `${locationChoices.hidden} weitere – grenze die Suche ein.`,
+                              `${locationChoices.hidden} weitere – grenzen Sie die Suche ein.`,
+                            )}
+                          </Text>
+                        ) : null}
+                      </>
+                    )}
+                  </View>
+
+                  {canReceive && areaOptions.length > 0 ? (
+                    <View style={styles.field}>
+                      <Text style={styles.fieldLabel}>
+                        Bis Lagerplatz (Bereich, optional)
+                      </Text>
+                      <Text style={styles.itemMeta}>
+                        Mehrere Plätze gelten als ein Lagerplatz: Die Menge wird
+                        einmal gebucht, und alle Plätze sind belegt, bis der
+                        Bestand ausgebucht ist. Nur beim Einbuchen.
+                      </Text>
+                      <View style={styles.locationList}>
+                        {[null, ...areaOptions].map((location) => {
+                          const selected = (location?.id ?? null) === areaEnd;
+                          return (
+                            <Pressable
+                              accessibilityRole="radio"
+                              accessibilityState={{ selected }}
+                              key={location?.id ?? "single"}
+                              onPress={() =>
+                                setReceiptEndLocationId(location?.id ?? null)
+                              }
+                              style={[
+                                styles.locationChip,
+                                selected && styles.locationChipSelected,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.locationChipText,
+                                  selected && styles.locationChipTextSelected,
+                                ]}
+                              >
+                                {location ? location.name : "Nur dieser Platz"}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ) : null}
                 </>
               )}
             </ScrollView>
@@ -894,6 +948,16 @@ const useStyles = makeThemedStyles((c) => ({
   field: { gap: 8 },
   fieldLabel: { color: c.foreground, fontSize: 13, fontWeight: "800" },
   hint: { color: c.muted, fontSize: 12, marginTop: -6 },
+  locationSearch: {
+    alignItems: "center",
+    backgroundColor: c.surface,
+    borderColor: c.border,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 12,
+  },
   locationChip: {
     backgroundColor: c.surface,
     borderColor: c.borderStrong,

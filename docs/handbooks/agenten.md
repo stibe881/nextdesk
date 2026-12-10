@@ -1504,7 +1504,7 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
 1. Öffne **Lager → Artikel**.
 2. Klicke beim Artikel auf **Einbuchen**. In der App tippst du in der Bestandsliste auf den Artikel.
-3. Gib die Menge ein. Tippe im Feld **Lagerort** einen Teil des Codes, zum Beispiel «G10.04», und wähle den Platz aus den Vorschlägen. Bestätige danach.
+3. Gib die Menge ein. Tippe im Feld **Lagerort** einen Teil des Codes, zum Beispiel «G10.04», und wähle den Platz aus den Vorschlägen. Bestätige danach. In der App stehen **Einbuchen** und **Ausbuchen** direkt unter der Menge; ohne Suche zeigt das Feld **Lagerort suchen** die Plätze, an denen der Artikel schon liegt.
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 

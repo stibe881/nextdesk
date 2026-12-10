@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  bookingLocationChoices,
   isStoredAt,
   parseInventoryStock,
   stockPlacesText,
@@ -43,5 +44,40 @@ describe("inventory stock", () => {
     const item = { locationName: "HL.A.01", stock: [] };
     expect(isStoredAt(item, { id: "x", name: "HL.A.01" })).toBe(true);
     expect(stockPlacesText(item)).toBe("HL.A.01");
+  });
+});
+
+describe("bookingLocationChoices", () => {
+  const locations = [
+    { id: "a", name: "G01.01.01", warehouseName: "Lager ICT" },
+    { id: "b", name: "G10.04.03", warehouseName: "Lager ICT" },
+    { id: "c", name: "G10.04.04", warehouseName: "Lager ICT" },
+  ];
+  const item = {
+    stock: parseInventoryStock([
+      {
+        locationId: "A",
+        label: "G01.01.01",
+        physicalQuantity: 2,
+        availableQuantity: 2,
+        locationIds: ["a"],
+      },
+    ]),
+  };
+
+  it("zeigt ohne Suche die Plätze mit Bestand", () => {
+    expect(
+      bookingLocationChoices(locations, item, "", null).choices.map(
+        (location) => location.id,
+      ),
+    ).toEqual(["a"]);
+  });
+
+  it("filtert nach dem Code und stellt den gewählten Platz voran", () => {
+    expect(
+      bookingLocationChoices(locations, item, "g10.04", "a").choices.map(
+        (location) => location.id,
+      ),
+    ).toEqual(["a", "b", "c"]);
   });
 });

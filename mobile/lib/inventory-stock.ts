@@ -71,3 +71,45 @@ export function stockPlacesText(item: StockHolder): string | null {
   }
   return item.locationName;
 }
+
+type ChoiceLocation = {
+  id: string;
+  name: string;
+  warehouseName?: string | null;
+};
+
+/** Höchstens so viele Treffer zeigt die Lagerortsuche auf einmal. */
+export const BOOKING_LOCATION_LIMIT = 30;
+
+/**
+ * Lagerorte zur Auswahl beim Buchen: ohne Suchtext die Plätze, an denen der
+ * Artikel liegt; mit Suchtext die passenden Codes bzw. Lager. Der gewählte
+ * Platz steht immer zuoberst.
+ */
+export function bookingLocationChoices<T extends ChoiceLocation>(
+  locations: readonly T[],
+  item: { stock: readonly MobileInventoryStock[] },
+  query: string,
+  selectedId: string | null,
+): { choices: T[]; hidden: number } {
+  const needle = query.trim().toLowerCase();
+  const stocked = new Set(
+    item.stock.map((entry) => entry.locationId.toLowerCase()),
+  );
+  const matches = needle
+    ? locations.filter(
+        (location) =>
+          location.name.toLowerCase().includes(needle) ||
+          (location.warehouseName ?? "").toLowerCase().includes(needle),
+      )
+    : locations.filter((location) => stocked.has(location.id.toLowerCase()));
+  const selected = locations.find((location) => location.id === selectedId);
+  const ordered = [
+    ...(selected ? [selected] : []),
+    ...matches.filter((location) => location.id !== selectedId),
+  ];
+  return {
+    choices: ordered.slice(0, BOOKING_LOCATION_LIMIT),
+    hidden: Math.max(0, ordered.length - BOOKING_LOCATION_LIMIT),
+  };
+}
