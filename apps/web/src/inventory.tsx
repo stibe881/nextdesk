@@ -4280,11 +4280,6 @@ function InventoryLocationRow({
               {activeBoxes === 1 ? "1 Box" : `${activeBoxes} Boxen`}
             </span>
           ) : null}
-          {area?.position === "first" ? (
-            <span className="inventory__place-area">
-              Bereich · {area.size} Plätze
-            </span>
-          ) : null}
           {location.note ? <small>{location.note}</small> : null}
           {occupants.length > 0 ? (
             <small className="inventory__place-occupants">
