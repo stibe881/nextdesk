@@ -52,7 +52,7 @@ import { CatalogEditor, type EditorRequest, type StockEditor } from "./shop";
 import { shopApi } from "./lib/shop";
 import { supabase } from "./lib/supabase";
 
-import { confirmDialog } from "./app-dialog";
+import { alertDialog, confirmDialog } from "./app-dialog";
 type TrackingMode = "quantity" | "serial";
 type InventorySection =
   | "Übersicht"
@@ -1929,8 +1929,9 @@ export function Inventory({
           : { p_tenant_id: tenantId, p_location_id: id },
       );
       if (error) {
-        setMessageKind("error");
-        setMessage(inventoryPurgeErrorMessage(error.message));
+        // Als Fenster: die Meldung oben auf der Seite ist nach dem Scrollen
+        // nicht sichtbar.
+        await alertDialog(inventoryPurgeErrorMessage(error.message));
         return;
       }
       await load();

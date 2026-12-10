@@ -19,6 +19,8 @@ import {
 type ConfirmRequest = {
   kind: "confirm";
   cancelLabel?: string | undefined;
+  /** Nur eine Schaltfläche (Hinweis statt Rückfrage). */
+  hideCancel?: boolean | undefined;
   confirmLabel?: string | undefined;
   message: string;
   resolve: (value: boolean) => void;
@@ -59,6 +61,7 @@ export function confirmDialog(
   options: {
     cancelLabel?: string;
     confirmLabel?: string;
+    hideCancel?: boolean;
     tone?: DialogTone;
   } = {},
 ): Promise<boolean> {
@@ -66,6 +69,13 @@ export function confirmDialog(
     queue = [...queue, { kind: "confirm", message, resolve, ...options }];
     emit();
   });
+}
+
+/** Hinweis mit nur einer Schaltfläche, z. B. für einen Fehler. */
+export function alertDialog(message: string): Promise<void> {
+  return confirmDialog(message, { confirmLabel: "OK", hideCancel: true }).then(
+    () => undefined,
+  );
 }
 
 /** Liefert den Text oder null bei «Abbrechen». */
@@ -243,16 +253,18 @@ function DialogView({ request }: { request: DialogRequest }) {
           )
         ) : null}
         <div className="app-dialog__actions">
-          <button
-            className="secondary-button"
-            onClick={cancel}
-            ref={cancelRef}
-            type="button"
-          >
-            {request.kind === "confirm"
-              ? (request.cancelLabel ?? "Abbrechen")
-              : "Abbrechen"}
-          </button>
+          {request.kind === "confirm" && request.hideCancel ? null : (
+            <button
+              className="secondary-button"
+              onClick={cancel}
+              ref={cancelRef}
+              type="button"
+            >
+              {request.kind === "confirm"
+                ? (request.cancelLabel ?? "Abbrechen")
+                : "Abbrechen"}
+            </button>
+          )}
           <button
             className={`app-dialog__confirm${tone === "danger" ? " app-dialog__confirm--danger" : ""}`}
             disabled={needsValue && !text}
