@@ -26,6 +26,7 @@ import {
   type SupplierOrderAction,
   type SupplierOrderEntry,
   sortSupplierOrders,
+  summarizeOpenSupplierOrders,
 } from "./backorders.ts";
 import {
   AutomationError,
@@ -5601,6 +5602,7 @@ async function listBackorders(
 }
 
 const MAX_SUPPLIER_ORDERS = 200;
+const MAX_OPEN_SUPPLIER_ORDERS = 5_000;
 
 async function handleSupplierOrderAction(
   request: Request,
@@ -5629,7 +5631,63 @@ async function handleSupplierOrderAction(
     if (result.error) databaseFailure(result.error);
     return json(request, { data: { id: requiredUuid(result.data?.id) } });
   }
-  if (action.type === "deleteSupplierOrder") {
+  if (action.type === "summarizeSupplierOrders") {
+    const rows = await serviceRows(
+      admin
+        .from("inventory_supplier_orders")
+        .select("item_id,quantity,ordered_on,expected_on")
+        .eq("tenant_id", action.tenantId)
+        .is("received_at", null)
+        .limit(MAX_OPEN_SUPPLIER_ORDERS),
+    );
+    const records = rows.filter(isRecord);
+    const itemIds = [
+      ...new Set(
+        records.flatMap((row) =>
+          isUuid(row.item_id) ? [row.item_id.toLowerCase()] : [],
+        ),
+      ),
+    ];
+    const visible =
+      itemIds.length === 0
+        ? []
+        : await serviceRows(
+            applyDepartmentScope(
+              admin
+                .from("inventory_items")
+                .select("id")
+                .eq("tenant_id", action.tenantId)
+                .in("id", itemIds),
+              scope,
+            ),
+          );
+    const visibleIds = new Set(
+      visible.flatMap((row) =>
+        isRecord(row) && isUuid(row.id) ? [row.id.toLowerCase()] : [],
+      ),
+    );
+    const summaries = summarizeOpenSupplierOrders(
+      records.flatMap((row) =>
+        isUuid(row.item_id) &&
+        visibleIds.has(row.item_id.toLowerCase()) &&
+        typeof row.ordered_on === "string"
+          ? [
+              {
+                itemId: row.item_id.toLowerCase(),
+                quantity: Number(row.quantity) || 0,
+                orderedOn: row.ordered_on,
+                expectedOn: optionalString(row.expected_on),
+              },
+            ]
+          : [],
+      ),
+    );
+    return json(request, { data: { items: summaries } });
+  }
+  if (
+    action.type === "deleteSupplierOrder" ||
+    action.type === "markSupplierOrderReceived"
+  ) {
     const found = await admin
       .from("inventory_supplier_orders")
       .select("id,item_id")
@@ -5650,6 +5708,19 @@ async function handleSupplierOrderAction(
       found.data.item_id.toLowerCase(),
       scope,
     );
+    if (action.type === "markSupplierOrderReceived") {
+      const updated = await admin
+        .from("inventory_supplier_orders")
+        .update(
+          action.received
+            ? { received_at: new Date().toISOString(), received_by: actorId }
+            : { received_at: null, received_by: null },
+        )
+        .eq("tenant_id", action.tenantId)
+        .eq("id", action.orderId);
+      if (updated.error) databaseFailure(updated.error);
+      return json(request, { data: { received: action.received } });
+    }
     const removed = await admin
       .from("inventory_supplier_orders")
       .delete()
@@ -5664,7 +5735,7 @@ async function handleSupplierOrderAction(
       admin
         .from("inventory_supplier_orders")
         .select(
-          "id,quantity,ordered_on,supplier,reference,expected_on,note,ordered_by",
+          "id,quantity,ordered_on,supplier,reference,expected_on,note,ordered_by,received_at",
         )
         .eq("tenant_id", action.tenantId)
         .eq("item_id", action.itemId)
@@ -5674,7 +5745,9 @@ async function handleSupplierOrderAction(
     serviceRows(
       admin
         .from("shop_backorders")
-        .select("id,quantity,ordered_at,supplier,expected_on,note,ordered_by")
+        .select(
+          "id,quantity,status,ordered_at,received_at,supplier,expected_on,note,ordered_by",
+        )
         .eq("tenant_id", action.tenantId)
         .eq("inventory_item_id", action.itemId)
         .in("status", ["ordered", "received"])
@@ -5737,6 +5810,7 @@ async function handleSupplierOrderAction(
       expectedOn: optionalString(row.expected_on),
       note: optionalString(row.note),
       orderedByName: personName(row.ordered_by),
+      receivedAt: optionalString(row.received_at),
       deletable: true,
     });
   }
@@ -5752,6 +5826,10 @@ async function handleSupplierOrderAction(
       expectedOn: optionalString(row.expected_on),
       note: optionalString(row.note),
       orderedByName: personName(row.ordered_by),
+      receivedAt:
+        row.status === "received"
+          ? (optionalString(row.received_at) ?? row.ordered_at)
+          : null,
       deletable: false,
     });
   }
@@ -5814,10 +5892,15 @@ const securedHandler = withSupabase(
       if (
         parsed.type === "listSupplierOrders" ||
         parsed.type === "recordSupplierOrder" ||
-        parsed.type === "deleteSupplierOrder"
+        parsed.type === "deleteSupplierOrder" ||
+        parsed.type === "markSupplierOrderReceived" ||
+        parsed.type === "summarizeSupplierOrders"
       ) {
         // Bestellungen erfassen und löschen ist Aufgabe der Lagerverwaltung.
-        if (parsed.type !== "listSupplierOrders") {
+        if (
+          parsed.type !== "listSupplierOrders" &&
+          parsed.type !== "summarizeSupplierOrders"
+        ) {
           await requirePermission(
             context.supabase,
             parsed.tenantId,

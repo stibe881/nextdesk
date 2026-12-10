@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  parseOpenSupplierOrders,
   parseSupplierOrders,
   parseSupplierUrl,
 } from "./inventory-supplier-orders";
@@ -38,6 +39,7 @@ describe("parseSupplierOrders", () => {
         expectedOn: null,
         note: null,
         orderedByName: "Max Muster",
+        receivedAt: null,
         deletable: true,
       },
     ]);
@@ -57,5 +59,30 @@ describe("parseSupplierUrl", () => {
       parseSupplierUrl({ data: { supplierUrl: "javascript:alert(1)" } }),
     ).toBeNull();
     expect(parseSupplierUrl({ data: {} })).toBeNull();
+  });
+});
+
+describe("parseOpenSupplierOrders", () => {
+  it("liest offene Bestellungen je Artikel", () => {
+    const result = parseOpenSupplierOrders({
+      data: {
+        items: [
+          {
+            itemId: "a",
+            quantity: 8,
+            expectedOn: "2026-12-12",
+            lastOrderedOn: "2026-12-05",
+          },
+          {
+            itemId: "b",
+            quantity: 0,
+            expectedOn: null,
+            lastOrderedOn: "2026-12-01",
+          },
+        ],
+      },
+    });
+    expect([...result.keys()]).toEqual(["a"]);
+    expect(result.get("a")?.quantity).toBe(8);
   });
 });

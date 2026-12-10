@@ -1552,7 +1552,8 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 2. Klicken Sie beim Artikel auf **Bestellungen**.
 3. Die Liste zeigt jede Bestellung mit Datum, Menge, Lieferant und der Person, die bestellt hat, die neueste zuoberst. Auch Shop-Bedarfe, die unter **Beschaffung** als bestellt markiert wurden, stehen dort.
 4. Als Lagerverwaltung erfassen Sie unter **Bestellung erfassen** eine neue Bestellung: Menge und **Bestellt am** sind Pflicht, Lieferant, Liefertermin und Notiz sind freiwillig. Klicken Sie auf **Bestellung speichern**. Ist im Shop-Katalog ein Link zum Lieferanten hinterlegt, öffnet **Beim Lieferanten ansehen** unter der Artikelnummer die Seite in einem neuen Tab.
-5. Eine falsch erfasste Bestellung löschen Sie mit dem Papierkorb.
+5. Trifft die Ware ein, klicken Sie bei der Bestellung auf **Geliefert**. Bis dahin zählt sie als offen: Die Spalte **Bestellt** in der Artikelliste zeigt die offene Menge und den Liefertermin; ein Klick darauf öffnet die Bestellungen.
+6. Eine falsch erfasste Bestellung löschen Sie mit dem Papierkorb.
 
 ### Wie markiere ich einen Artikel, den wir nicht mehr bestellen?
 

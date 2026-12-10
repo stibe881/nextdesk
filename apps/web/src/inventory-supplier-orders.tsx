@@ -17,8 +17,68 @@ export type SupplierOrder = {
   expectedOn: string | null;
   note: string | null;
   orderedByName: string | null;
+  /** Zeitpunkt «geliefert»; null, solange die Bestellung offen ist. */
+  receivedAt: string | null;
   deletable: boolean;
 };
+
+/** Offene Bestellungen eines Artikels (Spalte «Bestellt»). */
+export type OpenSupplierOrder = {
+  quantity: number;
+  expectedOn: string | null;
+  lastOrderedOn: string;
+};
+
+/** Antwort von summarizeSupplierOrders → Artikel-ID → offene Bestellungen. */
+export function parseOpenSupplierOrders(
+  value: unknown,
+): Map<string, OpenSupplierOrder> {
+  const result = new Map<string, OpenSupplierOrder>();
+  const data =
+    typeof value === "object" && value !== null && "data" in value
+      ? (value as { data: unknown }).data
+      : value;
+  const items =
+    typeof data === "object" && data !== null
+      ? (data as { items?: unknown }).items
+      : null;
+  if (!Array.isArray(items)) return result;
+  for (const entry of items) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const row = entry as Record<string, unknown>;
+    if (
+      typeof row.itemId !== "string" ||
+      typeof row.quantity !== "number" ||
+      row.quantity <= 0 ||
+      typeof row.lastOrderedOn !== "string"
+    ) {
+      continue;
+    }
+    result.set(row.itemId, {
+      quantity: row.quantity,
+      expectedOn: text(row.expectedOn),
+      lastOrderedOn: row.lastOrderedOn,
+    });
+  }
+  return result;
+}
+
+/** Lädt die offenen Bestellungen; bei einem Fehler bleibt die Spalte leer. */
+export async function fetchOpenSupplierOrders(
+  tenantId: string,
+): Promise<Map<string, OpenSupplierOrder>> {
+  if (!supabase) return new Map();
+  try {
+    const { data, error } = await supabase.functions.invoke<unknown>(
+      "inventory",
+      { body: { type: "summarizeSupplierOrders", tenantId } },
+    );
+    if (error) return new Map();
+    return parseOpenSupplierOrders(data);
+  } catch {
+    return new Map();
+  }
+}
 
 function text(value: unknown): string | null {
   return typeof value === "string" ? value : null;
@@ -54,6 +114,7 @@ export function parseSupplierOrders(value: unknown): SupplierOrder[] | null {
         expectedOn: text(row.expectedOn),
         note: text(row.note),
         orderedByName: text(row.orderedByName),
+        receivedAt: text(row.receivedAt),
         deletable: row.deletable === true,
       },
     ];
@@ -89,10 +150,13 @@ function amount(value: number, unit: string): string {
 export function InventorySupplierOrdersDialog({
   canManage,
   item,
+  onChanged,
   onClose,
   tenantId,
 }: {
   canManage: boolean;
+  /** Nach dem Speichern, Löschen oder «Geliefert». */
+  onChanged?: () => void;
   item: {
     id: string;
     name: string;
@@ -182,6 +246,7 @@ export function InventorySupplierOrdersDialog({
       setExpectedOn("");
       setNote("");
       await load();
+      onChanged?.();
     } catch (saveError) {
       setError(
         await functionErrorMessage(
@@ -213,11 +278,43 @@ export function InventorySupplierOrdersDialog({
       );
       if (invokeError) throw invokeError;
       await load();
+      onChanged?.();
     } catch (deleteError) {
       setError(
         await functionErrorMessage(
           deleteError,
           "Die Bestellung konnte nicht gelöscht werden.",
+        ),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleReceived = async (order: SupplierOrder) => {
+    if (!supabase || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const { error: invokeError } = await supabase.functions.invoke<unknown>(
+        "inventory",
+        {
+          body: {
+            type: "markSupplierOrderReceived",
+            tenantId,
+            orderId: order.id,
+            received: !order.receivedAt,
+          },
+        },
+      );
+      if (invokeError) throw invokeError;
+      await load();
+      onChanged?.();
+    } catch (toggleError) {
+      setError(
+        await functionErrorMessage(
+          toggleError,
+          "Die Bestellung konnte nicht aktualisiert werden.",
         ),
       );
     } finally {
@@ -284,7 +381,10 @@ export function InventorySupplierOrdersDialog({
         {orders && orders.length > 0 ? (
           <ul className="inventory-supplier-orders__list">
             {orders.map((order) => (
-              <li key={`${order.source}-${order.id}`}>
+              <li
+                className={order.receivedAt ? "is-received" : undefined}
+                key={`${order.source}-${order.id}`}
+              >
                 <span className="inventory-supplier-orders__quantity">
                   {amount(order.quantity, item.unit)}
                 </span>
@@ -294,7 +394,11 @@ export function InventorySupplierOrdersDialog({
                     Bestellt am {formatDate(order.orderedOn)} von{" "}
                     {order.orderedByName ?? "unbekannt"}
                   </span>
-                  {order.expectedOn ? (
+                  {order.receivedAt ? (
+                    <span className="inventory-supplier-orders__received">
+                      Geliefert am {formatDate(order.receivedAt.slice(0, 10))}
+                    </span>
+                  ) : order.expectedOn ? (
                     <span className="inventory-supplier-orders__expected">
                       Liefertermin {formatDate(order.expectedOn)}
                     </span>
@@ -313,6 +417,21 @@ export function InventorySupplierOrdersDialog({
                     </small>
                   ) : null}
                 </div>
+                {canManage && order.source === "manual" ? (
+                  <button
+                    className="secondary-button"
+                    disabled={saving}
+                    onClick={() => void toggleReceived(order)}
+                    title={
+                      order.receivedAt
+                        ? "Wieder als offen führen"
+                        : "Ware ist eingetroffen"
+                    }
+                    type="button"
+                  >
+                    {order.receivedAt ? "Wieder offen" : "Geliefert"}
+                  </button>
+                ) : null}
                 {canManage && order.deletable ? (
                   <button
                     aria-label="Bestellung löschen"

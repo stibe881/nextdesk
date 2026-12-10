@@ -7,6 +7,7 @@ import {
   parseSupplierOrderAction,
   planBackorderAllocation,
   sortSupplierOrders,
+  summarizeOpenSupplierOrders,
 } from "./backorders.ts";
 
 const TENANT_ID = "00000000-0000-4000-8000-000000000001";
@@ -307,6 +308,7 @@ Deno.test("supplier orders: newest first", () => {
     expectedOn: null,
     note: null,
     orderedByName: null,
+    receivedAt: null,
     deletable: true,
   });
   assertEquals(
@@ -315,4 +317,24 @@ Deno.test("supplier orders: newest first", () => {
     ),
     ["b", "a"],
   );
+});
+
+Deno.test("open supplier orders: summed per item, earliest delivery", () => {
+  assertEquals(
+    summarizeOpenSupplierOrders([
+      { itemId: "a", quantity: 5, orderedOn: "2026-12-01", expectedOn: "2026-12-20" },
+      { itemId: "a", quantity: 3, orderedOn: "2026-12-05", expectedOn: "2026-12-12" },
+      { itemId: "b", quantity: 1, orderedOn: "2026-12-02", expectedOn: null },
+    ]),
+    [
+      { itemId: "a", quantity: 8, expectedOn: "2026-12-12", lastOrderedOn: "2026-12-05" },
+      { itemId: "b", quantity: 1, expectedOn: null, lastOrderedOn: "2026-12-02" },
+    ],
+  );
+});
+
+Deno.test("supplier order: mark received needs a boolean", () => {
+  const base = { type: "markSupplierOrderReceived", tenantId: TENANT_ID, orderId: ITEM_A };
+  assertEquals(parseSupplierOrderAction({ ...base, received: true })?.type, "markSupplierOrderReceived");
+  assertEquals(parseSupplierOrderAction({ ...base, received: "ja" }), null);
 });

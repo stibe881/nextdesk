@@ -24753,3 +24753,39 @@ button.inventory__metric--link:focus-visible {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Bestellung als geliefert markiert: zurückgenommen dargestellt. */
+.inventory-supplier-orders__list > li.is-received {
+  border-left-color: var(--border);
+  background: var(--surface);
+  opacity: 0.75;
+}
+.inventory-supplier-orders__list
+  > li.is-received
+  .inventory-supplier-orders__quantity {
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+.inventory-supplier-orders__received {
+  color: var(--success, var(--muted));
+  font-weight: 600;
+}
+
+/* Spalte «Bestellt» in der Artikelliste. */
+.inventory__ordered {
+  display: inline-grid;
+  justify-items: end;
+  gap: 1px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+.inventory__ordered small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}

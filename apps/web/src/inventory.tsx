@@ -1,5 +1,9 @@
 import { tn } from "./lib/formality";
-import { InventorySupplierOrdersDialog } from "./inventory-supplier-orders";
+import {
+  fetchOpenSupplierOrders,
+  InventorySupplierOrdersDialog,
+  type OpenSupplierOrder,
+} from "./inventory-supplier-orders";
 import {
   createContext,
   Fragment,
@@ -52,7 +56,7 @@ import { InventoryAutomation } from "./inventory-automation";
 import { InventoryProcurement } from "./inventory-procurement";
 import { functionErrorMessage } from "./lib/function-error";
 import { CatalogEditor, type EditorRequest, type StockEditor } from "./shop";
-import { shopApi } from "./lib/shop";
+import { formatDate, shopApi } from "./lib/shop";
 import { supabase } from "./lib/supabase";
 
 import { alertDialog, confirmDialog } from "./app-dialog";
@@ -2843,6 +2847,16 @@ function InventoryItems({
   const [ordersItem, setOrdersItem] = useState<InventoryItemSummary | null>(
     null,
   );
+  // Offene Bestellungen beim Lieferanten je Artikel (Spalte «Bestellt»).
+  const [openOrders, setOpenOrders] = useState<
+    ReadonlyMap<string, OpenSupplierOrder>
+  >(() => new Map());
+  const loadOpenOrders = useCallback(async () => {
+    setOpenOrders(await fetchOpenSupplierOrders(tenantId));
+  }, [tenantId]);
+  useEffect(() => {
+    void loadOpenOrders();
+  }, [loadOpenOrders]);
   const [offering, setOffering] = useState<string | null>(null);
   // Artikelformular (gleiche Felder wie im Shop) für Erfassen und Bearbeiten.
   const [editorRequest, setEditorRequest] = useState<EditorRequest | null>(
@@ -3085,6 +3099,7 @@ function InventoryItems({
                 <th className="inventory__num">Physisch</th>
                 <th className="inventory__num">Reserviert</th>
                 <th className="inventory__num">Verfügbar</th>
+                <th className="inventory__num">Bestellt</th>
                 <th className="inventory__num">Mindest&shy;bestand</th>
                 {shop ? <th>Shop</th> : null}
               </tr>
@@ -3287,6 +3302,30 @@ function InventoryItems({
                     </span>
                   </td>
                   <td className="inventory__num">
+                    {openOrders.get(item.id) ? (
+                      <button
+                        className="inventory__ordered"
+                        onClick={() => setOrdersItem(item)}
+                        title="Offene Bestellungen beim Lieferanten anzeigen"
+                        type="button"
+                      >
+                        <strong>
+                          {quantity(
+                            openOrders.get(item.id)!.quantity,
+                            item.unit,
+                          )}
+                        </strong>
+                        <small>
+                          {openOrders.get(item.id)!.expectedOn
+                            ? `Liefertermin ${formatDate(openOrders.get(item.id)!.expectedOn)}`
+                            : `bestellt ${formatDate(openOrders.get(item.id)!.lastOrderedOn)}`}
+                        </small>
+                      </button>
+                    ) : (
+                      <span className="inventory__muted">–</span>
+                    )}
+                  </td>
+                  <td className="inventory__num">
                     {item.loanItem ? (
                       <span className="inventory__muted">–</span>
                     ) : (
@@ -3344,6 +3383,7 @@ function InventoryItems({
         <InventorySupplierOrdersDialog
           canManage={canManage}
           item={ordersItem}
+          onChanged={() => void loadOpenOrders()}
           onClose={() => setOrdersItem(null)}
           tenantId={tenantId}
         />
