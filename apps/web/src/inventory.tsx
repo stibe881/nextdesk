@@ -1899,7 +1899,9 @@ export function Inventory({
               ))}
           </nav>
 
-          {loading ? (
+          {/* Nach einer Änderung bleibt die Ansicht stehen (offene Lager,
+              Scrollposition); «wird geladen» nur beim ersten Laden. */}
+          {loading && !workspace ? (
             <p className="inventory__state">Lager wird geladen …</p>
           ) : null}
           {message ? (
@@ -1918,7 +1920,7 @@ export function Inventory({
             </div>
           ) : null}
 
-          {!loading && workspace ? (
+          {workspace ? (
             <div className="inventory__content" role="tabpanel">
               {activeSection === "Übersicht" ? (
                 <InventoryOverview
