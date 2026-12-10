@@ -649,7 +649,7 @@ async function saveReview(
   const scope = await loadScope(admin, action.tenantId, actorId);
   const { data: ticket, error } = await admin
     .from("tickets")
-    .select("id, department_id, assigned_agent_id")
+    .select("id, ticket_number, subject, department_id, assigned_agent_id")
     .is("deleted_at", null)
     .eq("tenant_id", action.tenantId)
     .eq("id", action.ticketId)
@@ -683,6 +683,30 @@ async function saveReview(
       { onConflict: "ticket_id" },
     );
   if (saveError) throw dbFailure();
+  // The agent hears about the review when it asks for attention: a rating
+  // below 4 or a written comment. A failed notification keeps the review.
+  const agentId = ticket.assigned_agent_id;
+  if (
+    typeof agentId === "string" &&
+    agentId !== actorId &&
+    (action.rating < 4 || action.comment !== null)
+  ) {
+    await admin.from("ticket_notifications").insert({
+      tenant_id: action.tenantId,
+      user_id: agentId,
+      ticket_id: action.ticketId,
+      kind: "ticket.quality_review",
+      payload: {
+        ticketNumber: ticket.ticket_number,
+        subject: String(ticket.subject ?? "").slice(0, 200),
+        rating: action.rating,
+        solutionCorrect: action.solutionCorrect,
+        toneAppropriate: action.toneAppropriate,
+        documentationOk: action.documentationOk,
+        comment: action.comment,
+      },
+    });
+  }
   return json(request, { data: { saved: true } }, 201);
 }
 

@@ -2,7 +2,7 @@
 title: Handbuch für Agenten
 description: Tickets annehmen, bearbeiten und lösen – Übersicht, Arbeitsplatz, Personensuche, Ticketliste, Ticketdetail, Phishing-/Junk-Fälle, Störungen, Wissensdatenbank und Stellvertretung.
 audienceLabel: Agenten
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # Handbuch für Agenten
@@ -629,6 +629,24 @@ Mehr dazu unter «Weitere Aktionen im Ticket».
 4. Spätestens beim Lösen oder Schliessen ist die Ursache Pflicht (auch bei der Sammelaktion). In der App erscheint die Frage direkt; wähle den Hauptgrund und tippe auf **Speichern und «Gelöst»**.
 
 Mehr dazu unter «An Drittanbieter übergeben».
+
+### Wie bewerte ich eine Stichprobe in der Qualitätsprüfung?
+
+1. Öffne **Teamführung → Qualitätsprüfung**. nextDesk zeigt bis zu fünf zufällig gewählte, gelöste Tickets der letzten 30 Tage, die noch nicht bewertet sind.
+2. Lies Anliegen und **Letzte Antwort an die anfragende Person**.
+3. Wähle unter **Bewertung** eine Note von 1 (ungenügend) bis 5 (hervorragend) und setze die Häkchen bei **Lösung korrekt**, **Ton passend** und **Dokumentation vollständig**.
+4. Schreibe bei Bedarf ein **Feedback (optional)**.
+5. Klicke auf **Bewertung speichern**. Mit **Neue Stichprobe** lädst du andere Tickets.
+
+Liegt die Bewertung unter 4 oder enthält sie ein Feedback, erhält der Agent, der das Ticket gelöst hat, eine Mitteilung. Mehr dazu unter «Teamführung: Qualitätsprüfung».
+
+### Wie sehe ich die Rückmeldung zu einer Qualitätsprüfung?
+
+1. Öffne die Mitteilungen über die **Glocke** oben (im Web und in der App).
+2. Die Mitteilung **Qualitätsprüfung** nennt das Ticket, die Note und das Feedback deiner Teamleitung.
+3. Klicke darauf, um das Ticket zu öffnen.
+
+Mehr dazu unter «Teamführung: Qualitätsprüfung».
 
 ### Wie trage ich fehlende Ursachen von SLA-Verletzungen nach?
 
@@ -4708,6 +4726,26 @@ die Netzwerkdaten der betroffenen Adresse.
 wie «Welche IP hat der Drucker im 2. OG?», «Wie viele Adressen sind in VLAN
 20 frei?» oder «Reserviere die nächste freie IP im Server-Netz» stellen. Es
 gelten dieselben Rechte und Abteilungsgrenzen wie in der Weboberfläche.
+
+## Teamführung: Qualitätsprüfung
+
+Leitungen von Abteilungen (Recht für Teamführung) bewerten unter
+**Teamführung → Qualitätsprüfung** Stichproben gelöster Tickets ihrer
+Abteilungen. Die Stichprobe umfasst bis zu fünf zufällig gewählte Tickets der
+letzten 30 Tage, die noch nicht bewertet wurden. Pro Ticket gibt es eine Note
+von 1 bis 5, drei Häkchen (**Lösung korrekt**, **Ton passend**,
+**Dokumentation vollständig**) und ein optionales Feedback.
+
+- **Wer sieht die Bewertung?** Die Leitungen der Abteilung: unter
+  **Coaching** (die letzten 20 Bewertungen pro Agent) und im
+  **Monatsbericht** (Durchschnitt pro Agent).
+- **Was erfährt der Agent?** Liegt die Note unter 4 oder gibt es ein
+  Feedback, erhält der Agent, der das Ticket gelöst hat, die Mitteilung
+  **Qualitätsprüfung** mit Note und Feedback, je nach Einstellung auch als
+  Push (Kategorie wie Erwähnungen) oder E-Mail. Der Push nennt nur die Note,
+  das Feedback steht in den Mitteilungen. Bewertungen ab 4 ohne Feedback
+  bleiben ohne Mitteilung.
+- Wird ein Ticket erneut bewertet, ersetzt die neue Bewertung die alte.
 
 ## Benachrichtigungen und Erreichbarkeit
 

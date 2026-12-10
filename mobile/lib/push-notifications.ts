@@ -42,6 +42,7 @@ export type PushContentLevel = "minimal" | "subject";
 export function pushNotificationKindLabel(kind: string): string | null {
   if (kind === "ticket.follow_up_due") return "Erinnerung fällig";
   if (kind === "ticket.kudos") return "Lob von Kund:innen";
+  if (kind === "ticket.quality_review") return "Qualitätsprüfung";
   return null;
 }
 

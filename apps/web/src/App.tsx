@@ -1517,6 +1517,18 @@ function baseNotificationPresentation(
         title: "Lob von Kund:innen",
       };
     }
+    case "ticket.quality_review": {
+      const rating = notificationPayloadNumber(notification, "rating");
+      const comment = notificationPayloadText(notification, "comment", 400);
+      return {
+        description: tn(
+          `Deine Teamleitung hat ${ticketLabel} ${rating ? `mit ${rating}/5 ` : ""}bewertet${comment ? `: «${comment}»` : "."}`,
+          `Ihre Teamleitung hat ${ticketLabel} ${rating ? `mit ${rating}/5 ` : ""}bewertet${comment ? `: «${comment}»` : "."}`,
+        ),
+        Icon: BadgeCheck,
+        title: "Qualitätsprüfung",
+      };
+    }
     case "ticket.vendor_reminder": {
       const vendor =
         notificationPayloadText(notification, "vendorName", 160) ??
