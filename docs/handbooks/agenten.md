@@ -1651,8 +1651,8 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
 ### Wie lösche ich einen Lagerort oder aktiviere ihn wieder?
 
-1. Buche vorhandenen Bestand zuerst an einen anderen Ort um.
-2. Klicke unter **Lagerorte** auf den Papierkorb (**Löschen**). Bisherige Buchungen bleiben erhalten.
+1. Klicke unter **Lagerorte** auf den Papierkorb (**Löschen**). Bisherige Buchungen bleiben erhalten; Boxen auf dem Lagerplatz werden mit gelöscht.
+2. Liegt noch Bestand auf dem Lagerplatz oder seinen Boxen, fragt nextDesk, wohin er umgebucht wird. Wähle pro Artikel einen Lagerplatz; mit **Weiterer Lagerplatz** verteilst du die Menge auf mehrere Plätze. Die Summe muss der ganzen Menge entsprechen. **Umbuchen und löschen** bucht um und löscht den Lagerplatz.
 3. Gelöschte Lagerorte erscheinen blass; **Wieder aktivieren** holt sie zurück.
 4. Neben **Wieder aktivieren** löscht der rote Papierkorb (**Endgültig löschen**) einen archivierten Lagerort dauerhaft, auch aus dem Archiv. Das geht nur, wenn der Lagerort nie Buchungen, Inventuren oder Reservationen hatte; sonst bleibt er im Archiv.
 

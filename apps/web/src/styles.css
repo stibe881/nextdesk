@@ -22244,6 +22244,43 @@ button.predefined-report__drill:hover:not(:disabled) strong {
   gap: 8px;
   justify-content: flex-end;
 }
+.inventory-relocation {
+  display: grid;
+  gap: 12px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.inventory-relocation__item {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.inventory-relocation__item legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding: 0 4px;
+}
+.inventory-relocation__item legend small {
+  color: var(--ink-muted);
+}
+.inventory-relocation__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.inventory-relocation__unit {
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+}
+.inventory-relocation__item > .text-button {
+  justify-self: start;
+}
 .inventory-booking .ticket-detail-message {
   margin: 0;
 }
