@@ -19,8 +19,13 @@ import {
   type BackorderItem,
   groupBackorders,
   isBackorderActionType,
+  isSupplierOrderActionType,
   type LocationStock,
   parseBackorderAction,
+  parseSupplierOrderAction,
+  type SupplierOrderAction,
+  type SupplierOrderEntry,
+  sortSupplierOrders,
 } from "./backorders.ts";
 import {
   AutomationError,
@@ -5595,6 +5600,148 @@ async function listBackorders(
   return json(request, { data: { groups } });
 }
 
+const MAX_SUPPLIER_ORDERS = 200;
+
+async function handleSupplierOrderAction(
+  request: Request,
+  admin: AdminClient,
+  actorId: string,
+  scope: DepartmentScope,
+  action: SupplierOrderAction,
+): Promise<Response> {
+  if (action.type === "recordSupplierOrder") {
+    await requireVisibleItem(admin, action.tenantId, action.itemId, scope);
+    const result = await admin
+      .from("inventory_supplier_orders")
+      .insert({
+        tenant_id: action.tenantId,
+        item_id: action.itemId,
+        quantity: action.quantity,
+        ordered_on: action.orderedOn,
+        supplier: action.supplier,
+        reference: action.reference,
+        expected_on: action.expectedOn,
+        note: action.note,
+        ordered_by: actorId,
+      })
+      .select("id")
+      .single();
+    if (result.error) databaseFailure(result.error);
+    return json(request, { data: { id: requiredUuid(result.data?.id) } });
+  }
+  if (action.type === "deleteSupplierOrder") {
+    const found = await admin
+      .from("inventory_supplier_orders")
+      .select("id,item_id")
+      .eq("tenant_id", action.tenantId)
+      .eq("id", action.orderId)
+      .maybeSingle();
+    if (found.error) databaseFailure(found.error);
+    if (!isRecord(found.data) || !isUuid(found.data.item_id)) {
+      throw new HttpError(
+        404,
+        "not_found",
+        "Die Bestellung wurde nicht gefunden.",
+      );
+    }
+    await requireVisibleItem(
+      admin,
+      action.tenantId,
+      found.data.item_id.toLowerCase(),
+      scope,
+    );
+    const removed = await admin
+      .from("inventory_supplier_orders")
+      .delete()
+      .eq("tenant_id", action.tenantId)
+      .eq("id", action.orderId);
+    if (removed.error) databaseFailure(removed.error);
+    return json(request, { data: { deleted: true } });
+  }
+  await requireVisibleItem(admin, action.tenantId, action.itemId, scope);
+  const [manualRows, shopRows] = await Promise.all([
+    serviceRows(
+      admin
+        .from("inventory_supplier_orders")
+        .select(
+          "id,quantity,ordered_on,supplier,reference,expected_on,note,ordered_by",
+        )
+        .eq("tenant_id", action.tenantId)
+        .eq("item_id", action.itemId)
+        .order("ordered_on", { ascending: false })
+        .limit(MAX_SUPPLIER_ORDERS),
+    ),
+    serviceRows(
+      admin
+        .from("shop_backorders")
+        .select("id,quantity,ordered_at,supplier,expected_on,note,ordered_by")
+        .eq("tenant_id", action.tenantId)
+        .eq("inventory_item_id", action.itemId)
+        .in("status", ["ordered", "received"])
+        .not("ordered_at", "is", null)
+        .order("ordered_at", { ascending: false })
+        .limit(MAX_SUPPLIER_ORDERS),
+    ),
+  ]);
+  const records = [...manualRows, ...shopRows].filter(isRecord);
+  const peopleIds = [
+    ...new Set(
+      records.flatMap((row) =>
+        isUuid(row.ordered_by) ? [row.ordered_by.toLowerCase()] : [],
+      ),
+    ),
+  ];
+  const peopleRows =
+    peopleIds.length === 0
+      ? []
+      : await serviceRows(
+          admin
+            .from("user_profiles")
+            .select("id,display_name")
+            .in("id", peopleIds),
+        );
+  const people = new Map<string, string>();
+  for (const row of peopleRows.filter(isRecord)) {
+    if (isUuid(row.id) && typeof row.display_name === "string") {
+      people.set(row.id.toLowerCase(), row.display_name);
+    }
+  }
+  const personName = (value: unknown) =>
+    isUuid(value) ? (people.get(value.toLowerCase()) ?? null) : null;
+  const entries: SupplierOrderEntry[] = [];
+  for (const row of manualRows.filter(isRecord)) {
+    if (!isUuid(row.id) || typeof row.ordered_on !== "string") continue;
+    entries.push({
+      id: row.id.toLowerCase(),
+      source: "manual",
+      quantity: Number(row.quantity) || 0,
+      orderedOn: row.ordered_on,
+      supplier: optionalString(row.supplier),
+      reference: optionalString(row.reference),
+      expectedOn: optionalString(row.expected_on),
+      note: optionalString(row.note),
+      orderedByName: personName(row.ordered_by),
+      deletable: true,
+    });
+  }
+  for (const row of shopRows.filter(isRecord)) {
+    if (!isUuid(row.id) || typeof row.ordered_at !== "string") continue;
+    entries.push({
+      id: row.id.toLowerCase(),
+      source: "shop",
+      quantity: Number(row.quantity) || 0,
+      orderedOn: row.ordered_at.slice(0, 10),
+      supplier: optionalString(row.supplier),
+      reference: null,
+      expectedOn: optionalString(row.expected_on),
+      note: optionalString(row.note),
+      orderedByName: personName(row.ordered_by),
+      deletable: false,
+    });
+  }
+  return json(request, { data: { orders: sortSupplierOrders(entries) } });
+}
+
 const securedHandler = withSupabase(
   { auth: "user", cors: "disabled", errors: { detailed: false } },
   async (request, context) => {
@@ -5608,9 +5755,15 @@ const securedHandler = withSupabase(
         );
       }
       const body = await request.json().catch(() => null);
-      const parsed: Action | BackorderAction | AutomationAction | null =
-        isBackorderActionType(body)
-          ? parseBackorderAction(body)
+      const parsed:
+        | Action
+        | BackorderAction
+        | AutomationAction
+        | SupplierOrderAction
+        | null = isBackorderActionType(body)
+        ? parseBackorderAction(body)
+        : isSupplierOrderActionType(body)
+          ? parseSupplierOrderAction(body)
           : isAutomationActionType(body)
             ? parseAutomationAction(body)
             : parseAction(body);
@@ -5638,6 +5791,27 @@ const securedHandler = withSupabase(
           503,
           "department_scope_lookup_failed",
           "Die Abteilungen konnten nicht geprüft werden.",
+        );
+      }
+      if (
+        parsed.type === "listSupplierOrders" ||
+        parsed.type === "recordSupplierOrder" ||
+        parsed.type === "deleteSupplierOrder"
+      ) {
+        // Bestellungen erfassen und löschen ist Aufgabe der Lagerverwaltung.
+        if (parsed.type !== "listSupplierOrders") {
+          await requirePermission(
+            context.supabase,
+            parsed.tenantId,
+            "inventory.manage",
+          );
+        }
+        return await handleSupplierOrderAction(
+          request,
+          context.supabaseAdmin,
+          actorId.toLowerCase(),
+          scope,
+          parsed,
         );
       }
       if (

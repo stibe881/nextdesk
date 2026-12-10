@@ -1,4 +1,5 @@
 import { tn } from "./lib/formality";
+import { InventorySupplierOrdersDialog } from "./inventory-supplier-orders";
 import {
   createContext,
   Fragment,
@@ -30,6 +31,7 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
+  ShoppingCart,
   Trash2,
   Warehouse,
   X,
@@ -2833,6 +2835,10 @@ function InventoryItems({
     mode: "receipt" | "issue";
   } | null>(null);
   const [shopError, setShopError] = useState("");
+  // Bestellungen beim Lieferanten für diesen Artikel.
+  const [ordersItem, setOrdersItem] = useState<InventoryItemSummary | null>(
+    null,
+  );
   const [offering, setOffering] = useState<string | null>(null);
   // Artikelformular (gleiche Felder wie im Shop) für Erfassen und Bearbeiten.
   const [editorRequest, setEditorRequest] = useState<EditorRequest | null>(
@@ -3143,6 +3149,15 @@ function InventoryItems({
                               Bearbeiten
                             </button>
                           ) : null}
+                          <button
+                            className="secondary-button"
+                            onClick={() => setOrdersItem(item)}
+                            title="Wer hat wann wie viel beim Lieferanten bestellt"
+                            type="button"
+                          >
+                            <ShoppingCart aria-hidden="true" size={15} />
+                            Bestellungen
+                          </button>
                           {(canMove || canIssue) &&
                           item.active &&
                           item.trackingMode !== "serial" ? (
@@ -3309,6 +3324,14 @@ function InventoryItems({
           }
         />
       )}
+      {ordersItem ? (
+        <InventorySupplierOrdersDialog
+          canManage={canManage}
+          item={ordersItem}
+          onClose={() => setOrdersItem(null)}
+          tenantId={tenantId}
+        />
+      ) : null}
       {booking ? (
         <InventoryBookingDialog
           item={booking.item}
