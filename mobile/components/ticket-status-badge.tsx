@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { StyleSheet, Text, View } from "react-native";
 
 import type { MobileTicket } from "@/lib/nextdesk-tickets";
-import { slaPausedLabel } from "@/lib/sla-pause";
+import { slaDueLabel, slaPausedLabel } from "@/lib/sla-pause";
 import { formatTicketCreatedAt } from "@/lib/ticket-created-at";
 import { useAppColors } from "@/lib/themed-styles";
 
@@ -127,6 +127,42 @@ export function TicketSlaPauseText({
       <Ionicons color={colors.warning} name="pause-outline" size={12} />
       <Text style={[styles.createdText, { color: colors.warning }]}>
         {label}
+      </Text>
+    </View>
+  );
+}
+
+/** SLA on ticket cards like the web: pause, «SLA in 3 h» or «SLA überfällig». */
+export function TicketSlaText({
+  ticket,
+}: {
+  ticket: Pick<MobileTicket, "resolved" | "resolutionDueAt" | "slaPausedAt">;
+}) {
+  const colors = useAppColors();
+  const sla = slaDueLabel(ticket);
+  if (!sla) return null;
+  const paused = Boolean(ticket.slaPausedAt);
+  const color = paused
+    ? colors.warning
+    : sla.risk === "kritisch"
+      ? colors.error
+      : sla.risk === "warnung"
+        ? colors.warning
+        : colors.muted;
+  return (
+    <View accessibilityLabel={sla.label} style={styles.priority}>
+      <Ionicons
+        color={color}
+        name={paused ? "pause-outline" : "hourglass-outline"}
+        size={12}
+      />
+      <Text
+        style={[
+          styles.createdText,
+          { color, fontWeight: sla.risk === "ok" ? undefined : "700" },
+        ]}
+      >
+        {sla.label}
       </Text>
     </View>
   );

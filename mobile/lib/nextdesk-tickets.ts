@@ -36,6 +36,8 @@ export type MobileTicket = {
   requesterName?: string | null;
   /** Start of a running SLA pause (waiting status); null while it runs. */
   slaPausedAt?: string | null;
+  /** SLA resolution target; missing in older offline copies. */
+  resolutionDueAt?: string | null;
 };
 
 /**
@@ -359,7 +361,7 @@ export async function loadMobileDashboard(input: {
         client
           .from("tickets")
           .select(
-            "id, ticket_number, subject, description, status_id, priority_id, requester_id, assigned_agent_id, department_id, created_at, sla_paused_at",
+            "id, ticket_number, subject, description, status_id, priority_id, requester_id, assigned_agent_id, department_id, created_at, sla_paused_at, resolution_due_at",
           )
           .eq("tenant_id", tenant.id)
           // Phishing reports are security cases, not tickets.
@@ -407,6 +409,7 @@ export async function loadMobileDashboard(input: {
         ticket.sla_paused_at,
         Boolean(statusById.get(ticket.status_id)?.is_closed),
       ),
+      resolutionDueAt: ticket.resolution_due_at ?? null,
     }));
     const tickets = await withRequesterNames(
       client,
@@ -551,7 +554,7 @@ export async function loadMobileTicketsByIds(
     client
       .from("tickets")
       .select(
-        "id, ticket_number, subject, description, status_id, priority_id, requester_id, assigned_agent_id, department_id, created_at, sla_paused_at",
+        "id, ticket_number, subject, description, status_id, priority_id, requester_id, assigned_agent_id, department_id, created_at, sla_paused_at, resolution_due_at",
       )
       .eq("tenant_id", tenant.id)
       .in("id", uniqueIds)
@@ -595,6 +598,7 @@ export async function loadMobileTicketsByIds(
       ticket.sla_paused_at,
       Boolean(statusById.get(ticket.status_id)?.is_closed),
     ),
+    resolutionDueAt: ticket.resolution_due_at ?? null,
   }));
   return withRequesterNames(client, tenant.id, userId, tickets);
 }

@@ -3692,7 +3692,7 @@ Teamführung zeigt **SLA-Ursachen** unter **Ohne Ursache**, wo sie noch fehlt.
 
 ### SLA-Pause in wartenden Status
 
-In der App stehen die **SLA-Ziele** (Erstreaktion und Lösungsziel mit Frist und Stand) in den Ticketdetails unter der Priorität. Fehlt beim Lösen die Ursache einer SLA-Verletzung, fragt die App direkt danach.
+In der App stehen die **SLA-Ziele** (Erstreaktion und Lösungsziel mit Frist und Stand) in den Ticketdetails unter der Priorität. Fehlt beim Lösen die Ursache einer SLA-Verletzung, fragt die App direkt danach. Auf den Ticketkarten in der Liste und in der Übersicht steht wie im Web die verbleibende Zeit bis zum Lösungsziel, z. B. «SLA in 3 h», bei weniger als vier Stunden orange, bei weniger als einer Stunde oder «SLA überfällig» rot.
 
 In den Status **Wartend**, **Wartend auf Kunde** und **Wartend auf
 Drittanbieter** hält die SLA an (die Mandantenadministration kann das pro
