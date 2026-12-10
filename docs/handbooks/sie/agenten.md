@@ -1552,8 +1552,15 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 2. Klicken Sie beim Artikel auf **Bestellungen**.
 3. Die Liste zeigt jede Bestellung mit Datum, Menge, Lieferant und der Person, die bestellt hat, die neueste zuoberst. Auch Shop-Bedarfe, die unter **Beschaffung** als bestellt markiert wurden, stehen dort.
 4. Als Lagerverwaltung erfassen Sie unter **Bestellung erfassen** eine neue Bestellung: Menge und **Bestellt am** sind Pflicht, Lieferant, Liefertermin und Notiz sind freiwillig. Klicken Sie auf **Bestellung speichern**. Ist im Shop-Katalog ein Link zum Lieferanten hinterlegt, öffnet **Beim Lieferanten ansehen** unter der Artikelnummer die Seite in einem neuen Tab.
-5. Trifft die Ware ein, klicken Sie bei der Bestellung auf **Geliefert**. Bis dahin zählt sie als offen: Die Spalte **Bestellt** in der Artikelliste zeigt die offene Menge und den Liefertermin; ein Klick darauf öffnet die Bestellungen.
+5. Trifft die Ware ein, klicken Sie bei der Bestellung auf **Geliefert**. Buchst du sie unter **Lager → Wareneingang** ein, geschieht das automatisch. Bis dahin zählt sie als offen: Die Spalte **Bestellt** in der Artikelliste zeigt die offene Menge und den Liefertermin; ein Klick darauf öffnet die Bestellungen.
 6. Eine falsch erfasste Bestellung löschen Sie mit dem Papierkorb.
+
+### Wie buche ich bestellte Ware im Wareneingang ein?
+
+1. Öffnen Sie **Lager → Wareneingang**. Dort stehen alle offenen Bestellungen beim Lieferanten mit Menge, Lieferant, Bestelldatum und Liefertermin.
+2. Klicken Sie bei der eingetroffenen Bestellung auf **Einbuchen**.
+3. Menge und Lagerplatz sind vorgeschlagen: zuerst der Platz, an dem der Artikel bereits liegt; liegt er nirgends mehr, der Platz, an dem er zuletzt lag, solange dort kein anderer Artikel ist. Passen Sie sie bei Bedarf an.
+4. Bestätigen Sie mit **Einbuchen**. Die Ware ist gebucht, und die Bestellung gilt als geliefert.
 
 ### Wie markiere ich einen Artikel, den wir nicht mehr bestellen?
 

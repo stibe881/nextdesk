@@ -121,6 +121,123 @@ export function parseSupplierOrders(value: unknown): SupplierOrder[] | null {
   });
 }
 
+/** Offene Bestellung im Wareneingang (Antwort von listGoodsReceipt). */
+export type GoodsReceiptOrder = {
+  orderId: string;
+  itemId: string;
+  itemName: string;
+  articleNumber: string | null;
+  unit: string;
+  serialTracked: boolean;
+  quantity: number;
+  orderedOn: string | null;
+  expectedOn: string | null;
+  supplier: string | null;
+  note: string | null;
+  orderedByName: string | null;
+  suggestedLocationId: string | null;
+  suggestedLocationName: string | null;
+  suggestionReason: "stock" | "history" | null;
+};
+
+export function parseGoodsReceipt(value: unknown): GoodsReceiptOrder[] | null {
+  const data =
+    typeof value === "object" && value !== null && "data" in value
+      ? (value as { data: unknown }).data
+      : value;
+  const orders =
+    typeof data === "object" && data !== null
+      ? (data as { orders?: unknown }).orders
+      : null;
+  if (!Array.isArray(orders)) return null;
+  return orders.flatMap((entry): GoodsReceiptOrder[] => {
+    if (typeof entry !== "object" || entry === null) return [];
+    const row = entry as Record<string, unknown>;
+    if (
+      typeof row.orderId !== "string" ||
+      typeof row.itemId !== "string" ||
+      typeof row.itemName !== "string" ||
+      typeof row.quantity !== "number"
+    ) {
+      return [];
+    }
+    return [
+      {
+        orderId: row.orderId,
+        itemId: row.itemId,
+        itemName: row.itemName,
+        articleNumber: text(row.articleNumber),
+        unit: text(row.unit) ?? "each",
+        serialTracked: row.serialTracked === true,
+        quantity: row.quantity,
+        orderedOn: text(row.orderedOn),
+        expectedOn: text(row.expectedOn),
+        supplier: text(row.supplier),
+        note: text(row.note),
+        orderedByName: text(row.orderedByName),
+        suggestedLocationId: text(row.suggestedLocationId),
+        suggestedLocationName: text(row.suggestedLocationName),
+        suggestionReason:
+          row.suggestionReason === "stock" || row.suggestionReason === "history"
+            ? row.suggestionReason
+            : null,
+      },
+    ];
+  });
+}
+
+export async function fetchGoodsReceipt(
+  tenantId: string,
+): Promise<
+  { ok: true; orders: GoodsReceiptOrder[] } | { ok: false; error: string }
+> {
+  if (!supabase) {
+    return {
+      ok: false,
+      error: "Die Verbindung zu nextDesk ist nicht konfiguriert.",
+    };
+  }
+  try {
+    const { data, error } = await supabase.functions.invoke<unknown>(
+      "inventory",
+      { body: { type: "listGoodsReceipt", tenantId } },
+    );
+    if (error) throw error;
+    const orders = parseGoodsReceipt(data);
+    if (!orders) throw new Error("Der Wareneingang ist unvollständig.");
+    return { ok: true, orders };
+  } catch (error) {
+    return {
+      ok: false,
+      error: await functionErrorMessage(
+        error,
+        "Der Wareneingang konnte nicht geladen werden.",
+      ),
+    };
+  }
+}
+
+/** Nach dem Einbuchen: Bestellung als geliefert markieren (best effort). */
+export async function markSupplierOrderReceived(
+  tenantId: string,
+  orderId: string,
+): Promise<boolean> {
+  if (!supabase) return false;
+  try {
+    const { error } = await supabase.functions.invoke<unknown>("inventory", {
+      body: {
+        type: "markSupplierOrderReceived",
+        tenantId,
+        orderId,
+        received: true,
+      },
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 /** Link zum Lieferanten (nur http/https), sonst null. */
 export function parseSupplierUrl(value: unknown): string | null {
   const data =

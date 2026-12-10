@@ -24789,3 +24789,47 @@ button.inventory__metric--link:focus-visible {
   font-size: 0.75rem;
   white-space: nowrap;
 }
+
+/* Wareneingang: offene Bestellungen zum Einbuchen. */
+.inventory-receipt__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inventory-receipt__list > li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 12px;
+  background: var(--surface-subtle);
+}
+.inventory-receipt__list > li > div {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.inventory-receipt__list small {
+  color: var(--muted);
+}
+.inventory-receipt__list > li > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.inventory-booking__hint {
+  margin: 6px 0 0;
+  color: var(--primary);
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .inventory-receipt__list > li {
+    flex-wrap: wrap;
+  }
+}

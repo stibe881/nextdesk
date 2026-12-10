@@ -7,6 +7,7 @@ import {
   parseSupplierOrderAction,
   planBackorderAllocation,
   sortSupplierOrders,
+  suggestReceiptLocation,
   summarizeOpenSupplierOrders,
 } from "./backorders.ts";
 
@@ -337,4 +338,35 @@ Deno.test("supplier order: mark received needs a boolean", () => {
   const base = { type: "markSupplierOrderReceived", tenantId: TENANT_ID, orderId: ITEM_A };
   assertEquals(parseSupplierOrderAction({ ...base, received: true })?.type, "markSupplierOrderReceived");
   assertEquals(parseSupplierOrderAction({ ...base, received: "ja" }), null);
+});
+
+Deno.test("receipt suggestion: place with most stock first", () => {
+  assertEquals(
+    suggestReceiptLocation({
+      stock: [
+        { locationId: "a", name: "G01", quantity: 2 },
+        { locationId: "b", name: "G02", quantity: 5 },
+      ],
+      history: ["c"],
+      active: new Set(["a", "b", "c"]),
+      occupied: new Set(),
+    }),
+    { locationId: "b", reason: "stock" },
+  );
+});
+
+Deno.test("receipt suggestion: last place unless another item is there", () => {
+  const base = {
+    stock: [],
+    history: ["x", "y", "z"],
+    active: new Set(["y", "z"]),
+  };
+  assertEquals(
+    suggestReceiptLocation({ ...base, occupied: new Set(["y"]) }),
+    { locationId: "z", reason: "history" },
+  );
+  assertEquals(
+    suggestReceiptLocation({ ...base, occupied: new Set(["y", "z"]) }),
+    null,
+  );
 });

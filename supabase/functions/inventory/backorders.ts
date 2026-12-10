@@ -497,3 +497,57 @@ export function summarizeOpenSupplierOrders(
   }
   return [...byItem.values()];
 }
+
+// Wareneingang: Lagerplatz-Vorschlag für eine eintreffende Bestellung.
+
+export type ReceiptSuggestion = {
+  locationId: string;
+  /** «stock»: Artikel liegt dort; «history»: lag dort zuletzt. */
+  reason: "stock" | "history";
+};
+
+/**
+ * Schlägt den Lagerplatz vor: zuerst der aktive Platz mit dem meisten
+ * Bestand des Artikels; ohne Bestand der Platz, an dem er zuletzt
+ * eingebucht wurde, sofern dort inzwischen kein anderer Artikel liegt.
+ */
+export function suggestReceiptLocation(input: {
+  /** Bestand des Artikels je Lagerort (nur aktive Plätze). */
+  stock: readonly { locationId: string; name: string; quantity: number }[];
+  /** Frühere Einbuchungsorte des Artikels, neueste zuerst. */
+  history: readonly string[];
+  /** Aktive Lagerorte. */
+  active: ReadonlySet<string>;
+  /** Lagerorte, an denen ein anderer Artikel liegt. */
+  occupied: ReadonlySet<string>;
+}): ReceiptSuggestion | null {
+  const best = input.stock
+    .filter((entry) => entry.quantity > 0 && input.active.has(entry.locationId))
+    .sort(
+      (a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name),
+    )[0];
+  if (best) return { locationId: best.locationId, reason: "stock" };
+  for (const locationId of input.history) {
+    if (!input.active.has(locationId)) continue;
+    if (input.occupied.has(locationId)) continue;
+    return { locationId, reason: "history" };
+  }
+  return null;
+}
+
+export type GoodsReceiptAction = { type: "listGoodsReceipt"; tenantId: string };
+
+export function isGoodsReceiptActionType(value: unknown): boolean {
+  return isRecord(value) && value.type === "listGoodsReceipt";
+}
+
+export function parseGoodsReceiptAction(
+  value: unknown,
+): GoodsReceiptAction | null {
+  return isRecord(value) &&
+    value.type === "listGoodsReceipt" &&
+    isUuid(value.tenantId) &&
+    hasOnlyKeys(value, ["type", "tenantId"])
+    ? { type: "listGoodsReceipt", tenantId: value.tenantId.toLowerCase() }
+    : null;
+}

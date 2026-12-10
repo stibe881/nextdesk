@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  parseGoodsReceipt,
   parseOpenSupplierOrders,
   parseSupplierOrders,
   parseSupplierUrl,
@@ -84,5 +85,29 @@ describe("parseOpenSupplierOrders", () => {
     });
     expect([...result.keys()]).toEqual(["a"]);
     expect(result.get("a")?.quantity).toBe(8);
+  });
+});
+
+describe("parseGoodsReceipt", () => {
+  it("liest offene Bestellungen mit Vorschlag", () => {
+    const [order] = parseGoodsReceipt({
+      data: {
+        orders: [
+          {
+            orderId: "o1",
+            itemId: "i1",
+            itemName: "Monitor",
+            quantity: 5,
+            unit: "stk",
+            suggestedLocationId: "l1",
+            suggestedLocationName: "G01.01.01",
+            suggestionReason: "history",
+          },
+        ],
+      },
+    })!;
+    expect(order?.suggestedLocationId).toBe("l1");
+    expect(order?.suggestionReason).toBe("history");
+    expect(order?.serialTracked).toBe(false);
   });
 });
