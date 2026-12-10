@@ -1545,6 +1545,17 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
+### Wie markiere ich einen Artikel, den wir nicht mehr bestellen?
+
+1. Öffne **Lager → Artikel** und klicke beim Artikel auf **Bearbeiten**.
+2. Schalte im Bereich **Lager** den Schieber **Nicht mehr bestellen** ein.
+3. Wähle bei Bedarf unter **Nachfolgeartikel** den Artikel, der ihn ersetzt.
+4. Speichere den Artikel.
+
+In der Artikelliste steht danach «Nicht mehr bestellen» und, falls gewählt, der Nachfolger. Für einen solchen Auslaufartikel gibt es keinen Hinweis «Unter Mindestbestand» und keine automatische Nachbestellung mehr. Der Restbestand bleibt buchbar und im Shop bestellbar. Mit dem Schieber machst du die Markierung wieder rückgängig.
+
+Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
+
 ### Wie lösche oder archiviere ich einen Lagerartikel?
 
 1. Öffne den Artikel im Formular.

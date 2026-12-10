@@ -23561,6 +23561,16 @@ html body form:has(> .fk-layout) {
   min-width: 0;
 }
 
+.inventory__discontinued {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
 .inventory__article-copy > strong {
   overflow-wrap: anywhere;
 }
