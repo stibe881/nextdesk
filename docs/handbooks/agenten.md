@@ -1552,7 +1552,17 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 2. Klicke beim Artikel auf **Bestellungen**.
 3. Die Liste zeigt jede Bestellung mit Datum, Menge, Lieferant und der Person, die bestellt hat, die neueste zuoberst. Auch Shop-Bedarfe, die unter **Beschaffung** als bestellt markiert wurden, stehen dort.
 4. Als Lagerverwaltung erfasst du unter **Bestellung erfassen** eine neue Bestellung: Menge und **Bestellt am** sind Pflicht, Lieferant, Liefertermin und Notiz sind freiwillig. Klicke auf **Bestellung speichern**. Ist im Shop-Katalog ein Link zum Lieferanten hinterlegt, öffnet **Beim Lieferanten ansehen** unter der Artikelnummer die Seite in einem neuen Tab.
-5. Eine falsch erfasste Bestellung löschst du mit dem Papierkorb.
+5. Trifft die Ware ein, klicke bei der Bestellung auf **Geliefert**. Buchst du sie unter **Lager → Wareneingang** ein, geschieht das automatisch. Bis dahin zählt sie als offen: Die Spalte **Bestellt** in der Artikelliste zeigt die offene Menge und den Liefertermin; ein Klick darauf öffnet die Bestellungen.
+6. Eine falsch erfasste Bestellung löschst du mit dem Papierkorb.
+
+### Wie buche ich bestellte Ware im Wareneingang ein?
+
+1. Öffne **Lager → Wareneingang**. Dort stehen alle offenen Bestellungen beim Lieferanten mit Menge, Lieferant, Bestelldatum und Liefertermin.
+2. Klicke bei der eingetroffenen Bestellung auf **Einbuchen**.
+3. Menge und Lagerplatz sind vorgeschlagen: zuerst der Platz, an dem der Artikel bereits liegt; liegt er nirgends mehr, der Platz, an dem er zuletzt lag, solange dort kein anderer Artikel ist. Passe sie bei Bedarf an.
+4. Bestätige mit **Einbuchen**. Die Ware ist gebucht, und die Bestellung gilt als geliefert.
+
+In der App tippst du unter **Lager** auf **Wareneingang**, dann auf die Bestellung. Das Buchungsblatt öffnet sich mit Menge und vorgeschlagenem Lagerplatz; nach **Einbuchen** gilt die Bestellung ebenfalls als geliefert. Artikel mit Seriennummern buchst du in der Webversion ein.
 
 ### Wie markiere ich einen Artikel, den wir nicht mehr bestellen?
 
@@ -1561,7 +1571,7 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 3. Wähle bei Bedarf unter **Nachfolgeartikel** den Artikel, der ihn ersetzt.
 4. Speichere den Artikel.
 
-In der Artikelliste steht danach «Nicht mehr bestellen» und, falls gewählt, der Nachfolger. Für einen solchen Auslaufartikel gibt es keinen Hinweis «Unter Mindestbestand» und keine automatische Nachbestellung mehr. Der Restbestand bleibt buchbar und im Shop bestellbar. Mit dem Schieber machst du die Markierung wieder rückgängig.
+In der Artikelliste steht danach «Nicht mehr bestellen» und, falls gewählt, der Nachfolger; ein Klick auf seinen Namen öffnet den Nachfolgeartikel. Für einen solchen Auslaufartikel gibt es keinen Hinweis «Unter Mindestbestand» und keine automatische Nachbestellung mehr. Der Restbestand bleibt buchbar und im Shop bestellbar. Mit dem Schieber machst du die Markierung wieder rückgängig.
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
@@ -3682,7 +3692,7 @@ Teamführung zeigt **SLA-Ursachen** unter **Ohne Ursache**, wo sie noch fehlt.
 
 ### SLA-Pause in wartenden Status
 
-In der App stehen die **SLA-Ziele** (Erstreaktion und Lösungsziel mit Frist und Stand) in den Ticketdetails unter der Priorität. Fehlt beim Lösen die Ursache einer SLA-Verletzung, fragt die App direkt danach.
+In der App stehen die **SLA-Ziele** (Erstreaktion und Lösungsziel mit Frist und Stand) in den Ticketdetails unter der Priorität. Fehlt beim Lösen die Ursache einer SLA-Verletzung, fragt die App direkt danach. Auf den Ticketkarten in der Liste und in der Übersicht steht wie im Web die verbleibende Zeit bis zum Lösungsziel, z. B. «SLA in 3 h», bei weniger als vier Stunden orange, bei weniger als einer Stunde oder «SLA überfällig» rot.
 
 In den Status **Wartend**, **Wartend auf Kunde** und **Wartend auf
 Drittanbieter** hält die SLA an (die Mandantenadministration kann das pro

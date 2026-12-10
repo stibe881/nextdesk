@@ -40,7 +40,7 @@ import {
   TicketCreatedText,
   TicketPriorityText,
   TicketRequesterText,
-  TicketSlaPauseText,
+  TicketSlaText,
   TicketStatusBadge,
 } from "@/components/ticket-status-badge";
 import { TicketSwipeActions } from "@/components/ticket-swipe-actions";
@@ -1247,7 +1247,7 @@ export default function HomeScreen() {
                       <TicketRequesterText name={ticket.requesterName} />
                       <TicketPriorityText priority={ticket.priority} />
                       <TicketCreatedText createdAt={ticket.createdAt} />
-                      <TicketSlaPauseText pausedAt={ticket.slaPausedAt} />
+                      <TicketSlaText ticket={ticket} />
                     </View>
                     <View style={styles.ticketRight}>
                       <TicketStatusBadge ticket={ticket} />

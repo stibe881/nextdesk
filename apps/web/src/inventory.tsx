@@ -1,5 +1,12 @@
 import { tn } from "./lib/formality";
-import { InventorySupplierOrdersDialog } from "./inventory-supplier-orders";
+import {
+  fetchGoodsReceipt,
+  fetchOpenSupplierOrders,
+  type GoodsReceiptOrder,
+  InventorySupplierOrdersDialog,
+  markSupplierOrderReceived,
+  type OpenSupplierOrder,
+} from "./inventory-supplier-orders";
 import {
   createContext,
   Fragment,
@@ -52,7 +59,7 @@ import { InventoryAutomation } from "./inventory-automation";
 import { InventoryProcurement } from "./inventory-procurement";
 import { functionErrorMessage } from "./lib/function-error";
 import { CatalogEditor, type EditorRequest, type StockEditor } from "./shop";
-import { shopApi } from "./lib/shop";
+import { formatDate, shopApi } from "./lib/shop";
 import { supabase } from "./lib/supabase";
 
 import { alertDialog, confirmDialog } from "./app-dialog";
@@ -62,6 +69,7 @@ type InventorySection =
   | "Artikel"
   | "Lagerorte"
   | "Bewegungen"
+  | "Wareneingang"
   | "Reservationen"
   | "Inventur"
   | "Beschaffung"
@@ -823,7 +831,7 @@ const sectionGroups: readonly {
   { label: "Bestand", sections: ["Übersicht", "Artikel", "Lagerorte"] },
   {
     label: "Buchungen",
-    sections: ["Bewegungen", "Inventur"],
+    sections: ["Wareneingang", "Bewegungen", "Inventur"],
   },
   { label: "Planung", sections: ["Beschaffung", "Automatik"] },
 ];
@@ -2119,10 +2127,13 @@ export function Inventory({
                 .map((group) => ({
                   ...group,
                   // Beschaffung und Automatik nur für die Lagerverwaltung.
-                  sections: group.sections.filter(
-                    (section) =>
-                      (section !== "Beschaffung" && section !== "Automatik") ||
-                      workspace?.permissions.canManage === true,
+                  // Wareneingang für alle, die einbuchen dürfen.
+                  sections: group.sections.filter((section) =>
+                    section === "Wareneingang"
+                      ? workspace?.permissions.canMove === true
+                      : (section !== "Beschaffung" &&
+                          section !== "Automatik") ||
+                        workspace?.permissions.canManage === true,
                   ),
                 }))
                 .filter((group) => group.sections.length > 0)
@@ -2212,6 +2223,7 @@ export function Inventory({
                     onArticleQueryChange={setArticleQuery}
                     onChanged={onChanged}
                     onImagesChanged={load}
+                    onOpenItem={openItem}
                     onOpenLocation={(locationId) => {
                       setRevealLocation((current) => ({
                         id: locationId,
@@ -2236,6 +2248,15 @@ export function Inventory({
                     }}
                     tenantId={tenantId}
                     warehouses={workspace.warehouses}
+                  />
+                ) : null}
+                {activeSection === "Wareneingang" &&
+                workspace.permissions.canMove ? (
+                  <InventoryGoodsReceipt
+                    items={workspace.items}
+                    locations={workspace.locations}
+                    onChanged={onChanged}
+                    tenantId={tenantId}
                   />
                 ) : null}
                 {activeSection === "Bewegungen" ? (
@@ -2788,6 +2809,7 @@ function InventoryItems({
   onArticleQueryChange: setArticleQuery,
   onChanged,
   onImagesChanged,
+  onOpenItem,
   onOpenLocation,
   onShowAll,
   tenantId,
@@ -2795,6 +2817,8 @@ function InventoryItems({
   articleQuery: string;
   /** Springt zum Lagerplatz unter «Lagerorte». */
   onOpenLocation: (locationId: string) => void;
+  /** Zeigt nur diesen Artikel (z. B. den Nachfolgeartikel). */
+  onOpenItem: (itemId: string) => void;
   onArticleQueryChange: (query: string) => void;
   /** «Ausbuchen» by hand (role «Lagerverwaltung»). */
   canIssue: boolean;
@@ -2839,6 +2863,16 @@ function InventoryItems({
   const [ordersItem, setOrdersItem] = useState<InventoryItemSummary | null>(
     null,
   );
+  // Offene Bestellungen beim Lieferanten je Artikel (Spalte «Bestellt»).
+  const [openOrders, setOpenOrders] = useState<
+    ReadonlyMap<string, OpenSupplierOrder>
+  >(() => new Map());
+  const loadOpenOrders = useCallback(async () => {
+    setOpenOrders(await fetchOpenSupplierOrders(tenantId));
+  }, [tenantId]);
+  useEffect(() => {
+    void loadOpenOrders();
+  }, [loadOpenOrders]);
   const [offering, setOffering] = useState<string | null>(null);
   // Artikelformular (gleiche Felder wie im Shop) für Erfassen und Bearbeiten.
   const [editorRequest, setEditorRequest] = useState<EditorRequest | null>(
@@ -3081,6 +3115,7 @@ function InventoryItems({
                 <th className="inventory__num">Physisch</th>
                 <th className="inventory__num">Reserviert</th>
                 <th className="inventory__num">Verfügbar</th>
+                <th className="inventory__num">Bestellt</th>
                 <th className="inventory__num">Mindest&shy;bestand</th>
                 {shop ? <th>Shop</th> : null}
               </tr>
@@ -3134,9 +3169,21 @@ function InventoryItems({
                           <span className="inventory__discontinued">
                             Nicht mehr bestellen
                             {item.successorItemId &&
-                            itemNameById.get(item.successorItemId)
-                              ? ` · Nachfolger: ${itemNameById.get(item.successorItemId)}`
-                              : ""}
+                            itemNameById.get(item.successorItemId) ? (
+                              <>
+                                {" · Nachfolger: "}
+                                <button
+                                  className="inventory__successor-link"
+                                  onClick={() =>
+                                    onOpenItem(item.successorItemId!)
+                                  }
+                                  title="Nachfolgeartikel öffnen"
+                                  type="button"
+                                >
+                                  {itemNameById.get(item.successorItemId)}
+                                </button>
+                              </>
+                            ) : null}
                           </span>
                         ) : null}
                         <span className="inventory__item-actions">
@@ -3271,6 +3318,30 @@ function InventoryItems({
                     </span>
                   </td>
                   <td className="inventory__num">
+                    {openOrders.get(item.id) ? (
+                      <button
+                        className="inventory__ordered"
+                        onClick={() => setOrdersItem(item)}
+                        title="Offene Bestellungen beim Lieferanten anzeigen"
+                        type="button"
+                      >
+                        <strong>
+                          {quantity(
+                            openOrders.get(item.id)!.quantity,
+                            item.unit,
+                          )}
+                        </strong>
+                        <small>
+                          {openOrders.get(item.id)!.expectedOn
+                            ? `Liefertermin ${formatDate(openOrders.get(item.id)!.expectedOn)}`
+                            : `bestellt ${formatDate(openOrders.get(item.id)!.lastOrderedOn)}`}
+                        </small>
+                      </button>
+                    ) : (
+                      <span className="inventory__muted">–</span>
+                    )}
+                  </td>
+                  <td className="inventory__num">
                     {item.loanItem ? (
                       <span className="inventory__muted">–</span>
                     ) : (
@@ -3328,6 +3399,7 @@ function InventoryItems({
         <InventorySupplierOrdersDialog
           canManage={canManage}
           item={ordersItem}
+          onChanged={() => void loadOpenOrders()}
           onClose={() => setOrdersItem(null)}
           tenantId={tenantId}
         />
@@ -3337,6 +3409,157 @@ function InventoryItems({
           item={booking.item}
           locations={locations}
           mode={booking.mode}
+          onChanged={onChanged}
+          onClose={() => setBooking(null)}
+          tenantId={tenantId}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * Wareneingang: offene Bestellungen beim Lieferanten. «Einbuchen» schlägt
+ * Menge und Lagerplatz vor und markiert die Bestellung danach als geliefert.
+ */
+function InventoryGoodsReceipt({
+  items,
+  locations,
+  onChanged,
+  tenantId,
+}: {
+  items: readonly InventoryItemSummary[];
+  locations: readonly InventoryLocation[];
+  onChanged: InventoryChangedHandler;
+  tenantId: string;
+}) {
+  const [orders, setOrders] = useState<GoodsReceiptOrder[] | null>(null);
+  const [error, setError] = useState("");
+  const [booking, setBooking] = useState<GoodsReceiptOrder | null>(null);
+  const load = useCallback(async () => {
+    const result = await fetchGoodsReceipt(tenantId);
+    if (result.ok) {
+      setOrders(result.orders);
+      setError("");
+    } else {
+      setError(result.error);
+    }
+  }, [tenantId]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const itemById = useMemo(
+    () => new Map(items.map((item) => [item.id, item])),
+    [items],
+  );
+  const bookingItem = booking ? itemById.get(booking.itemId) : undefined;
+
+  return (
+    <section className="inventory__panel panel">
+      <div className="panel-heading">
+        <div>
+          <span className="eyebrow">WARENEINGANG</span>
+          <h2>Bestellte Ware einbuchen</h2>
+          <p>
+            {
+              "Hier stehen alle offenen Bestellungen beim Lieferanten. Mit «Einbuchen» sind Menge und Lagerplatz schon vorgeschlagen: wo der Artikel bereits liegt, sonst wo er zuletzt lag, solange dort kein anderer Artikel ist. Danach gilt die Bestellung als geliefert."
+            }
+          </p>
+        </div>
+        <PackagePlus aria-hidden="true" size={21} />
+      </div>
+      {error ? (
+        <div className="inventory__state inventory__state--error" role="alert">
+          <AlertTriangle aria-hidden="true" size={18} />
+          <span>{error}</span>
+        </div>
+      ) : null}
+      {orders === null && !error ? (
+        <p className="inventory__state">Wareneingang wird geladen …</p>
+      ) : null}
+      {orders && orders.length === 0 ? (
+        <p className="inventory__empty">
+          Zurzeit ist keine Bestellung beim Lieferanten offen.
+        </p>
+      ) : null}
+      {orders && orders.length > 0 ? (
+        <ul className="inventory-receipt__list">
+          {orders.map((order) => {
+            const item = itemById.get(order.itemId);
+            return (
+              <li key={order.orderId}>
+                <span className="inventory-supplier-orders__quantity">
+                  {quantity(order.quantity, order.unit)}
+                </span>
+                <div>
+                  <strong>{order.itemName}</strong>
+                  <span>
+                    {[
+                      order.articleNumber,
+                      order.supplier,
+                      order.orderedOn
+                        ? `bestellt ${formatDate(order.orderedOn)}${
+                            order.orderedByName
+                              ? ` von ${order.orderedByName}`
+                              : ""
+                          }`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  {order.expectedOn ? (
+                    <span className="inventory-supplier-orders__expected">
+                      Liefertermin {formatDate(order.expectedOn)}
+                    </span>
+                  ) : null}
+                  <small>
+                    {order.suggestedLocationName
+                      ? `Vorschlag: ${order.suggestedLocationName} (${
+                          order.suggestionReason === "stock"
+                            ? "Artikel liegt bereits dort"
+                            : "lag zuletzt dort"
+                        })`
+                      : "Kein Vorschlag – Lagerplatz beim Einbuchen wählen"}
+                  </small>
+                </div>
+                <button
+                  disabled={!item || order.serialTracked}
+                  onClick={() => setBooking(order)}
+                  title={
+                    order.serialTracked
+                      ? "Artikel mit Seriennummern bitte einzeln einbuchen."
+                      : undefined
+                  }
+                  type="button"
+                >
+                  <PackagePlus aria-hidden="true" size={15} /> Einbuchen
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {booking && bookingItem ? (
+        <InventoryBookingDialog
+          hint={
+            booking.suggestedLocationName
+              ? `Vorgeschlagen: ${booking.suggestedLocationName} – ${
+                  booking.suggestionReason === "stock"
+                    ? "der Artikel liegt bereits dort."
+                    : "der Artikel lag zuletzt dort."
+                }`
+              : undefined
+          }
+          initialLocationId={booking.suggestedLocationId}
+          initialQuantity={booking.quantity}
+          item={bookingItem}
+          locations={locations}
+          mode="receipt"
+          onBooked={async () => {
+            await markSupplierOrderReceived(tenantId, booking.orderId);
+            await load();
+          }}
           onChanged={onChanged}
           onClose={() => setBooking(null)}
           tenantId={tenantId}
@@ -3508,26 +3731,42 @@ function AreaEndField({
 }
 
 function InventoryBookingDialog({
+  hint,
+  initialLocationId,
+  initialQuantity,
   item,
   locations,
   mode,
+  onBooked,
   onChanged,
   onClose,
   tenantId,
 }: {
+  /** Hinweis unter dem Titel, z. B. zum vorgeschlagenen Lagerplatz. */
+  hint?: string | undefined;
+  initialLocationId?: string | null;
+  initialQuantity?: number;
   item: InventoryItemSummary;
   locations: readonly InventoryLocation[];
   mode: "receipt" | "issue";
+  /** Nach erfolgreicher Buchung (z. B. Bestellung als geliefert markieren). */
+  onBooked?: () => Promise<void> | void;
   onChanged: InventoryChangedHandler;
   onClose: () => void;
   tenantId: string;
 }) {
   const activeLocations = locations.filter((location) => location.active);
-  const [quantity, setQuantity] = useState("1");
+  const [quantity, setQuantity] = useState(() =>
+    initialQuantity && initialQuantity > 0 ? String(initialQuantity) : "1",
+  );
   // Ausbuchen: nur Lagerorte mit Bestand, ein Bereich als ein Eintrag.
   const issueStock = item.stock.filter((entry) => entry.availableQuantity > 0);
   const [locationId, setLocationId] = useState(
     () =>
+      (initialLocationId &&
+      activeLocations.some((location) => location.id === initialLocationId)
+        ? initialLocationId
+        : undefined) ??
       (mode === "issue" && issueStock.length > 0
         ? issueStock[0]!.locationId
         : undefined) ??
@@ -3619,6 +3858,7 @@ function InventoryBookingDialog({
             } eingebucht.`
           : `${amount} ${item.unit} «${item.name}» eingebucht.`,
     );
+    if (saved) await onBooked?.();
     setSaving(false);
     if (saved) {
       clientRequest.discard();
@@ -3655,6 +3895,7 @@ function InventoryBookingDialog({
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            {hint ? <p className="inventory-booking__hint">{hint}</p> : null}
           </div>
           <button
             aria-label="Schliessen"

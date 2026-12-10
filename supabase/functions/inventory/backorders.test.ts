@@ -7,6 +7,8 @@ import {
   parseSupplierOrderAction,
   planBackorderAllocation,
   sortSupplierOrders,
+  suggestReceiptLocation,
+  summarizeOpenSupplierOrders,
 } from "./backorders.ts";
 
 const TENANT_ID = "00000000-0000-4000-8000-000000000001";
@@ -307,6 +309,7 @@ Deno.test("supplier orders: newest first", () => {
     expectedOn: null,
     note: null,
     orderedByName: null,
+    receivedAt: null,
     deletable: true,
   });
   assertEquals(
@@ -314,5 +317,56 @@ Deno.test("supplier orders: newest first", () => {
       (order) => order.id,
     ),
     ["b", "a"],
+  );
+});
+
+Deno.test("open supplier orders: summed per item, earliest delivery", () => {
+  assertEquals(
+    summarizeOpenSupplierOrders([
+      { itemId: "a", quantity: 5, orderedOn: "2026-12-01", expectedOn: "2026-12-20" },
+      { itemId: "a", quantity: 3, orderedOn: "2026-12-05", expectedOn: "2026-12-12" },
+      { itemId: "b", quantity: 1, orderedOn: "2026-12-02", expectedOn: null },
+    ]),
+    [
+      { itemId: "a", quantity: 8, expectedOn: "2026-12-12", lastOrderedOn: "2026-12-05" },
+      { itemId: "b", quantity: 1, expectedOn: null, lastOrderedOn: "2026-12-02" },
+    ],
+  );
+});
+
+Deno.test("supplier order: mark received needs a boolean", () => {
+  const base = { type: "markSupplierOrderReceived", tenantId: TENANT_ID, orderId: ITEM_A };
+  assertEquals(parseSupplierOrderAction({ ...base, received: true })?.type, "markSupplierOrderReceived");
+  assertEquals(parseSupplierOrderAction({ ...base, received: "ja" }), null);
+});
+
+Deno.test("receipt suggestion: place with most stock first", () => {
+  assertEquals(
+    suggestReceiptLocation({
+      stock: [
+        { locationId: "a", name: "G01", quantity: 2 },
+        { locationId: "b", name: "G02", quantity: 5 },
+      ],
+      history: ["c"],
+      active: new Set(["a", "b", "c"]),
+      occupied: new Set(),
+    }),
+    { locationId: "b", reason: "stock" },
+  );
+});
+
+Deno.test("receipt suggestion: last place unless another item is there", () => {
+  const base = {
+    stock: [],
+    history: ["x", "y", "z"],
+    active: new Set(["y", "z"]),
+  };
+  assertEquals(
+    suggestReceiptLocation({ ...base, occupied: new Set(["y"]) }),
+    { locationId: "z", reason: "history" },
+  );
+  assertEquals(
+    suggestReceiptLocation({ ...base, occupied: new Set(["y", "z"]) }),
+    null,
   );
 });

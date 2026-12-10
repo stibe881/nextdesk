@@ -25,7 +25,7 @@ import {
   TicketCreatedText,
   TicketPriorityText,
   TicketRequesterText,
-  TicketSlaPauseText,
+  TicketSlaText,
   TicketStatusBadge,
 } from "@/components/ticket-status-badge";
 import { TicketSwipeActions } from "@/components/ticket-swipe-actions";
@@ -1894,7 +1894,7 @@ function TicketRow({
           <TicketRequesterText name={ticket.requesterName} />
           <TicketPriorityText priority={ticket.priority} />
           <TicketCreatedText createdAt={ticket.createdAt} />
-          <TicketSlaPauseText pausedAt={ticket.slaPausedAt} />
+          <TicketSlaText ticket={ticket} />
         </View>
         <View style={styles.ticketState}>
           {watched ? (

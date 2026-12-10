@@ -34,6 +34,12 @@ import {
   type MobileInventoryOverview,
 } from "@/lib/inventory";
 import { areaEndOptions } from "@/lib/inventory-area";
+import {
+  formatOrderDate,
+  loadGoodsReceipt,
+  markGoodsReceiptDelivered,
+  type MobileGoodsReceiptOrder,
+} from "@/lib/inventory-goods-receipt";
 import { useInventoryItemImages } from "@/lib/inventory-images";
 import {
   bookingLocationChoices,
@@ -108,6 +114,13 @@ export default function InventoryScreen() {
   const [receiptSaving, setReceiptSaving] = useState(false);
   const [receiptError, setReceiptError] = useState("");
   const [notice, setNotice] = useState("");
+  // Wareneingang: offene Bestellungen beim Lieferanten (nur mit inventory.move).
+  const [receiptOrders, setReceiptOrders] = useState<MobileGoodsReceiptOrder[]>(
+    [],
+  );
+  const [showReceiptOrders, setShowReceiptOrders] = useState(false);
+  const [receiptOrder, setReceiptOrder] =
+    useState<MobileGoodsReceiptOrder | null>(null);
 
   const load = useCallback(async (pull = false) => {
     setError("");
@@ -119,7 +132,14 @@ export default function InventoryScreen() {
     try {
       const tenant = await loadCurrentTenant();
       setTenantId(tenant.id);
-      setOverview(await loadMobileInventory(tenant.id));
+      const nextOverview = await loadMobileInventory(tenant.id);
+      setOverview(nextOverview);
+      if (nextOverview.canMove) {
+        // Der Wareneingang ist eine Ergänzung: ein Fehler dort sperrt das Lager nicht.
+        setReceiptOrders(await loadGoodsReceipt(tenant.id).catch(() => []));
+      } else {
+        setReceiptOrders([]);
+      }
     } catch (nextError) {
       setOverview(null);
       setError(
@@ -200,10 +220,14 @@ export default function InventoryScreen() {
       ? receiptEndLocationId
       : null;
 
-  const openReceipt = (item: MobileInventoryItem) => {
+  const openReceipt = (
+    item: MobileInventoryItem,
+    order: MobileGoodsReceiptOrder | null = null,
+  ) => {
     setNotice("");
     setReceiptError("");
-    setReceiptQuantity("1");
+    setReceiptOrder(order);
+    setReceiptQuantity(order ? String(order.quantity) : "1");
     // Preselect the scanned place (for an area its first place, where it is
     // booked), else the item's first storage location, otherwise the only one.
     const scannedId = appliedLocation?.id.toLowerCase();
@@ -216,8 +240,16 @@ export default function InventoryScreen() {
         (entry) =>
           entry.id.toLowerCase() === stockEntry?.locationId.toLowerCase(),
       ) ?? locations.find((entry) => entry.name === item.locationName);
+    const suggested = order?.suggestedLocationId
+      ? locations.find(
+          (entry) =>
+            entry.id.toLowerCase() === order.suggestedLocationId?.toLowerCase(),
+        )
+      : undefined;
     setReceiptLocationId(
-      matching?.id ?? (locations.length === 1 ? locations[0].id : null),
+      suggested?.id ??
+        matching?.id ??
+        (locations.length === 1 ? locations[0].id : null),
     );
     setReceiptEndLocationId(null);
     setLocationQuery("");
@@ -229,6 +261,20 @@ export default function InventoryScreen() {
   const closeReceipt = () => {
     if (bookingBusy) return;
     setReceiptItem(null);
+    setReceiptOrder(null);
+  };
+
+  const openOrder = (order: MobileGoodsReceiptOrder) => {
+    const item = (overview?.items ?? []).find(
+      (entry) => entry.id.toLowerCase() === order.itemId.toLowerCase(),
+    );
+    if (!item) {
+      setNotice(
+        `«${order.itemName}» ist im Lager nicht sichtbar. Bitte in der Webversion einbuchen.`,
+      );
+      return;
+    }
+    openReceipt(item, order);
   };
 
   const postIssue = async (item: MobileInventoryItem, quantity: number) => {
@@ -333,12 +379,23 @@ export default function InventoryScreen() {
       const endName = locations.find(
         (location) => location.id === areaEnd,
       )?.name;
+      let delivered = "";
+      if (receiptOrder) {
+        try {
+          await markGoodsReceiptDelivered(tenantId, receiptOrder.orderId);
+          delivered = " Die Bestellung ist als geliefert markiert.";
+        } catch {
+          delivered =
+            " Die Bestellung konnte nicht als geliefert markiert werden.";
+        }
+      }
       setNotice(
         `${quantityFormat.format(quantity)} ${receiptItem.unit} «${receiptItem.name}» ${
           areaEnd && startName && endName ? `auf ${startName}–${endName} ` : ""
-        }eingebucht.`,
+        }eingebucht.${delivered}`,
       );
       setReceiptItem(null);
+      setReceiptOrder(null);
       void load(true);
     } catch (nextError) {
       setReceiptError(
@@ -432,6 +489,82 @@ export default function InventoryScreen() {
               </Text>
               <Text style={styles.summaryLabel}>Inventuren</Text>
             </View>
+          </View>
+        ) : null}
+
+        {canReceive && receiptOrders.length > 0 ? (
+          <View style={styles.receiptBox}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showReceiptOrders }}
+              onPress={() => setShowReceiptOrders((open) => !open)}
+              style={styles.receiptHeader}
+            >
+              <Ionicons
+                color={colors.primaryText}
+                name="cube-outline"
+                size={20}
+              />
+              <Text style={styles.receiptTitle}>
+                Wareneingang ({receiptOrders.length})
+              </Text>
+              <Ionicons
+                color={colors.subtle}
+                name={showReceiptOrders ? "chevron-up" : "chevron-down"}
+                size={18}
+              />
+            </Pressable>
+            {showReceiptOrders
+              ? receiptOrders.map((order) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${order.itemName} einbuchen`}
+                    disabled={order.serialTracked}
+                    key={order.orderId}
+                    onPress={() => openOrder(order)}
+                    style={styles.receiptOrder}
+                  >
+                    <View style={styles.receiptQuantity}>
+                      <Text style={styles.receiptQuantityText}>
+                        {quantityFormat.format(order.quantity)}
+                      </Text>
+                      <Text style={styles.receiptUnit}>{order.unit}</Text>
+                    </View>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text numberOfLines={2} style={styles.itemName}>
+                        {order.itemName}
+                      </Text>
+                      <Text style={styles.itemMeta}>
+                        {[
+                          order.supplier,
+                          order.orderedOn
+                            ? `bestellt ${formatOrderDate(order.orderedOn)}`
+                            : null,
+                          order.expectedOn
+                            ? `Liefertermin ${formatOrderDate(order.expectedOn)}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </Text>
+                      <Text style={styles.receiptSuggestion}>
+                        {order.serialTracked
+                          ? "Mit Seriennummern – nur in der Webversion"
+                          : order.suggestedLocationName
+                            ? `Vorschlag: ${order.suggestedLocationName}`
+                            : "Kein Lagerplatz-Vorschlag"}
+                      </Text>
+                    </View>
+                    {order.serialTracked ? null : (
+                      <Ionicons
+                        color={colors.subtle}
+                        name="chevron-forward"
+                        size={18}
+                      />
+                    )}
+                  </Pressable>
+                ))
+              : null}
           </View>
         ) : null}
 
@@ -641,6 +774,24 @@ export default function InventoryScreen() {
                     .filter(Boolean)
                     .join(" · ")}
                 </Text>
+                {receiptOrder ? (
+                  <Text style={styles.receiptSuggestion}>
+                    {`Bestellung ${quantityFormat.format(receiptOrder.quantity)} ${receiptOrder.unit}${
+                      receiptOrder.supplier
+                        ? ` bei ${receiptOrder.supplier}`
+                        : ""
+                    }. ${
+                      receiptOrder.suggestionReason === "stock"
+                        ? "Lagerplatz vorgeschlagen: Artikel liegt bereits dort."
+                        : receiptOrder.suggestionReason === "history"
+                          ? "Lagerplatz vorgeschlagen: Artikel lag früher dort."
+                          : tn(
+                              "Wähle den Lagerplatz.",
+                              "Wählen Sie den Lagerplatz.",
+                            )
+                    }`}
+                  </Text>
+                ) : null}
               </View>
 
               {receiptItem.serialTracked ? (
@@ -1114,6 +1265,44 @@ const useStyles = makeThemedStyles((c) => ({
   summaryCardAlert: { backgroundColor: c.errorSoft, borderColor: c.error },
   summaryLabel: { color: c.muted, fontSize: 11, fontWeight: "700" },
   summaryRow: { flexDirection: "row", gap: 10 },
+  receiptBox: {
+    backgroundColor: c.surface,
+    borderColor: c.border,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 8,
+    padding: 12,
+  },
+  receiptHeader: { alignItems: "center", flexDirection: "row", gap: 8 },
+  receiptTitle: {
+    color: c.foreground,
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  receiptOrder: {
+    alignItems: "center",
+    borderColor: c.border,
+    borderTopWidth: 1,
+    flexDirection: "row",
+    gap: 12,
+    paddingTop: 10,
+  },
+  receiptQuantity: {
+    alignItems: "center",
+    backgroundColor: c.primarySoft,
+    borderRadius: 10,
+    minWidth: 56,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  receiptQuantityText: {
+    color: c.primaryText,
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  receiptUnit: { color: c.primaryText, fontSize: 11, fontWeight: "700" },
+  receiptSuggestion: { color: c.primaryText, fontSize: 12, fontWeight: "700" },
   summaryValue: { color: c.foreground, fontSize: 22, fontWeight: "900" },
   title: {
     color: c.foreground,

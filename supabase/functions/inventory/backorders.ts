@@ -320,14 +320,23 @@ export type SupplierOrderAction =
       expectedOn: string | null;
       note: string | null;
     }
-  | { type: "deleteSupplierOrder"; tenantId: string; orderId: string };
+  | { type: "deleteSupplierOrder"; tenantId: string; orderId: string }
+  | {
+      type: "markSupplierOrderReceived";
+      tenantId: string;
+      orderId: string;
+      received: boolean;
+    }
+  | { type: "summarizeSupplierOrders"; tenantId: string };
 
 export function isSupplierOrderActionType(value: unknown): boolean {
   return (
     isRecord(value) &&
     (value.type === "listSupplierOrders" ||
       value.type === "recordSupplierOrder" ||
-      value.type === "deleteSupplierOrder")
+      value.type === "deleteSupplierOrder" ||
+      value.type === "markSupplierOrderReceived" ||
+      value.type === "summarizeSupplierOrders")
   );
 }
 
@@ -340,6 +349,23 @@ export function parseSupplierOrderAction(
     return hasOnlyKeys(value, ["type", "tenantId", "itemId"]) &&
       isUuid(value.itemId)
       ? { type: "listSupplierOrders", tenantId, itemId: value.itemId.toLowerCase() }
+      : null;
+  }
+  if (value.type === "summarizeSupplierOrders") {
+    return hasOnlyKeys(value, ["type", "tenantId"])
+      ? { type: "summarizeSupplierOrders", tenantId }
+      : null;
+  }
+  if (value.type === "markSupplierOrderReceived") {
+    return hasOnlyKeys(value, ["type", "tenantId", "orderId", "received"]) &&
+      isUuid(value.orderId) &&
+      typeof value.received === "boolean"
+      ? {
+          type: "markSupplierOrderReceived",
+          tenantId,
+          orderId: value.orderId.toLowerCase(),
+          received: value.received,
+        }
       : null;
   }
   if (value.type === "deleteSupplierOrder") {
@@ -412,6 +438,8 @@ export type SupplierOrderEntry = {
   expectedOn: string | null;
   note: string | null;
   orderedByName: string | null;
+  /** Zeitpunkt «geliefert»; null, solange die Bestellung offen ist. */
+  receivedAt: string | null;
   /** Nur von Hand erfasste Bestellungen lassen sich löschen. */
   deletable: boolean;
 };
@@ -423,4 +451,103 @@ export function sortSupplierOrders(
   return [...entries].sort(
     (a, b) => b.orderedOn.localeCompare(a.orderedOn) || a.id.localeCompare(b.id),
   );
+}
+
+export type OpenSupplierOrderSummary = {
+  itemId: string;
+  /** Summe der offenen Bestellungen. */
+  quantity: number;
+  /** Frühester Liefertermin der offenen Bestellungen. */
+  expectedOn: string | null;
+  /** Datum der letzten offenen Bestellung. */
+  lastOrderedOn: string;
+};
+
+/** Offene Bestellungen je Artikel zusammenfassen. */
+export function summarizeOpenSupplierOrders(
+  rows: readonly {
+    itemId: string;
+    quantity: number;
+    orderedOn: string;
+    expectedOn: string | null;
+  }[],
+): OpenSupplierOrderSummary[] {
+  const byItem = new Map<string, OpenSupplierOrderSummary>();
+  for (const row of rows) {
+    const current = byItem.get(row.itemId);
+    if (!current) {
+      byItem.set(row.itemId, {
+        itemId: row.itemId,
+        quantity: row.quantity,
+        expectedOn: row.expectedOn,
+        lastOrderedOn: row.orderedOn,
+      });
+      continue;
+    }
+    current.quantity = Math.round((current.quantity + row.quantity) * 1000) / 1000;
+    if (
+      row.expectedOn &&
+      (!current.expectedOn || row.expectedOn < current.expectedOn)
+    ) {
+      current.expectedOn = row.expectedOn;
+    }
+    if (row.orderedOn > current.lastOrderedOn) {
+      current.lastOrderedOn = row.orderedOn;
+    }
+  }
+  return [...byItem.values()];
+}
+
+// Wareneingang: Lagerplatz-Vorschlag für eine eintreffende Bestellung.
+
+export type ReceiptSuggestion = {
+  locationId: string;
+  /** «stock»: Artikel liegt dort; «history»: lag dort zuletzt. */
+  reason: "stock" | "history";
+};
+
+/**
+ * Schlägt den Lagerplatz vor: zuerst der aktive Platz mit dem meisten
+ * Bestand des Artikels; ohne Bestand der Platz, an dem er zuletzt
+ * eingebucht wurde, sofern dort inzwischen kein anderer Artikel liegt.
+ */
+export function suggestReceiptLocation(input: {
+  /** Bestand des Artikels je Lagerort (nur aktive Plätze). */
+  stock: readonly { locationId: string; name: string; quantity: number }[];
+  /** Frühere Einbuchungsorte des Artikels, neueste zuerst. */
+  history: readonly string[];
+  /** Aktive Lagerorte. */
+  active: ReadonlySet<string>;
+  /** Lagerorte, an denen ein anderer Artikel liegt. */
+  occupied: ReadonlySet<string>;
+}): ReceiptSuggestion | null {
+  const best = input.stock
+    .filter((entry) => entry.quantity > 0 && input.active.has(entry.locationId))
+    .sort(
+      (a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name),
+    )[0];
+  if (best) return { locationId: best.locationId, reason: "stock" };
+  for (const locationId of input.history) {
+    if (!input.active.has(locationId)) continue;
+    if (input.occupied.has(locationId)) continue;
+    return { locationId, reason: "history" };
+  }
+  return null;
+}
+
+export type GoodsReceiptAction = { type: "listGoodsReceipt"; tenantId: string };
+
+export function isGoodsReceiptActionType(value: unknown): boolean {
+  return isRecord(value) && value.type === "listGoodsReceipt";
+}
+
+export function parseGoodsReceiptAction(
+  value: unknown,
+): GoodsReceiptAction | null {
+  return isRecord(value) &&
+    value.type === "listGoodsReceipt" &&
+    isUuid(value.tenantId) &&
+    hasOnlyKeys(value, ["type", "tenantId"])
+    ? { type: "listGoodsReceipt", tenantId: value.tenantId.toLowerCase() }
+    : null;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PriorityList } from "../lib/my-priorities";
-import { openSlaPause, slaPausedLabel } from "../lib/sla-pause";
+import { openSlaPause, slaDueLabel, slaPausedLabel } from "../lib/sla-pause";
 import { priorityPartFromList } from "../lib/widget-snapshot";
 
 const NOW = Date.parse("2026-11-13T15:00:00Z"); // 16:00 in Zürich
@@ -62,5 +62,43 @@ describe("SLA-Pause", () => {
     expect(priorityPartFromList(list).slaDueAt).toEqual([
       "2026-11-13T14:00:00.000Z",
     ]);
+  });
+});
+
+describe("slaDueLabel", () => {
+  const now = Date.parse("2026-12-10T12:00:00Z");
+  const open = { resolved: false, slaPausedAt: null };
+  it("zeigt die Restzeit mit Risiko wie im Web", () => {
+    expect(
+      slaDueLabel({ ...open, resolutionDueAt: "2026-12-10T12:30:00Z" }, now),
+    ).toEqual({ label: "SLA in 30 min", risk: "kritisch" });
+    expect(
+      slaDueLabel({ ...open, resolutionDueAt: "2026-12-10T15:00:00Z" }, now),
+    ).toEqual({ label: "SLA in 3 h", risk: "warnung" });
+    expect(
+      slaDueLabel({ ...open, resolutionDueAt: "2026-12-13T12:00:00Z" }, now),
+    ).toEqual({ label: "SLA in 3 Tagen", risk: "ok" });
+    expect(
+      slaDueLabel({ ...open, resolutionDueAt: "2026-12-10T11:00:00Z" }, now),
+    ).toEqual({ label: "SLA überfällig", risk: "kritisch" });
+  });
+  it("zeigt nichts für geschlossene Tickets oder ohne Ziel, Pause hat Vorrang", () => {
+    expect(
+      slaDueLabel(
+        { resolved: true, resolutionDueAt: "2026-12-10T11:00:00Z" },
+        now,
+      ),
+    ).toBeNull();
+    expect(slaDueLabel({ ...open, resolutionDueAt: null }, now)).toBeNull();
+    expect(
+      slaDueLabel(
+        {
+          resolved: false,
+          slaPausedAt: "2026-12-10T09:00:00Z",
+          resolutionDueAt: "2026-12-10T11:00:00Z",
+        },
+        now,
+      )?.label,
+    ).toMatch(/^SLA pausiert seit/);
   });
 });
