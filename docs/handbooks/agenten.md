@@ -1562,6 +1562,8 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 3. Menge und Lagerplatz sind vorgeschlagen: zuerst der Platz, an dem der Artikel bereits liegt; liegt er nirgends mehr, der Platz, an dem er zuletzt lag, solange dort kein anderer Artikel ist. Passe sie bei Bedarf an.
 4. Bestätige mit **Einbuchen**. Die Ware ist gebucht, und die Bestellung gilt als geliefert.
 
+In der App tippst du unter **Lager** auf **Wareneingang**, dann auf die Bestellung. Das Buchungsblatt öffnet sich mit Menge und vorgeschlagenem Lagerplatz; nach **Einbuchen** gilt die Bestellung ebenfalls als geliefert. Artikel mit Seriennummern buchst du in der Webversion ein.
+
 ### Wie markiere ich einen Artikel, den wir nicht mehr bestellen?
 
 1. Öffne **Lager → Artikel** und klicke beim Artikel auf **Bearbeiten**.
