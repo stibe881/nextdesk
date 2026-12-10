@@ -1,0 +1,371 @@
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { Trash2, X } from "lucide-react";
+
+import { confirmDialog } from "./app-dialog";
+import { functionErrorMessage } from "./lib/function-error";
+import { formatDate } from "./lib/shop";
+import { supabase } from "./lib/supabase";
+
+/** Eine Bestellung beim Lieferanten (Antwort von listSupplierOrders). */
+export type SupplierOrder = {
+  id: string;
+  source: "manual" | "shop";
+  quantity: number;
+  orderedOn: string;
+  supplier: string | null;
+  reference: string | null;
+  expectedOn: string | null;
+  note: string | null;
+  orderedByName: string | null;
+  deletable: boolean;
+};
+
+function text(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+/** Tolerant: unvollständige Einträge werden übergangen. */
+export function parseSupplierOrders(value: unknown): SupplierOrder[] | null {
+  const data =
+    typeof value === "object" && value !== null && "data" in value
+      ? (value as { data: unknown }).data
+      : value;
+  if (typeof data !== "object" || data === null) return null;
+  const orders = (data as { orders?: unknown }).orders;
+  if (!Array.isArray(orders)) return null;
+  return orders.flatMap((entry): SupplierOrder[] => {
+    if (typeof entry !== "object" || entry === null) return [];
+    const row = entry as Record<string, unknown>;
+    if (
+      typeof row.id !== "string" ||
+      typeof row.orderedOn !== "string" ||
+      typeof row.quantity !== "number"
+    ) {
+      return [];
+    }
+    return [
+      {
+        id: row.id,
+        source: row.source === "shop" ? "shop" : "manual",
+        quantity: row.quantity,
+        orderedOn: row.orderedOn,
+        supplier: text(row.supplier),
+        reference: text(row.reference),
+        expectedOn: text(row.expectedOn),
+        note: text(row.note),
+        orderedByName: text(row.orderedByName),
+        deletable: row.deletable === true,
+      },
+    ];
+  });
+}
+
+/** Lokales Datum als «JJJJ-MM-TT» (für das Datumsfeld). */
+function today(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function amount(value: number, unit: string): string {
+  return `${new Intl.NumberFormat("de-CH", { maximumFractionDigits: 3 }).format(value)} ${unit}`;
+}
+
+/**
+ * Bestellungen eines Artikels beim Lieferanten: wer wann wie viel bestellt
+ * hat. Die Lagerverwaltung erfasst neue Bestellungen und löscht falsche.
+ */
+export function InventorySupplierOrdersDialog({
+  canManage,
+  item,
+  onClose,
+  tenantId,
+}: {
+  canManage: boolean;
+  item: {
+    id: string;
+    name: string;
+    articleNumber: string | null;
+    unit: string;
+  };
+  onClose: () => void;
+  tenantId: string;
+}) {
+  const [orders, setOrders] = useState<SupplierOrder[] | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [quantity, setQuantity] = useState("");
+  const [orderedOn, setOrderedOn] = useState(today);
+  const [supplier, setSupplier] = useState("");
+  const [reference, setReference] = useState("");
+  const [expectedOn, setExpectedOn] = useState("");
+  const [note, setNote] = useState("");
+
+  const load = useCallback(async () => {
+    if (!supabase) return;
+    try {
+      const { data, error: invokeError } =
+        await supabase.functions.invoke<unknown>("inventory", {
+          body: { type: "listSupplierOrders", tenantId, itemId: item.id },
+        });
+      if (invokeError) throw invokeError;
+      const parsed = parseSupplierOrders(data);
+      if (!parsed) throw new Error("Die Bestellungen sind unvollständig.");
+      setOrders(parsed);
+      // Vorschlag: Lieferant der letzten Bestellung.
+      setSupplier(
+        (current) =>
+          current || parsed.find((order) => order.supplier)?.supplier || "",
+      );
+    } catch (loadError) {
+      setError(
+        await functionErrorMessage(
+          loadError,
+          "Die Bestellungen konnten nicht geladen werden.",
+        ),
+      );
+    }
+  }, [item.id, tenantId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !saving) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, saving]);
+
+  const parsedQuantity = Number(quantity.replace(",", "."));
+  const valid =
+    Number.isFinite(parsedQuantity) && parsedQuantity > 0 && orderedOn !== "";
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase || !valid || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const { error: invokeError } = await supabase.functions.invoke<unknown>(
+        "inventory",
+        {
+          body: {
+            type: "recordSupplierOrder",
+            tenantId,
+            itemId: item.id,
+            quantity: Math.round(parsedQuantity * 1000) / 1000,
+            orderedOn,
+            supplier: supplier.trim() || null,
+            reference: reference.trim() || null,
+            expectedOn: expectedOn || null,
+            note: note.trim() || null,
+          },
+        },
+      );
+      if (invokeError) throw invokeError;
+      setQuantity("");
+      setReference("");
+      setExpectedOn("");
+      setNote("");
+      await load();
+    } catch (saveError) {
+      setError(
+        await functionErrorMessage(
+          saveError,
+          "Die Bestellung konnte nicht gespeichert werden.",
+        ),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (order: SupplierOrder) => {
+    if (!supabase || saving) return;
+    if (
+      !(await confirmDialog(
+        `Bestellung vom ${formatDate(order.orderedOn)} über ${amount(order.quantity, item.unit)} löschen?`,
+        { confirmLabel: "Löschen", tone: "danger" },
+      ))
+    ) {
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const { error: invokeError } = await supabase.functions.invoke<unknown>(
+        "inventory",
+        { body: { type: "deleteSupplierOrder", tenantId, orderId: order.id } },
+      );
+      if (invokeError) throw invokeError;
+      await load();
+    } catch (deleteError) {
+      setError(
+        await functionErrorMessage(
+          deleteError,
+          "Die Bestellung konnte nicht gelöscht werden.",
+        ),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="inventory-booking-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !saving) onClose();
+      }}
+    >
+      <div
+        aria-labelledby="inventory-supplier-orders-title"
+        aria-modal="true"
+        className="inventory-booking inventory-supplier-orders"
+        role="dialog"
+      >
+        <header className="inventory-booking__header">
+          <div>
+            <p className="eyebrow">BESTELLUNGEN BEIM LIEFERANTEN</p>
+            <h2 id="inventory-supplier-orders-title">{item.name}</h2>
+            {item.articleNumber ? <p>{item.articleNumber}</p> : null}
+          </div>
+          <button
+            aria-label="Schliessen"
+            className="more-button"
+            disabled={saving}
+            onClick={onClose}
+            type="button"
+          >
+            <X aria-hidden="true" size={18} />
+          </button>
+        </header>
+
+        {error ? (
+          <p className="ticket-detail-message error" role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        {orders === null && !error ? (
+          <p className="inventory__muted">Bestellungen werden geladen …</p>
+        ) : null}
+        {orders && orders.length === 0 ? (
+          <p className="inventory__muted">
+            Für diesen Artikel ist noch keine Bestellung erfasst.
+          </p>
+        ) : null}
+        {orders && orders.length > 0 ? (
+          <ul className="inventory-supplier-orders__list">
+            {orders.map((order) => (
+              <li key={`${order.source}-${order.id}`}>
+                <div>
+                  <strong>
+                    {formatDate(order.orderedOn)} ·{" "}
+                    {amount(order.quantity, item.unit)}
+                    {order.supplier ? ` · ${order.supplier}` : ""}
+                  </strong>
+                  <small>
+                    {[
+                      `bestellt von ${order.orderedByName ?? "unbekannt"}`,
+                      order.reference ? `Bestellnr. ${order.reference}` : null,
+                      order.expectedOn
+                        ? `Liefertermin ${formatDate(order.expectedOn)}`
+                        : null,
+                      order.source === "shop" ? "aus Shop-Bedarf" : null,
+                      order.note,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                </div>
+                {canManage && order.deletable ? (
+                  <button
+                    aria-label="Bestellung löschen"
+                    className="icon-button"
+                    disabled={saving}
+                    onClick={() => void remove(order)}
+                    title="Löschen"
+                    type="button"
+                  >
+                    <Trash2 aria-hidden="true" size={15} />
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        {canManage ? (
+          <form
+            className="inventory-supplier-orders__form"
+            onSubmit={(event) => void submit(event)}
+          >
+            <h3>Bestellung erfassen</h3>
+            <div className="inventory-supplier-orders__fields">
+              <label>
+                Menge ({item.unit}) *
+                <input
+                  inputMode="decimal"
+                  onChange={(event) => setQuantity(event.target.value)}
+                  required
+                  value={quantity}
+                />
+              </label>
+              <label>
+                Bestellt am *
+                <input
+                  onChange={(event) => setOrderedOn(event.target.value)}
+                  required
+                  type="date"
+                  value={orderedOn}
+                />
+              </label>
+              <label>
+                Lieferant
+                <input
+                  autoComplete="off"
+                  maxLength={160}
+                  onChange={(event) => setSupplier(event.target.value)}
+                  value={supplier}
+                />
+              </label>
+              <label>
+                Bestellnummer
+                <input
+                  autoComplete="off"
+                  maxLength={160}
+                  onChange={(event) => setReference(event.target.value)}
+                  value={reference}
+                />
+              </label>
+              <label>
+                Liefertermin
+                <input
+                  onChange={(event) => setExpectedOn(event.target.value)}
+                  type="date"
+                  value={expectedOn}
+                />
+              </label>
+              <label>
+                Notiz
+                <input
+                  autoComplete="off"
+                  maxLength={1000}
+                  onChange={(event) => setNote(event.target.value)}
+                  value={note}
+                />
+              </label>
+            </div>
+            <button disabled={!valid || saving} type="submit">
+              {saving ? "Wird gespeichert …" : "Bestellung speichern"}
+            </button>
+          </form>
+        ) : null}
+      </div>
+    </div>
+  );
+}

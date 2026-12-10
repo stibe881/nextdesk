@@ -4,7 +4,9 @@ import {
   groupBackorders,
   isBackorderActionType,
   parseBackorderAction,
+  parseSupplierOrderAction,
   planBackorderAllocation,
+  sortSupplierOrders,
 } from "./backorders.ts";
 
 const TENANT_ID = "00000000-0000-4000-8000-000000000001";
@@ -251,4 +253,66 @@ Deno.test("backorder actions are validated strictly", () => {
   );
   assert(isBackorderActionType({ type: "manageBackorders" }));
   assert(!isBackorderActionType({ type: "workspace" }));
+});
+
+Deno.test("supplier order: valid request is normalised", () => {
+  assertEquals(
+    parseSupplierOrderAction({
+      type: "recordSupplierOrder",
+      tenantId: TENANT_ID,
+      itemId: ITEM_A,
+      quantity: 10,
+      orderedOn: "2026-12-10",
+      supplier: " Brack ",
+      reference: "",
+      expectedOn: null,
+      note: null,
+    }),
+    {
+      type: "recordSupplierOrder",
+      tenantId: TENANT_ID,
+      itemId: ITEM_A,
+      quantity: 10,
+      orderedOn: "2026-12-10",
+      supplier: "Brack",
+      reference: null,
+      expectedOn: null,
+      note: null,
+    },
+  );
+});
+
+Deno.test("supplier order: rejects missing date, bad quantity, extra keys", () => {
+  const base = {
+    type: "recordSupplierOrder",
+    tenantId: TENANT_ID,
+    itemId: ITEM_A,
+    quantity: 1,
+    orderedOn: "2026-12-10",
+  };
+  assertEquals(parseSupplierOrderAction({ ...base, orderedOn: null }), null);
+  assertEquals(parseSupplierOrderAction({ ...base, quantity: 0 }), null);
+  assertEquals(parseSupplierOrderAction({ ...base, quantity: 0.0001 }), null);
+  assertEquals(parseSupplierOrderAction({ ...base, extra: 1 }), null);
+});
+
+Deno.test("supplier orders: newest first", () => {
+  const entry = (id: string, orderedOn: string) => ({
+    id,
+    source: "manual" as const,
+    quantity: 1,
+    orderedOn,
+    supplier: null,
+    reference: null,
+    expectedOn: null,
+    note: null,
+    orderedByName: null,
+    deletable: true,
+  });
+  assertEquals(
+    sortSupplierOrders([entry("a", "2026-01-01"), entry("b", "2026-12-01")]).map(
+      (order) => order.id,
+    ),
+    ["b", "a"],
+  );
 });

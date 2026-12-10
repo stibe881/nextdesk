@@ -304,3 +304,123 @@ export function parseBackorderAction(value: unknown): BackorderAction | null {
     note,
   };
 }
+
+// Bestellungen beim Lieferanten (Tabelle inventory_supplier_orders).
+
+export type SupplierOrderAction =
+  | { type: "listSupplierOrders"; tenantId: string; itemId: string }
+  | {
+      type: "recordSupplierOrder";
+      tenantId: string;
+      itemId: string;
+      quantity: number;
+      orderedOn: string;
+      supplier: string | null;
+      reference: string | null;
+      expectedOn: string | null;
+      note: string | null;
+    }
+  | { type: "deleteSupplierOrder"; tenantId: string; orderId: string };
+
+export function isSupplierOrderActionType(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    (value.type === "listSupplierOrders" ||
+      value.type === "recordSupplierOrder" ||
+      value.type === "deleteSupplierOrder")
+  );
+}
+
+export function parseSupplierOrderAction(
+  value: unknown,
+): SupplierOrderAction | null {
+  if (!isRecord(value) || !isUuid(value.tenantId)) return null;
+  const tenantId = value.tenantId.toLowerCase();
+  if (value.type === "listSupplierOrders") {
+    return hasOnlyKeys(value, ["type", "tenantId", "itemId"]) &&
+      isUuid(value.itemId)
+      ? { type: "listSupplierOrders", tenantId, itemId: value.itemId.toLowerCase() }
+      : null;
+  }
+  if (value.type === "deleteSupplierOrder") {
+    return hasOnlyKeys(value, ["type", "tenantId", "orderId"]) &&
+      isUuid(value.orderId)
+      ? {
+          type: "deleteSupplierOrder",
+          tenantId,
+          orderId: value.orderId.toLowerCase(),
+        }
+      : null;
+  }
+  if (value.type !== "recordSupplierOrder") return null;
+  if (
+    !hasOnlyKeys(value, [
+      "type",
+      "tenantId",
+      "itemId",
+      "quantity",
+      "orderedOn",
+      "supplier",
+      "reference",
+      "expectedOn",
+      "note",
+    ]) ||
+    !isUuid(value.itemId) ||
+    typeof value.quantity !== "number" ||
+    !Number.isFinite(value.quantity) ||
+    value.quantity <= 0 ||
+    value.quantity > 1_000_000 ||
+    Math.round(value.quantity * 1000) !== value.quantity * 1000
+  ) {
+    return null;
+  }
+  const orderedOn = optionalDate(value.orderedOn);
+  const expectedOn = optionalDate(value.expectedOn);
+  const supplier = optionalText(value.supplier, 160);
+  const reference = optionalText(value.reference, 160);
+  const note = optionalText(value.note, 1000);
+  if (
+    !orderedOn ||
+    expectedOn === undefined ||
+    supplier === undefined ||
+    reference === undefined ||
+    note === undefined
+  ) {
+    return null;
+  }
+  return {
+    type: "recordSupplierOrder",
+    tenantId,
+    itemId: value.itemId.toLowerCase(),
+    quantity: value.quantity,
+    orderedOn,
+    supplier,
+    reference,
+    expectedOn,
+    note,
+  };
+}
+
+export type SupplierOrderEntry = {
+  id: string;
+  /** «manual»: von Hand erfasst; «shop»: Shop-Bedarf als bestellt markiert. */
+  source: "manual" | "shop";
+  quantity: number;
+  orderedOn: string;
+  supplier: string | null;
+  reference: string | null;
+  expectedOn: string | null;
+  note: string | null;
+  orderedByName: string | null;
+  /** Nur von Hand erfasste Bestellungen lassen sich löschen. */
+  deletable: boolean;
+};
+
+/** Neueste Bestellung zuerst. */
+export function sortSupplierOrders(
+  entries: readonly SupplierOrderEntry[],
+): SupplierOrderEntry[] {
+  return [...entries].sort(
+    (a, b) => b.orderedOn.localeCompare(a.orderedOn) || a.id.localeCompare(b.id),
+  );
+}

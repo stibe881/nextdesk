@@ -1546,6 +1546,14 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
+### Wie sehe ich, wer einen Artikel beim Lieferanten bestellt hat?
+
+1. Öffne **Lager → Artikel**.
+2. Klicke beim Artikel auf **Bestellungen**.
+3. Die Liste zeigt jede Bestellung mit Datum, Menge, Lieferant und der Person, die bestellt hat, die neueste zuoberst. Auch Shop-Bedarfe, die unter **Beschaffung** als bestellt markiert wurden, stehen dort.
+4. Als Lagerverwaltung erfasst du unter **Bestellung erfassen** eine neue Bestellung: Menge und **Bestellt am** sind Pflicht, Lieferant, Bestellnummer, Liefertermin und Notiz sind freiwillig. Klicke auf **Bestellung speichern**.
+5. Eine falsch erfasste Bestellung löschst du mit dem Papierkorb.
+
 ### Wie markiere ich einen Artikel, den wir nicht mehr bestellen?
 
 1. Öffne **Lager → Artikel** und klicke beim Artikel auf **Bearbeiten**.
