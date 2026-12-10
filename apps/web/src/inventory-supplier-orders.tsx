@@ -109,6 +109,7 @@ export function InventorySupplierOrdersDialog({
   const [quantity, setQuantity] = useState("");
   const [orderedOn, setOrderedOn] = useState(today);
   const [supplier, setSupplier] = useState("");
+  const [expectedOn, setExpectedOn] = useState("");
   const [note, setNote] = useState("");
 
   const load = useCallback(async () => {
@@ -171,13 +172,14 @@ export function InventorySupplierOrdersDialog({
             orderedOn,
             supplier: supplier.trim() || null,
             reference: null,
-            expectedOn: null,
+            expectedOn: expectedOn || null,
             note: note.trim() || null,
           },
         },
       );
       if (invokeError) throw invokeError;
       setQuantity("");
+      setExpectedOn("");
       setNote("");
       await load();
     } catch (saveError) {
@@ -350,6 +352,15 @@ export function InventorySupplierOrdersDialog({
                 />
               </label>
               <label>
+                Liefertermin (optional)
+                <input
+                  min={orderedOn || undefined}
+                  onChange={(event) => setExpectedOn(event.target.value)}
+                  type="date"
+                  value={expectedOn}
+                />
+              </label>
+              <label className="inventory-supplier-orders__wide">
                 Notiz
                 <input
                   autoComplete="off"
