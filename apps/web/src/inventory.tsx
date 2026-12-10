@@ -3714,13 +3714,18 @@ function AreaEndField({
   value: string;
 }) {
   const options = areaEndOptions(locations, startId);
-  if (options.length === 0) return null;
+  const hint = !startId
+    ? tn(
+        "Wähle zuerst den ersten Lagerplatz. Danach kannst du hier weitere Plätze derselben Reihe zu einem Bereich zusammenfassen.",
+        "Wählen Sie zuerst den ersten Lagerplatz. Danach können Sie hier weitere Plätze derselben Reihe zu einem Bereich zusammenfassen.",
+      )
+    : options.length === 0
+      ? "Für diesen Lagerplatz gibt es keine weiteren Plätze in derselben Reihe."
+      : "Mehrere Plätze gelten als ein Lagerplatz: Die Menge wird einmal gebucht, und alle Plätze sind belegt, bis der Bestand ausgebucht ist. Nur die letzte Zahl darf sich unterscheiden.";
   return (
-    <FormField
-      hint="Mehrere Plätze gelten als ein Lagerplatz: Die Menge wird einmal gebucht, und alle Plätze sind belegt, bis der Bestand ausgebucht ist. Nur die letzte Zahl darf sich unterscheiden."
-      label="Bis Lagerplatz (Bereich, optional)"
-    >
+    <FormField hint={hint} label="Bis Lagerplatz (Bereich, optional)">
       <LocationSearchInput
+        disabled={options.length === 0}
         locations={options}
         onChange={onChange}
         placeholder="Nur dieser Lagerplatz"

@@ -1559,7 +1559,7 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
 1. Öffne **Lager → Wareneingang**. Dort stehen alle offenen Bestellungen beim Lieferanten mit Menge, Lieferant, Bestelldatum und Liefertermin.
 2. Klicke bei der eingetroffenen Bestellung auf **Einbuchen**.
-3. Menge und Lagerplatz sind vorgeschlagen: zuerst der Platz, an dem der Artikel bereits liegt; liegt er nirgends mehr, der Platz, an dem er zuletzt lag, solange dort kein anderer Artikel ist. Passe sie bei Bedarf an.
+3. Menge und Lagerplatz sind vorgeschlagen: zuerst der Platz, an dem der Artikel bereits liegt; liegt er nirgends mehr, der Platz, an dem er zuletzt lag, solange dort kein anderer Artikel ist. Passe sie bei Bedarf an. Soll die Ware mehrere Plätze derselben Reihe belegen, wähle unter **Bis Lagerplatz (Bereich, optional)** den letzten Platz.
 4. Bestätige mit **Einbuchen**. Die Ware ist gebucht, und die Bestellung gilt als geliefert.
 
 In der App tippst du unter **Lager** auf **Wareneingang**, dann auf die Bestellung. Das Buchungsblatt öffnet sich mit Menge und vorgeschlagenem Lagerplatz; nach **Einbuchen** gilt die Bestellung ebenfalls als geliefert. Artikel mit Seriennummern buchst du in der Webversion ein.
