@@ -152,6 +152,10 @@ export type WorkspaceItem = {
   active: boolean;
   /** Is handed out and returned (shop offers it as a loan article). */
   loanItem: boolean;
+  /** Is no longer ordered (Auslaufartikel); no reorders or low-stock alerts. */
+  discontinued: boolean;
+  /** Item that replaces a discontinued item; null when none is named. */
+  successorItemId: string | null;
   /** Department of the item; null for items shared by all departments. */
   departmentId: string | null;
 };
@@ -295,6 +299,10 @@ type ItemValues = {
   active?: boolean;
   /** Loan article: handed out and returned instead of consumed. */
   loanItem?: boolean;
+  /** No longer ordered (Auslaufartikel). */
+  discontinued?: boolean;
+  /** Successor of a discontinued item; null removes it. */
+  successorItemId?: string | null;
   /**
    * Requested department, resolved against the caller's scope. On create it
    * may be left out when the caller has one department; on update it moves
@@ -710,6 +718,8 @@ function parseItemValues(value: unknown): ItemValues | null {
     "privateNote",
     "active",
     "loanItem",
+    "discontinued",
+    "successorItemId",
     "departmentId",
   ] as const;
   // Inventory identifiers deliberately have no Edge command in migration 0068.
@@ -772,6 +782,19 @@ function parseItemValues(value: unknown): ItemValues | null {
   if (Object.hasOwn(value, "loanItem")) {
     if (typeof value.loanItem !== "boolean") return null;
     result.loanItem = value.loanItem;
+  }
+  if (Object.hasOwn(value, "discontinued")) {
+    if (typeof value.discontinued !== "boolean") return null;
+    result.discontinued = value.discontinued;
+  }
+  if (Object.hasOwn(value, "successorItemId")) {
+    if (value.successorItemId === null || value.successorItemId === "") {
+      result.successorItemId = null;
+    } else if (isUuid(value.successorItemId)) {
+      result.successorItemId = value.successorItemId.toLowerCase();
+    } else {
+      return null;
+    }
   }
   if (Object.hasOwn(value, "departmentId")) {
     if (value.departmentId === null || value.departmentId === "") {
@@ -1774,6 +1797,8 @@ type ItemSeed = {
   targetQuantity: number;
   active: boolean;
   loanItem: boolean;
+  discontinued: boolean;
+  successorItemId: string | null;
   departmentId: string | null;
 };
 
@@ -1808,10 +1833,15 @@ function workspaceItemSeed(value: unknown): ItemSeed | typeof INVALID {
     value.department_id === null || value.department_id === undefined
       ? null
       : requiredUuid(value.department_id);
+  const successorItemId =
+    value.successor_item_id === null || value.successor_item_id === undefined
+      ? null
+      : requiredUuid(value.successor_item_id);
   if (
     id === INVALID ||
     name === INVALID ||
     departmentId === INVALID ||
+    successorItemId === INVALID ||
     articleNumber === INVALID ||
     unit === INVALID ||
     minQuantity === INVALID ||
@@ -1832,6 +1862,8 @@ function workspaceItemSeed(value: unknown): ItemSeed | typeof INVALID {
     targetQuantity,
     active: value.active,
     loanItem: value.loan_item === true,
+    discontinued: value.discontinued === true,
+    successorItemId,
     departmentId,
   };
 }
@@ -2271,6 +2303,7 @@ export function toWorkspaceContract(
     );
   }
 
+  const visibleItemIds = new Set(items.map((item) => item.id));
   const publicItems: WorkspaceItem[] = items.map((item) => {
     const total = totals.get(item.id);
     const stock = stockByItem.get(item.id) ?? [];
@@ -2299,13 +2332,21 @@ export function toWorkspaceContract(
       stock,
       active: item.active,
       loanItem: item.loanItem,
+      discontinued: item.discontinued,
+      // Only a successor the caller can see (same workspace view).
+      successorItemId:
+        item.successorItemId && visibleItemIds.has(item.successorItemId)
+          ? item.successorItemId
+          : null,
       departmentId: item.departmentId,
     };
   });
-  // Without a minimum (0; e.g. software or loan articles) an article is never low.
+  // Without a minimum (0; e.g. software or loan articles) an article is never
+  // low; a discontinued article is no longer ordered, so it is never low either.
   const lowStockItems = publicItems.filter(
     (item) =>
       item.active &&
+      !item.discontinued &&
       item.minQuantity > 0 &&
       item.availableQuantity <= item.minQuantity,
   );
@@ -2581,7 +2622,7 @@ async function workspace(
         admin
           .from("inventory_items")
           .select(
-            "id,name,article_number,unit,tracking_mode,minimum_quantity,target_quantity,active,loan_item,department_id",
+            "id,name,article_number,unit,tracking_mode,minimum_quantity,target_quantity,active,loan_item,discontinued,successor_item_id,department_id",
           )
           .eq("tenant_id", action.tenantId),
         scope,
@@ -3834,19 +3875,54 @@ async function manage(
       ),
     );
     const receipt = mutationReceipt(raw);
-    // The loan flag is not part of the upsert function: set it on the saved
-    // row (same tenant, the row the function just wrote or changed).
+    // Loan flag, «no longer ordered» and successor are not part of the upsert
+    // function: set them on the saved row (same tenant, the row the function
+    // just wrote or changed).
+    const savedItemId =
+      action.operation === "create" ? receipt.id : action.itemId;
+    const extra: Record<string, JsonValue> = {};
     if (action.values?.loanItem !== undefined) {
-      const savedItemId =
-        action.operation === "create" ? receipt.id : action.itemId;
-      if (typeof savedItemId === "string" && isUuid(savedItemId)) {
-        const loanResult = await admin
-          .from("inventory_items")
-          .update({ loan_item: action.values.loanItem })
-          .eq("tenant_id", action.tenantId)
-          .eq("id", savedItemId);
-        if (loanResult.error) databaseFailure(loanResult.error);
+      extra.loan_item = action.values.loanItem;
+    }
+    if (action.values?.discontinued !== undefined) {
+      extra.discontinued = action.values.discontinued;
+    }
+    if (action.values?.successorItemId !== undefined) {
+      const successorId = action.values.successorItemId;
+      if (successorId !== null) {
+        // The successor is another active item of this workspace that the
+        // caller may see.
+        const successor = await applyDepartmentScope(
+          admin
+            .from("inventory_items")
+            .select("id")
+            .eq("tenant_id", action.tenantId)
+            .eq("id", successorId)
+            .eq("active", true),
+          scope,
+        ).maybeSingle();
+        if (successor.error) databaseFailure(successor.error);
+        if (!successor.data || successorId === savedItemId) {
+          throw new HttpError(
+            422,
+            "successor_unavailable",
+            "Der Nachfolgeartikel existiert nicht oder ist nicht aktiv.",
+          );
+        }
       }
+      extra.successor_item_id = successorId;
+    }
+    if (
+      Object.keys(extra).length > 0 &&
+      typeof savedItemId === "string" &&
+      isUuid(savedItemId)
+    ) {
+      const extraResult = await admin
+        .from("inventory_items")
+        .update(extra)
+        .eq("tenant_id", action.tenantId)
+        .eq("id", savedItemId);
+      if (extraResult.error) databaseFailure(extraResult.error);
     }
     return json(
       request,

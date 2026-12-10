@@ -2269,6 +2269,10 @@ export type StockEditorItem = {
   minQuantity: number;
   targetQuantity: number;
   loanItem: boolean;
+  /** Wird nicht mehr bestellt (Auslaufartikel). */
+  discontinued: boolean;
+  /** Nachfolgeartikel eines Auslaufartikels. */
+  successorItemId: string | null;
   physicalQuantity: number;
   /** Einziger Lagerort mit Bestand (null: keiner oder mehrere). */
   locationId: string | null;
@@ -2285,6 +2289,8 @@ export type StockItemValues = {
   minimumStock: number;
   targetStock: number;
   loanItem: boolean;
+  discontinued: boolean;
+  successorItemId: string | null;
   departmentId?: string;
 };
 
@@ -2295,6 +2301,8 @@ export type StockItemValues = {
 export type StockEditor = {
   item: StockEditorItem | null;
   locations: { id: string; name: string }[];
+  /** Andere aktive Lagerartikel, wählbar als Nachfolgeartikel. */
+  successorOptions: { id: string; label: string }[];
   api: {
     saveItem: (
       values: StockItemValues,
@@ -2512,6 +2520,9 @@ export function CatalogEditor({
   const [items, setItems] = useState<CatalogItem[] | null>(null);
   const [inventory, setInventory] = useState<InventoryOption[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // Auslaufartikel (nur aus dem Lager): nicht mehr bestellen, Nachfolger.
+  const [discontinued, setDiscontinued] = useState(false);
+  const [successorItemId, setSuccessorItemId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
@@ -2595,6 +2606,8 @@ export function CatalogEditor({
     if (request.kind === "edit") setDraft(draftFromItem(request.item));
     if (request.kind === "stock" && stock) {
       const info = stock.item;
+      setDiscontinued(info?.discontinued === true);
+      setSuccessorItemId(info?.successorItemId ?? "");
       void (async () => {
         let orderRow: CatalogItem | undefined;
         let loanRow: CatalogItem | undefined;
@@ -2786,6 +2799,8 @@ export function CatalogEditor({
           minimumStock: minimum,
           targetStock: target,
           loanItem: isLoan,
+          discontinued,
+          successorItemId: discontinued ? successorItemId || null : null,
           ...(chooseDepartment && draft.departmentId
             ? { departmentId: draft.departmentId }
             : {}),
@@ -3842,6 +3857,35 @@ export function CatalogEditor({
                         Für einen Bestand braucht es zuerst einen Lagerort
                         (unter «Lagerorte»).
                       </p>
+                    ) : null}
+                    <SwitchField
+                      checked={discontinued}
+                      hint="Auslaufartikel: kein Hinweis bei tiefem Bestand und keine Nachbestellung mehr. Der Restbestand bleibt buchbar."
+                      label="Nicht mehr bestellen"
+                      onChange={(checked) => {
+                        setDiscontinued(checked);
+                        if (!checked) setSuccessorItemId("");
+                      }}
+                    />
+                    {discontinued ? (
+                      <label className="shop__successor">
+                        Nachfolgeartikel
+                        <select
+                          onChange={(event) =>
+                            setSuccessorItemId(event.target.value)
+                          }
+                          value={successorItemId}
+                        >
+                          <option value="">Kein Nachfolgeartikel</option>
+                          {stock.successorOptions
+                            .filter((option) => option.id !== stock.item?.id)
+                            .map((option) => (
+                              <option key={option.id} value={option.id}>
+                                {option.label}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
                     ) : null}
                   </fieldset>
                 ) : null}

@@ -90,6 +90,10 @@ export type InventoryItemSummary = {
   id: string;
   /** Handed out and returned; the shop offers it as a loan article. */
   loanItem?: boolean;
+  /** Wird nicht mehr bestellt (Auslaufartikel). */
+  discontinued?: boolean;
+  /** Nachfolgeartikel eines Auslaufartikels. */
+  successorItemId?: string | null;
   locationName: string | null;
   minQuantity: number;
   name: string;
@@ -532,6 +536,8 @@ type InventoryAction =
         minimumStock: number;
         targetStock: number;
         loanItem?: boolean;
+        discontinued?: boolean;
+        successorItemId?: string | null;
         departmentId?: string;
       };
       clientRequestId: string;
@@ -557,6 +563,8 @@ type InventoryAction =
         minimumStock?: number;
         targetStock?: number;
         loanItem?: boolean;
+        discontinued?: boolean;
+        successorItemId?: string | null;
       };
       clientRequestId: string;
     }
@@ -692,11 +700,24 @@ function parseItem(value: unknown): InventoryItemSummary | null {
       "stock",
       "active",
       "loanItem",
+      "discontinued",
+      "successorItemId",
       "departmentId",
     ])
   )
     return null;
   const stock = parseItemStock(value.stock);
+  if (
+    value.discontinued !== undefined &&
+    typeof value.discontinued !== "boolean"
+  )
+    return null;
+  if (
+    value.successorItemId !== undefined &&
+    value.successorItemId !== null &&
+    !isUuid(value.successorItemId)
+  )
+    return null;
   if (stock === null) return null;
   if (value.loanItem !== undefined && typeof value.loanItem !== "boolean")
     return null;
@@ -737,6 +758,9 @@ function parseItem(value: unknown): InventoryItemSummary | null {
     hasPrimaryImage: value.hasPrimaryImage,
     id: value.id,
     loanItem: value.loanItem === true,
+    discontinued: value.discontinued === true,
+    successorItemId:
+      typeof value.successorItemId === "string" ? value.successorItemId : null,
     locationName: nullableText(value.locationName),
     minQuantity,
     name: value.name,
@@ -2319,6 +2343,10 @@ function InventoryItems({
     () => filterInventoryItems(items, articleQuery),
     [items, articleQuery],
   );
+  const itemNameById = useMemo(
+    () => new Map(items.map((entry) => [entry.id, entry.name])),
+    [items],
+  );
   const openEditor = useCallback(
     (item: InventoryItemSummary | null) => {
       const activeLocations = locations
@@ -2334,6 +2362,8 @@ function InventoryItems({
               minQuantity: item.minQuantity,
               targetQuantity: item.targetQuantity,
               loanItem: item.loanItem === true,
+              discontinued: item.discontinued === true,
+              successorItemId: item.successorItemId ?? null,
               physicalQuantity: item.physicalQuantity,
               locationId: item.locationName
                 ? (locations.find(
@@ -2345,11 +2375,22 @@ function InventoryItems({
             }
           : null,
         locations: activeLocations,
+        successorOptions: items
+          .filter((entry) => entry.active && entry.id !== item?.id)
+          .map((entry) => ({
+            id: entry.id,
+            label: entry.articleNumber
+              ? `${entry.name} (${entry.articleNumber})`
+              : entry.name,
+          }))
+          .sort((left, right) =>
+            left.label.localeCompare(right.label, "de-CH"),
+          ),
         api: inventoryEditorApi(tenantId),
       });
       setEditorRequest({ kind: "stock", nonce: Date.now() });
     },
-    [locations, tenantId],
+    [items, locations, tenantId],
   );
   const openedCreateRequest = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -2577,6 +2618,15 @@ function InventoryItems({
                               ? "Ausleihartikel"
                               : "Mengenartikel"}
                         </small>
+                        {item.discontinued ? (
+                          <span className="inventory__discontinued">
+                            Nicht mehr bestellen
+                            {item.successorItemId &&
+                            itemNameById.get(item.successorItemId)
+                              ? ` · Nachfolger: ${itemNameById.get(item.successorItemId)}`
+                              : ""}
+                          </span>
+                        ) : null}
                         <span className="inventory__item-actions">
                           {canManage ? (
                             <button

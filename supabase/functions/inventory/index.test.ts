@@ -1150,6 +1150,7 @@ Deno.test(
       "articleNumber",
       "availableQuantity",
       "departmentId",
+      "discontinued",
       "hasPrimaryImage",
       "id",
       "loanItem",
@@ -1159,6 +1160,7 @@ Deno.test(
       "physicalQuantity",
       "reservedQuantity",
       "stock",
+      "successorItemId",
       "targetQuantity",
       "trackingMode",
       "unit",
@@ -1222,6 +1224,8 @@ Deno.test(
           ],
           active: true,
           loanItem: false,
+          discontinued: false,
+          successorItemId: null,
           departmentId: null,
         },
       ],
@@ -1274,6 +1278,8 @@ Deno.test(
           ],
           active: true,
           loanItem: false,
+          discontinued: false,
+          successorItemId: null,
           departmentId: null,
         },
       ],
@@ -2199,5 +2205,36 @@ Deno.test("manageLocation: a box is placed only when it is created", () => {
       values: { parentLocationId: place },
     }) === null,
     "a box cannot be moved to another place",
+  );
+});
+
+Deno.test("manageItem: «nicht mehr bestellen» und Nachfolger", () => {
+  const successor = "00000000-0000-4000-8000-0000000000bb";
+  const base = {
+    type: "manageItem",
+    tenantId: TENANT_ID,
+    operation: "update",
+    itemId: "00000000-0000-4000-8000-000000000002",
+    clientRequestId: REQUEST_ID,
+  };
+  const parsed = parseAction({
+    ...base,
+    values: { discontinued: true, successorItemId: successor },
+  }) as { values?: { discontinued?: boolean; successorItemId?: string | null } };
+  assertEquals(parsed?.values?.discontinued, true);
+  assertEquals(parsed?.values?.successorItemId, successor);
+  const cleared = parseAction({
+    ...base,
+    values: { discontinued: false, successorItemId: null },
+  }) as { values?: { successorItemId?: string | null } };
+  assertEquals(cleared?.values?.successorItemId, null);
+  assert(
+    parseAction({ ...base, values: { successorItemId: "kein-artikel" } }) ===
+      null,
+    "the successor must be an item id",
+  );
+  assert(
+    parseAction({ ...base, values: { discontinued: "ja" } }) === null,
+    "discontinued is a boolean",
   );
 });
