@@ -9253,8 +9253,8 @@ function BulkTicketStatusActions({
             </strong>
             <p>
               {tn(
-                "Wähle das Haupt-Ticket. Die anderen Tickets werden darin zusammengeführt, also gelöst, verweisen auf das Haupt-Ticket und erscheinen in dessen Verlauf. Das Haupt-Ticket muss offen sein.",
-                "Wählen Sie das Haupt-Ticket. Die anderen Tickets werden darin zusammengeführt, also gelöst, verweisen auf das Haupt-Ticket und erscheinen in dessen Verlauf. Das Haupt-Ticket muss offen sein.",
+                "Wähle das Haupt-Ticket. Die anderen Tickets werden darin zusammengeführt: Beiträge, Beschreibung und Anhänge wandern ins Haupt-Ticket, die Tickets selbst werden geschlossen und verweisen darauf. Das Haupt-Ticket muss offen sein.",
+                "Wählen Sie das Haupt-Ticket. Die anderen Tickets werden darin zusammengeführt: Beiträge, Beschreibung und Anhänge wandern ins Haupt-Ticket, die Tickets selbst werden geschlossen und verweisen darauf. Das Haupt-Ticket muss offen sein.",
               )}
             </p>
             <fieldset className="ticket-bulk-actions__merge-list">

@@ -500,7 +500,7 @@ Mehr dazu unter «Mail weiterleiten».
 3. Suchen Sie unter **Hauptticket suchen** das Hauptticket.
 4. Klicken Sie beim richtigen Treffer auf **In dieses Ticket zusammenführen**.
 5. Prüfen Sie die Vorschau: resultierende Priorität und Frist, Zuständigkeit, betroffene Personen, verschobene Zeiten und Checklistenpunkte sowie wer eine Info-Mail erhält.
-6. Bestätigen Sie mit **Zusammenführen bestätigen**. Das aktuelle Ticket wird gelöst und läuft im Hauptticket weiter.
+6. Bestätigen Sie mit **Zusammenführen bestätigen**. Beiträge, Beschreibung und Anhänge des aktuellen Tickets wandern ins Hauptticket; das aktuelle Ticket wird geschlossen und verweist darauf.
 7. Kam das Ticket per Mail, erhält die anfragende Person eine Mail mit der Nummer des Haupttickets und dem Hinweis, weshalb sie kommt (statt der «gelöst»-Mail).
 
 Mehr dazu unter «Weitere Aktionen im Ticket».
@@ -510,7 +510,7 @@ Mehr dazu unter «Weitere Aktionen im Ticket».
 1. Markieren Sie in der Ticketliste zwei bis zwanzig Tickets (in der App: **Auswählen** und die Tickets antippen).
 2. Wählen Sie in der blauen Leiste **Zusammenführen** (in der App unten **Zusammenführen**).
 3. Wählen Sie das **Haupt-Ticket**. Vorgewählt ist der **Vorschlag**: das offene Ticket mit den meisten Beiträgen, sonst ein zugewiesenes, sonst das älteste. Das Haupt-Ticket muss offen sein.
-4. Prüfen Sie die Vorschau (Priorität, Frist, Zuständigkeit, betroffene Personen, Info-Mails) und bestätigen Sie mit **Zusammenführen**. Die anderen Tickets werden gelöst, verweisen auf das Haupt-Ticket und erscheinen in dessen Verlauf.
+4. Prüfen Sie die Vorschau (Priorität, Frist, Zuständigkeit, betroffene Personen, Info-Mails) und bestätigen Sie mit **Zusammenführen**. Beiträge, Beschreibung und Anhänge der anderen Tickets wandern ins Haupt-Ticket; die anderen Tickets werden geschlossen und verweisen darauf.
 5. Kam ein zusammengeführtes Ticket per Mail, erhält die anfragende Person statt «Ihr Ticket wurde gelöst» eine eigene Mail. Darin steht, dass zu ihrem Anliegen mehrere Tickets entstanden sind, und nennt die Nummer, unter der es weitergeht.
 
 Mehr dazu unter «Ticketliste».
@@ -3545,15 +3545,19 @@ direkt auf die Zeile ziehen (max. 25 MiB pro Datei).
 
 Beim Zusammenführen läuft ein Duplikat im **Haupt-Ticket** weiter:
 
-- **Status**: Das Duplikat wird gelöst und verweist auf das Haupt-Ticket. Kam
-  es per Mail, erhält die anfragende Person eine Mail mit der neuen Nummer.
+- **Status**: Das Duplikat wird geschlossen (nicht gelöst, es zählt also
+  nicht als gelöstes Ticket) und verweist auf das Haupt-Ticket. Kam es per
+  Mail, erhält die anfragende Person eine Mail mit der neuen Nummer.
+- **Unterhaltung**: Alle Beiträge des Duplikats (Antworten, Mails, Notizen)
+  und seine Anhänge wandern ins Haupt-Ticket und stehen dort in zeitlicher
+  Reihenfolge. Seine Beschreibung steht in der internen Notiz «Zusammengeführt
+  aus …». Hatte das Duplikat eine andere anfragende Person, werden seine
+  externen Beiträge und Anhänge im Haupt-Ticket intern, damit niemand fremde
+  Unterhaltungen sieht.
 - **Übernahme ins Haupt-Ticket**: die höhere Priorität und die frühere
   Antwort- und Lösungsfrist; Team, zuständige Person, Kategorie, Assets und
   Zusatzfelder, falls sie im Haupt-Ticket noch leer sind. Erfasste
   Arbeitszeiten und offene Checklistenpunkte werden verschoben.
-- **Verlauf**: Im Haupt-Ticket steht eine interne Notiz «Zusammengeführt aus
-  …». Der Bereich **Zusammengeführte Tickets** zeigt die Beiträge und Anhänge
-  jedes Duplikats (aufklappbar).
 - **Antworten**: Externe Antworten im Haupt-Ticket gehen in Kopie auch an die
   anfragenden Personen der Duplikate. Antwortet jemand per Mail auf ein
   zusammengeführtes Ticket, landet die Antwort im Haupt-Ticket.
@@ -3561,7 +3565,7 @@ Beim Zusammenführen läuft ein Duplikat im **Haupt-Ticket** weiter:
   Personen betroffen». Ab drei Personen erscheint der Hinweis **Möglicher
   Störfall** mit **Störungsmeldung veröffentlichen** und **Fall erstellen**.
 - **Aufheben**: Über **Zusammenführung aufheben** im zusammengeführten Ticket
-  wird alles zurückgestellt.
+  wird alles zurückgestellt, auch Beiträge und Anhänge.
 
 Wie oft zusammengeführt wird, zeigt das Service-Reporting im Bereich
 **Zusammengeführte Tickets** (nach Eingangskanal, Art und Personen mit den
