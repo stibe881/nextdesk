@@ -2407,24 +2407,16 @@ function LocationRelocationDialog({
               </legend>
               {(plan[entryIndex] ?? []).map((row, rowIndex) => (
                 <div className="inventory-relocation__row" key={rowIndex}>
-                  <select
-                    aria-label={`Ziel-Lagerplatz für ${entry.itemName}`}
+                  <LocationSearchInput
+                    ariaLabel={`Ziel-Lagerplatz für ${entry.itemName}`}
                     disabled={saving}
-                    onChange={(event) =>
-                      update(entryIndex, rowIndex, {
-                        toLocationId: event.target.value,
-                      })
+                    locations={sortedTargets}
+                    onChange={(id) =>
+                      update(entryIndex, rowIndex, { toLocationId: id })
                     }
-                    required
+                    placeholder="Lagerplatz suchen …"
                     value={row.toLocationId}
-                  >
-                    <option value="">Lagerplatz wählen</option>
-                    {sortedTargets.map((target) => (
-                      <option key={target.id} value={target.id}>
-                        {target.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                   <input
                     aria-label={`Menge für ${entry.itemName}`}
                     disabled={saving}
@@ -3334,6 +3326,96 @@ function areaEndOptions(
     );
 }
 
+/**
+ * Lagerort per Eingabe mit Autovervollständigung wählen. Gewählt ist ein
+ * Lagerort, sobald der Text genau seinem Code entspricht; beim Verlassen des
+ * Felds genügt ein eindeutiger Teil des Codes.
+ */
+export function matchLocationByText<Location extends { name: string }>(
+  locations: readonly Location[],
+  text: string,
+  partial: boolean,
+): Location | null {
+  const needle = text.trim().toLowerCase();
+  if (!needle) return null;
+  const exact = locations.find(
+    (location) => location.name.toLowerCase() === needle,
+  );
+  if (exact || !partial) return exact ?? null;
+  const hits = locations.filter((location) =>
+    location.name.toLowerCase().includes(needle),
+  );
+  return hits.length === 1 ? (hits[0] ?? null) : null;
+}
+
+function LocationSearchInput({
+  ariaLabel,
+  autoFocus,
+  disabled,
+  locations,
+  onChange,
+  placeholder = "Lagerort suchen …",
+  value,
+}: {
+  ariaLabel?: string;
+  autoFocus?: boolean;
+  disabled?: boolean;
+  locations: readonly { id: string; name: string }[];
+  onChange: (id: string) => void;
+  placeholder?: string;
+  value: string;
+}) {
+  const listId = useId();
+  const selectedName = locations.find(
+    (location) => location.id === value,
+  )?.name;
+  const [text, setText] = useState(selectedName ?? "");
+  const typing = useRef(false);
+  useEffect(() => {
+    // Von aussen gesetzt oder zurückgesetzt: Text nachführen.
+    if (typing.current) {
+      typing.current = false;
+      return;
+    }
+    setText(selectedName ?? "");
+  }, [selectedName, value]);
+  const pick = (next: string, partial: boolean) => {
+    const match = matchLocationByText(locations, next, partial);
+    const id = match?.id ?? "";
+    if (partial && match) setText(match.name);
+    if (id !== value) {
+      typing.current = !partial || !match;
+      onChange(id);
+    }
+  };
+  const invalid = text.trim() !== "" && !value;
+  return (
+    <>
+      <input
+        aria-invalid={invalid || undefined}
+        aria-label={ariaLabel}
+        autoComplete="off"
+        autoFocus={autoFocus}
+        disabled={disabled}
+        list={listId}
+        onBlur={() => pick(text, true)}
+        onChange={(event) => {
+          setText(event.target.value);
+          pick(event.target.value, false);
+        }}
+        placeholder={placeholder}
+        type="search"
+        value={text}
+      />
+      <datalist id={listId}>
+        {locations.map((location) => (
+          <option key={location.id} value={location.name} />
+        ))}
+      </datalist>
+    </>
+  );
+}
+
 /** Optionales «bis»-Feld beim Einlagern: mehrere Plätze gelten als ein Lagerplatz. */
 function AreaEndField({
   locations,
@@ -3353,14 +3435,12 @@ function AreaEndField({
       hint="Mehrere Plätze gelten als ein Lagerplatz: Die Menge wird einmal gebucht, und alle Plätze sind belegt, bis der Bestand ausgebucht ist. Nur die letzte Zahl darf sich unterscheiden."
       label="Bis Lagerplatz (Bereich, optional)"
     >
-      <select onChange={(event) => onChange(event.target.value)} value={value}>
-        <option value="">Nur dieser Lagerplatz</option>
-        {options.map((location) => (
-          <option key={location.id} value={location.id}>
-            {location.name}
-          </option>
-        ))}
-      </select>
+      <LocationSearchInput
+        locations={options}
+        onChange={onChange}
+        placeholder="Nur dieser Lagerplatz"
+        value={value}
+      />
     </FormField>
   );
 }
@@ -3538,25 +3618,27 @@ function InventoryBookingDialog({
             />
           </FormField>
           <FormField label="Lagerort" required>
-            <select
-              onChange={(event) => setLocationId(event.target.value)}
-              value={locationId}
-            >
-              <option value="">Lagerort wählen</option>
-              {issuing && issueStock.length > 0
-                ? issueStock.map((entry) => (
-                    <option key={entry.locationId} value={entry.locationId}>
-                      {entry.label} ·{" "}
-                      {formatQuantity(entry.availableQuantity, item.unit)}{" "}
-                      verfügbar
-                    </option>
-                  ))
-                : activeLocations.map((location) => (
-                    <option key={location.id} value={location.id}>
-                      {location.name}
-                    </option>
-                  ))}
-            </select>
+            {issuing && issueStock.length > 0 ? (
+              <select
+                onChange={(event) => setLocationId(event.target.value)}
+                value={locationId}
+              >
+                <option value="">Lagerort wählen</option>
+                {issueStock.map((entry) => (
+                  <option key={entry.locationId} value={entry.locationId}>
+                    {entry.label} ·{" "}
+                    {formatQuantity(entry.availableQuantity, item.unit)}{" "}
+                    verfügbar
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <LocationSearchInput
+                locations={activeLocations}
+                onChange={setLocationId}
+                value={locationId}
+              />
+            )}
           </FormField>
           {!issuing ? (
             <AreaEndField
@@ -6683,18 +6765,11 @@ function InventoryReservationForm({
             </select>
           </FormField>
           <FormField label="Lagerort" required>
-            <select
-              onChange={(event) => setLocationId(event.target.value)}
-              required
+            <LocationSearchInput
+              locations={locations}
+              onChange={setLocationId}
               value={locationId}
-            >
-              <option value="">Lagerort wählen</option>
-              {locations.map((location) => (
-                <option key={location.id} value={location.id}>
-                  {location.name}
-                </option>
-              ))}
-            </select>
+            />
           </FormField>
           <FormField label="Menge" required>
             <input
