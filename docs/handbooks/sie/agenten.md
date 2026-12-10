@@ -3303,7 +3303,11 @@ der Übersicht, im Kanban und in der App.
 - **Filter & Sortierung**: Suche, Status (Mehrfachauswahl: mehrere Status
   gleichzeitig ankreuzen), Priorität, Agent (_Mir zugewiesen_,
   _Nicht zugewiesen_), Abteilung, Sortierung. **Filter zurücksetzen** stellt
-  alles zurück.
+  alles zurück. Wählen Sie _Gelöst_ oder _Geschlossen_, während die Kachel
+  **Meine offenen Tickets**, **Nicht zugewiesene Tickets** oder **Offene
+  Tickets** aktiv ist, wechselt die Liste auf alle sichtbaren Tickets, weil
+  diese Kacheln nur offene Tickets zeigen. Bei **Meine offenen Tickets**
+  bleibt der Filter _Mir zugewiesen_ gesetzt.
 - **Gespeicherte Ansichten**: Filter als **Neue Ansicht** speichern und auf
   Wunsch mit der Abteilung teilen («Teilen mit»).
   Gespeicherte Ansichten (auch geteilte) wählen Sie direkt in der Leiste über

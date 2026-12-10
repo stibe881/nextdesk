@@ -35,6 +35,8 @@ export type TicketDepartmentOption = {
 };
 
 export type TicketFilterCatalog = {
+  /** Labels of the statuses that count as solved or closed. */
+  closedStatuses?: string[];
   departments: TicketDepartmentOption[];
   priorities: string[];
   statuses: string[];
@@ -63,6 +65,28 @@ export function splitStatusFilter(value: string): string[] {
 export function joinStatusFilter(labels: readonly string[]): string {
   const unique = [...new Set(labels)];
   return unique.length ? unique.join(STATUS_FILTER_SEPARATOR) : "all";
+}
+
+/**
+ * The tiles «Meine offenen», «Nicht zugewiesene» and «Offene Tickets» show
+ * only open work. When the status filter asks for solved or closed tickets,
+ * such a tile would always leave the list empty, so the list falls back to
+ * all visible tickets («Meine offenen» keeps the own tickets via the agent
+ * filter).
+ */
+export function scopeForStatusFilter(
+  scope: LiveTicketScope,
+  status: string,
+  closedStatuses: readonly string[],
+): { agentMine: boolean; scope: LiveTicketScope } {
+  const selected = splitStatusFilter(status);
+  const asksForClosed = selected.some((label) =>
+    closedStatuses.includes(label),
+  );
+  if (!asksForClosed || !["mine", "unassigned", "open"].includes(scope)) {
+    return { agentMine: false, scope };
+  }
+  return { agentMine: scope === "mine", scope: "all" };
 }
 
 export type LiveTicketScope =
@@ -893,6 +917,9 @@ export async function loadLiveDashboard(
       statuses: statuses
         .slice()
         .sort((left, right) => left.sort_order - right.sort_order)
+        .map((status) => status.label),
+      closedStatuses: statuses
+        .filter((status) => status.is_closed)
         .map((status) => status.label),
     },
     tickets: ticketRows,

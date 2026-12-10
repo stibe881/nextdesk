@@ -94,6 +94,7 @@ import {
   loadLiveDashboard,
   joinStatusFilter,
   loadProfileName,
+  scopeForStatusFilter,
   splitStatusFilter,
   ticketTeamsFromResponse,
   type LiveDashboardSnapshot,
@@ -7736,7 +7737,22 @@ function AuthenticatedApp() {
                   departments={ticketFilterOptions.departments}
                   filters={ticketListRefinement}
                   hasActiveFilters={hasTicketListRefinement}
-                  onChange={setTicketListRefinement}
+                  onChange={(next) => {
+                    const adjusted = scopeForStatusFilter(
+                      ticketScope,
+                      next.status,
+                      view.ticketFilterCatalog?.closedStatuses ?? [],
+                    );
+                    if (adjusted.scope !== ticketScope) {
+                      setTicketScope(adjusted.scope);
+                      setTicketPage(0);
+                    }
+                    setTicketListRefinement(
+                      adjusted.agentMine && next.agent === "all"
+                        ? { ...next, agent: "mine" }
+                        : next,
+                    );
+                  }}
                   onClear={clearTicketFilters}
                   onQueryChange={updateTicketSearchQuery}
                   onSavedViewApply={applySavedTicketView}
