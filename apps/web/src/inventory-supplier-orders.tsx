@@ -277,28 +277,41 @@ export function InventorySupplierOrdersDialog({
           </p>
         ) : null}
         {orders && orders.length > 0 ? (
+          <h3 className="inventory-supplier-orders__heading">
+            Bisherige Bestellungen ({orders.length})
+          </h3>
+        ) : null}
+        {orders && orders.length > 0 ? (
           <ul className="inventory-supplier-orders__list">
             {orders.map((order) => (
               <li key={`${order.source}-${order.id}`}>
+                <span className="inventory-supplier-orders__quantity">
+                  {amount(order.quantity, item.unit)}
+                </span>
                 <div>
-                  <strong>
-                    {formatDate(order.orderedOn)} ·{" "}
-                    {amount(order.quantity, item.unit)}
-                    {order.supplier ? ` · ${order.supplier}` : ""}
-                  </strong>
-                  <small>
-                    {[
-                      `bestellt von ${order.orderedByName ?? "unbekannt"}`,
-                      order.reference ? `Bestellnr. ${order.reference}` : null,
-                      order.expectedOn
-                        ? `Liefertermin ${formatDate(order.expectedOn)}`
-                        : null,
-                      order.source === "shop" ? "aus Shop-Bedarf" : null,
-                      order.note,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </small>
+                  <strong>{order.supplier ?? "Ohne Lieferant"}</strong>
+                  <span>
+                    Bestellt am {formatDate(order.orderedOn)} von{" "}
+                    {order.orderedByName ?? "unbekannt"}
+                  </span>
+                  {order.expectedOn ? (
+                    <span className="inventory-supplier-orders__expected">
+                      Liefertermin {formatDate(order.expectedOn)}
+                    </span>
+                  ) : null}
+                  {order.reference || order.note || order.source === "shop" ? (
+                    <small>
+                      {[
+                        order.reference
+                          ? `Bestellnr. ${order.reference}`
+                          : null,
+                        order.source === "shop" ? "aus Shop-Bedarf" : null,
+                        order.note,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </small>
+                  ) : null}
                 </div>
                 {canManage && order.deletable ? (
                   <button

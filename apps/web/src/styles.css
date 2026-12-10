@@ -24666,8 +24666,13 @@ button.inventory__metric--link:focus-visible {
   max-height: calc(100vh - 32px);
   overflow-y: auto;
 }
+.inventory-supplier-orders__heading {
+  margin: 0;
+  font-size: 1rem;
+}
 .inventory-supplier-orders__list {
   display: grid;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -24675,18 +24680,34 @@ button.inventory__metric--link:focus-visible {
 .inventory-supplier-orders__list > li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
-}
-.inventory-supplier-orders__list > li:first-child {
-  border-top: 0;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 12px;
+  background: var(--surface-subtle);
 }
 .inventory-supplier-orders__list > li > div {
   display: grid;
+  flex: 1;
   gap: 2px;
   min-width: 0;
+}
+.inventory-supplier-orders__quantity {
+  flex: none;
+  min-width: 72px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+.inventory-supplier-orders__expected {
+  color: var(--primary);
+  font-weight: 600;
 }
 .inventory-supplier-orders__list small {
   color: var(--muted);
