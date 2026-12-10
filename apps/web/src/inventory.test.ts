@@ -9,6 +9,8 @@ import {
   parseSourceReservationRules,
   locationAreaPositions,
   nextBoxCodes,
+  relocationEntries,
+  relocationMoves,
   withBoxesBelowPlaces,
 } from "./inventory";
 
@@ -426,5 +428,76 @@ describe("Boxen auf Lagerplätzen", () => {
     expect(
       nextBoxCodes("G01.01.01", ["G01.01.01.B1", "g01.01.01.b3"], 3),
     ).toEqual(["G01.01.01.B2", "G01.01.01.B4", "G01.01.01.B5"]);
+  });
+});
+
+describe("Lagerplatz löschen mit Umbuchung", () => {
+  const item = {
+    id: "i1",
+    name: "Monitor",
+    unit: "stk",
+    stock: [
+      {
+        locationId: "a1",
+        label: "G01.01.01–04",
+        physicalQuantity: 8,
+        availableQuantity: 8,
+        locationIds: ["a1", "a2", "a3", "a4"],
+      },
+      {
+        locationId: "p9",
+        label: "G09",
+        physicalQuantity: 2,
+        availableQuantity: 2,
+        locationIds: ["p9"],
+      },
+    ],
+  } as unknown as Parameters<typeof relocationEntries>[0][number];
+  it("findet Bestand am Platz und im Bereich, zu dem der Platz gehört", () => {
+    expect(relocationEntries([item], ["a3"])).toEqual([
+      {
+        itemId: "i1",
+        itemName: "Monitor",
+        unit: "stk",
+        fromLocationId: "a1",
+        fromLocationName: "G01.01.01–04",
+        quantity: 8,
+      },
+    ]);
+    expect(relocationEntries([item], ["x"])).toEqual([]);
+  });
+  it("verteilt auf mehrere Lagerplätze und prüft die Summe", () => {
+    const entries = relocationEntries([item], ["p9"]);
+    expect(
+      relocationMoves(entries, [
+        [
+          { toLocationId: "t1", quantity: "1,5" },
+          { toLocationId: "t2", quantity: "0.5" },
+        ],
+      ]),
+    ).toEqual({
+      moves: [
+        {
+          itemId: "i1",
+          fromLocationId: "p9",
+          toLocationId: "t1",
+          quantity: 1.5,
+        },
+        {
+          itemId: "i1",
+          fromLocationId: "p9",
+          toLocationId: "t2",
+          quantity: 0.5,
+        },
+      ],
+    });
+    expect(
+      "error" in
+        relocationMoves(entries, [[{ toLocationId: "t1", quantity: "1" }]]),
+    ).toBe(true);
+    expect(
+      "error" in
+        relocationMoves(entries, [[{ toLocationId: "", quantity: "2" }]]),
+    ).toBe(true);
   });
 });

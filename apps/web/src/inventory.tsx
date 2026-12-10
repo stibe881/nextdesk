@@ -138,6 +138,117 @@ type InventoryPurge = (
 ) => Promise<void>;
 const InventoryPurgeContext = createContext<InventoryPurge | null>(null);
 
+/** Lagerplatz (mit seinen Boxen) löschen; fragt bei Bestand nach dem Umbuchen. */
+type LocationDelete = (
+  location: InventoryLocation,
+  boxes: readonly InventoryLocation[],
+) => Promise<void>;
+const LocationDeleteContext = createContext<LocationDelete | null>(null);
+
+/** Bestand eines Artikels an einem Lagerort, der vor dem Löschen weg muss. */
+export type RelocationEntry = {
+  itemId: string;
+  itemName: string;
+  unit: string;
+  fromLocationId: string;
+  fromLocationName: string;
+  quantity: number;
+};
+
+/** Eine Umbuchung: Menge eines Eintrags an einen Ziel-Lagerort. */
+export type RelocationMove = {
+  itemId: string;
+  fromLocationId: string;
+  toLocationId: string;
+  quantity: number;
+};
+
+/**
+ * Bestand an den zu löschenden Lagerorten (nur dort gebuchter Bestand; bei
+ * einem Bereich liegt er am ersten Platz).
+ */
+export function relocationEntries(
+  items: readonly InventoryItemSummary[],
+  locationIds: readonly string[],
+): RelocationEntry[] {
+  const ids = new Set(locationIds);
+  const entries: RelocationEntry[] = [];
+  for (const item of items) {
+    for (const stock of item.stock) {
+      // Ein Bereich belegt mehrere Plätze; sein Bestand ist am ersten Platz
+      // gebucht und wird als Ganzes umgebucht.
+      const touches =
+        ids.has(stock.locationId) ||
+        stock.locationIds.some((locationId) => ids.has(locationId));
+      if (!touches || stock.physicalQuantity <= 0) continue;
+      entries.push({
+        itemId: item.id,
+        itemName: item.name,
+        unit: item.unit,
+        fromLocationId: stock.locationId,
+        fromLocationName: stock.label,
+        quantity: stock.physicalQuantity,
+      });
+    }
+  }
+  return entries;
+}
+
+/**
+ * Prüft die Verteilung: Jeder Eintrag muss vollständig auf gültige Ziele
+ * verteilt sein. Liefert die Umbuchungen oder einen Fehlertext.
+ */
+export function relocationMoves(
+  entries: readonly RelocationEntry[],
+  plan: readonly (readonly { toLocationId: string; quantity: string }[])[],
+): { moves: RelocationMove[] } | { error: string } {
+  const moves: RelocationMove[] = [];
+  for (const [index, entry] of entries.entries()) {
+    const rows = plan[index] ?? [];
+    let total = 0;
+    for (const row of rows) {
+      const quantity = Number(row.quantity.replace(",", "."));
+      if (!row.toLocationId) {
+        return {
+          error: `Bitte für «${entry.itemName}» einen Lagerplatz wählen.`,
+        };
+      }
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        return {
+          error: `Bitte für «${entry.itemName}» eine Menge über 0 angeben.`,
+        };
+      }
+      total += quantity;
+      const existing = moves.find(
+        (move) =>
+          move.itemId === entry.itemId &&
+          move.fromLocationId === entry.fromLocationId &&
+          move.toLocationId === row.toLocationId,
+      );
+      if (existing) existing.quantity += quantity;
+      else
+        moves.push({
+          itemId: entry.itemId,
+          fromLocationId: entry.fromLocationId,
+          toLocationId: row.toLocationId,
+          quantity,
+        });
+    }
+    if (Math.abs(total - entry.quantity) > 0.0005) {
+      return {
+        error: `«${entry.itemName}»: verteilt sind ${formatAmount(total)} von ${formatAmount(entry.quantity)} ${entry.unit}.`,
+      };
+    }
+  }
+  return { moves };
+}
+
+function formatAmount(value: number): string {
+  return Number.isInteger(value)
+    ? String(value)
+    : value.toFixed(3).replace(/0+$/, "");
+}
+
 /** Verständliche Meldung zu den Fehlern der Lösch-Funktionen. */
 export function inventoryPurgeErrorMessage(message: string): string {
   if (message.includes("inventory_manage_required"))
@@ -1833,194 +1944,518 @@ export function Inventory({
     [load, tenantId],
   );
 
+  // Lagerplatz löschen: bei Bestand erst umbuchen (Dialog), dann löschen
+  // (archivieren). Endgültig löschen bleibt ein zweiter Schritt.
+  const [relocation, setRelocation] = useState<{
+    location: InventoryLocation;
+    boxes: readonly InventoryLocation[];
+    entries: RelocationEntry[];
+  } | null>(null);
+  const removeLocation = useCallback(
+    async (
+      location: InventoryLocation,
+      moves: readonly RelocationMove[],
+    ): Promise<boolean> => {
+      if (!supabase) return false;
+      setMessage("");
+      try {
+        for (const move of moves) {
+          await inventoryInvoke({
+            type: "postMovement",
+            tenantId,
+            itemId: move.itemId,
+            movementType: "transfer",
+            quantity: move.quantity,
+            fromLocationId: move.fromLocationId,
+            toLocationId: move.toLocationId,
+            clientRequestId: crypto.randomUUID(),
+          });
+        }
+        await inventoryInvoke({
+          type: "manageLocation",
+          tenantId,
+          operation: "archive",
+          locationId: location.id,
+          clientRequestId: crypto.randomUUID(),
+        });
+      } catch (error) {
+        await load();
+        setMessageKind("error");
+        setMessage(
+          error instanceof Error && error.message
+            ? `${error.message} Bereits ausgeführte Umbuchungen bleiben bestehen.`
+            : "Der Lagerplatz konnte nicht gelöscht werden.",
+        );
+        return false;
+      }
+      await load();
+      setMessageKind("success");
+      setMessage(
+        moves.length > 0
+          ? `Der Bestand wurde umgebucht und der Lagerplatz «${location.name}» gelöscht.`
+          : `Der Lagerplatz «${location.name}» wurde gelöscht.`,
+      );
+      return true;
+    },
+    [load, tenantId],
+  );
+  const requestDelete = useCallback<LocationDelete>(
+    async (location, boxes) => {
+      const entries = relocationEntries(workspace?.items ?? [], [
+        location.id,
+        ...boxes.map((box) => box.id),
+      ]);
+      if (entries.length > 0) {
+        setRelocation({ location, boxes, entries });
+        return;
+      }
+      const activeBoxes = boxes.filter((box) => box.active).length;
+      if (
+        !(await confirmDialog(
+          `${location.parentLocationId ? "Box" : "Lagerplatz"} «${location.name}» löschen?${
+            activeBoxes > 0
+              ? ` Die ${activeBoxes === 1 ? "Box" : `${activeBoxes} Boxen`} darauf ${activeBoxes === 1 ? "wird" : "werden"} ebenfalls gelöscht.`
+              : ""
+          }`,
+          { confirmLabel: "Löschen", tone: "danger" },
+        ))
+      )
+        return;
+      await removeLocation(location, []);
+    },
+    [removeLocation, workspace],
+  );
+
   return (
     <InventoryPurgeContext.Provider value={purge}>
-      <LocationOccupantsContext.Provider value={occupants}>
-        <section className="inventory" aria-labelledby="inventory-heading">
-          <header className="inventory__header panel">
-            <div>
-              <span className="eyebrow">LAGER</span>
-              <h1 id="inventory-heading">Bestände sicher bewirtschaften</h1>
-              <p>
-                Bestände, Reservationen und Inventuren werden serverseitig
-                geprüft und nachvollziehbar als Bewegungen festgehalten.
-              </p>
-            </div>
-          </header>
+      <LocationDeleteContext.Provider value={requestDelete}>
+        <LocationOccupantsContext.Provider value={occupants}>
+          <section className="inventory" aria-labelledby="inventory-heading">
+            <header className="inventory__header panel">
+              <div>
+                <span className="eyebrow">LAGER</span>
+                <h1 id="inventory-heading">Bestände sicher bewirtschaften</h1>
+                <p>
+                  Bestände, Reservationen und Inventuren werden serverseitig
+                  geprüft und nachvollziehbar als Bewegungen festgehalten.
+                </p>
+              </div>
+            </header>
 
-          <nav
-            aria-label="Lagerbereiche"
-            className="section-tabs inventory__section-tabs"
-            role="tablist"
-          >
-            {sectionGroups
-              .map((group) => ({
-                ...group,
-                // Beschaffung und Automatik nur für die Lagerverwaltung.
-                sections: group.sections.filter(
-                  (section) =>
-                    (section !== "Beschaffung" && section !== "Automatik") ||
-                    workspace?.permissions.canManage === true,
-                ),
-              }))
-              .filter((group) => group.sections.length > 0)
-              .map((group) => (
-                <div
-                  className="section-tabs__group"
-                  key={group.label}
-                  role="presentation"
-                >
-                  <span aria-hidden="true" className="section-tabs__label">
-                    {group.label}
-                  </span>
-                  <div className="section-tabs__row" role="presentation">
-                    {group.sections.map((section) => (
-                      <button
-                        aria-selected={activeSection === section}
-                        className={
-                          activeSection === section
-                            ? "section-tabs__tab is-active"
-                            : "section-tabs__tab"
-                        }
-                        key={section}
-                        onClick={() => {
-                          // A notice belongs to the area where it happened.
-                          if (section !== activeSection) setMessage("");
-                          setActiveSection(section);
-                        }}
-                        role="tab"
-                        type="button"
-                      >
-                        {section}
-                      </button>
-                    ))}
+            <nav
+              aria-label="Lagerbereiche"
+              className="section-tabs inventory__section-tabs"
+              role="tablist"
+            >
+              {sectionGroups
+                .map((group) => ({
+                  ...group,
+                  // Beschaffung und Automatik nur für die Lagerverwaltung.
+                  sections: group.sections.filter(
+                    (section) =>
+                      (section !== "Beschaffung" && section !== "Automatik") ||
+                      workspace?.permissions.canManage === true,
+                  ),
+                }))
+                .filter((group) => group.sections.length > 0)
+                .map((group) => (
+                  <div
+                    className="section-tabs__group"
+                    key={group.label}
+                    role="presentation"
+                  >
+                    <span aria-hidden="true" className="section-tabs__label">
+                      {group.label}
+                    </span>
+                    <div className="section-tabs__row" role="presentation">
+                      {group.sections.map((section) => (
+                        <button
+                          aria-selected={activeSection === section}
+                          className={
+                            activeSection === section
+                              ? "section-tabs__tab is-active"
+                              : "section-tabs__tab"
+                          }
+                          key={section}
+                          onClick={() => {
+                            // A notice belongs to the area where it happened.
+                            if (section !== activeSection) setMessage("");
+                            setActiveSection(section);
+                          }}
+                          role="tab"
+                          type="button"
+                        >
+                          {section}
+                        </button>
+                      ))}
+                    </div>
                   </div>
+                ))}
+            </nav>
+
+            {/* Nach einer Änderung bleibt die Ansicht stehen (offene Lager,
+              Scrollposition); «wird geladen» nur beim ersten Laden. */}
+            {loading && !workspace ? (
+              <p className="inventory__state">Lager wird geladen …</p>
+            ) : null}
+            {message ? (
+              <div
+                className={`inventory__state${
+                  messageKind === "error" ? " inventory__state--error" : ""
+                }`}
+                role={messageKind === "error" ? "alert" : "status"}
+              >
+                {messageKind === "error" ? (
+                  <AlertTriangle aria-hidden="true" size={18} />
+                ) : (
+                  <ShieldCheck aria-hidden="true" size={18} />
+                )}
+                <span>{message}</span>
+              </div>
+            ) : null}
+
+            {workspace ? (
+              <div className="inventory__content" role="tabpanel">
+                {activeSection === "Übersicht" ? (
+                  <InventoryOverview
+                    onOpen={setActiveSection}
+                    onOpenItem={openItem}
+                    tenantId={tenantId}
+                    workspace={workspace}
+                  />
+                ) : null}
+                {activeSection === "Artikel" ? (
+                  <InventoryItems
+                    articleQuery={articleQuery}
+                    canIssue={workspace.permissions.canIssue}
+                    canManage={workspace.permissions.canManage}
+                    canMove={workspace.permissions.canMove}
+                    createOpenRequestId={itemCreateRequestId}
+                    departments={workspace.departments}
+                    focused={Boolean(focusId)}
+                    focusedLocationName={focusedLocation?.name}
+                    items={currentItems}
+                    labelBranding={labelBranding}
+                    locations={workspace.locations}
+                    onShowAll={() => {
+                      setFocusId(undefined);
+                      setFocusLocation(undefined);
+                    }}
+                    onArticleQueryChange={setArticleQuery}
+                    onChanged={onChanged}
+                    onImagesChanged={load}
+                    tenantId={tenantId}
+                  />
+                ) : null}
+                {activeSection === "Lagerorte" ? (
+                  <InventoryLocations
+                    canManage={workspace.permissions.canManage}
+                    labelBranding={labelBranding}
+                    locations={workspace.locations}
+                    onChanged={onChanged}
+                    onShowStock={(locationId) => {
+                      setFocusId(undefined);
+                      setFocusLocation(locationId);
+                      setActiveSection("Artikel");
+                    }}
+                    tenantId={tenantId}
+                    warehouses={workspace.warehouses}
+                  />
+                ) : null}
+                {activeSection === "Bewegungen" ? (
+                  <InventoryEvents
+                    canAdjust={workspace.permissions.canAdjust}
+                    canIssue={workspace.permissions.canIssue}
+                    canMove={workspace.permissions.canMove}
+                    events={workspace.recentEvents}
+                    hasMore={workspace.recentEventsHasMore}
+                    items={workspace.items}
+                    locations={workspace.locations}
+                    onChanged={onChanged}
+                    onOpenItem={openItem}
+                    tenantId={tenantId}
+                  />
+                ) : null}
+                {activeSection === "Reservationen" ? (
+                  <InventoryReservations
+                    canMove={workspace.permissions.canMove}
+                    items={workspace.items}
+                    locations={workspace.locations}
+                    onChanged={onChanged}
+                    openReservations={openReservations}
+                    openReservationCount={
+                      workspace.summary.openReservationCount
+                    }
+                    sourceReservationRules={sourceReservationRules}
+                    tenantId={tenantId}
+                  />
+                ) : null}
+                {activeSection === "Beschaffung" &&
+                workspace.permissions.canManage ? (
+                  <InventoryProcurement tenantId={tenantId} />
+                ) : null}
+                {activeSection === "Automatik" &&
+                workspace.permissions.canManage ? (
+                  <InventoryAutomation tenantId={tenantId} />
+                ) : null}
+                {activeSection === "Inventur" ? (
+                  <InventoryCounts
+                    activeCountSessionCount={
+                      workspace.summary.activeCountSessionCount
+                    }
+                    activeCounts={activeCounts}
+                    canClose={workspace.permissions.canCloseInventoryCount}
+                    canManage={workspace.permissions.canManage}
+                    items={workspace.items}
+                    locations={workspace.locations}
+                    onChanged={onChanged}
+                    tenantId={tenantId}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+          </section>
+          {relocation && workspace ? (
+            <LocationRelocationDialog
+              entries={relocation.entries}
+              location={relocation.location}
+              onClose={() => setRelocation(null)}
+              onConfirm={async (moves) => {
+                const done = await removeLocation(relocation.location, moves);
+                if (done) setRelocation(null);
+                return done;
+              }}
+              targets={workspace.locations.filter(
+                (entry) =>
+                  entry.active &&
+                  entry.id !== relocation.location.id &&
+                  !relocation.boxes.some((box) => box.id === entry.id),
+              )}
+            />
+          ) : null}
+        </LocationOccupantsContext.Provider>
+      </LocationDeleteContext.Provider>
+    </InventoryPurgeContext.Provider>
+  );
+}
+
+/** Vor dem Löschen: Bestand auf einen oder mehrere Lagerplätze umbuchen. */
+function LocationRelocationDialog({
+  entries,
+  location,
+  onClose,
+  onConfirm,
+  targets,
+}: {
+  entries: readonly RelocationEntry[];
+  location: InventoryLocation;
+  onClose: () => void;
+  onConfirm: (moves: RelocationMove[]) => Promise<boolean>;
+  targets: readonly InventoryLocation[];
+}) {
+  const [plan, setPlan] = useState(() =>
+    entries.map((entry) => [
+      { toLocationId: "", quantity: formatAmount(entry.quantity) },
+    ]),
+  );
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const sortedTargets = useMemo(
+    () =>
+      [...targets].sort((left, right) =>
+        left.name.localeCompare(right.name, "de-CH", { numeric: true }),
+      ),
+    [targets],
+  );
+  const update = (
+    entryIndex: number,
+    rowIndex: number,
+    change: Partial<{ toLocationId: string; quantity: string }>,
+  ) =>
+    setPlan((current) =>
+      current.map((rows, index) =>
+        index === entryIndex
+          ? rows.map((row, position) =>
+              position === rowIndex ? { ...row, ...change } : row,
+            )
+          : rows,
+      ),
+    );
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (saving) return;
+    const result = relocationMoves(entries, plan);
+    if ("error" in result) {
+      setError(result.error);
+      return;
+    }
+    setError("");
+    setSaving(true);
+    const done = await onConfirm(result.moves);
+    setSaving(false);
+    if (!done) onClose();
+  };
+
+  return (
+    <div
+      className="inventory-booking-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !saving) onClose();
+      }}
+    >
+      <form
+        aria-labelledby="inventory-relocation-title"
+        aria-modal="true"
+        className="inventory-booking"
+        onSubmit={(event) => void submit(event)}
+        role="dialog"
+      >
+        <header className="inventory-booking__header">
+          <div>
+            <p className="eyebrow">LAGERPLATZ LÖSCHEN</p>
+            <h2 id="inventory-relocation-title">{location.name}</h2>
+            <p>
+              {tn(
+                "Hier ist noch Bestand eingebucht. Wähle, wohin er umgebucht wird; du kannst ihn auf mehrere Lagerplätze verteilen.",
+                "Hier ist noch Bestand eingebucht. Wählen Sie, wohin er umgebucht wird; Sie können ihn auf mehrere Lagerplätze verteilen.",
+              )}
+            </p>
+          </div>
+          <button
+            aria-label="Schliessen"
+            className="more-button"
+            disabled={saving}
+            onClick={onClose}
+            type="button"
+          >
+            <X aria-hidden="true" size={18} />
+          </button>
+        </header>
+        <div className="inventory-relocation">
+          {entries.map((entry, entryIndex) => (
+            <fieldset
+              className="inventory-relocation__item"
+              key={`${entry.itemId}:${entry.fromLocationId}`}
+            >
+              <legend>
+                <strong>{entry.itemName}</strong>
+                <small>
+                  {formatAmount(entry.quantity)} {entry.unit}
+                  {entry.fromLocationName !== location.name
+                    ? ` · ${entry.fromLocationName}`
+                    : ""}
+                </small>
+              </legend>
+              {(plan[entryIndex] ?? []).map((row, rowIndex) => (
+                <div className="inventory-relocation__row" key={rowIndex}>
+                  <select
+                    aria-label={`Ziel-Lagerplatz für ${entry.itemName}`}
+                    disabled={saving}
+                    onChange={(event) =>
+                      update(entryIndex, rowIndex, {
+                        toLocationId: event.target.value,
+                      })
+                    }
+                    required
+                    value={row.toLocationId}
+                  >
+                    <option value="">Lagerplatz wählen</option>
+                    {sortedTargets.map((target) => (
+                      <option key={target.id} value={target.id}>
+                        {target.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    aria-label={`Menge für ${entry.itemName}`}
+                    disabled={saving}
+                    inputMode="decimal"
+                    onChange={(event) =>
+                      update(entryIndex, rowIndex, {
+                        quantity: event.target.value,
+                      })
+                    }
+                    required
+                    value={row.quantity}
+                  />
+                  <span className="inventory-relocation__unit">
+                    {entry.unit}
+                  </span>
+                  {(plan[entryIndex] ?? []).length > 1 ? (
+                    <button
+                      aria-label="Zeile entfernen"
+                      className="icon-button"
+                      disabled={saving}
+                      onClick={() =>
+                        setPlan((current) =>
+                          current.map((rows, index) =>
+                            index === entryIndex
+                              ? rows.filter(
+                                  (_, position) => position !== rowIndex,
+                                )
+                              : rows,
+                          ),
+                        )
+                      }
+                      type="button"
+                    >
+                      <X aria-hidden="true" size={15} />
+                    </button>
+                  ) : null}
                 </div>
               ))}
-          </nav>
-
-          {/* Nach einer Änderung bleibt die Ansicht stehen (offene Lager,
-              Scrollposition); «wird geladen» nur beim ersten Laden. */}
-          {loading && !workspace ? (
-            <p className="inventory__state">Lager wird geladen …</p>
+              <button
+                className="text-button"
+                disabled={saving}
+                onClick={() =>
+                  setPlan((current) =>
+                    current.map((rows, index) =>
+                      index === entryIndex
+                        ? [...rows, { toLocationId: "", quantity: "" }]
+                        : rows,
+                    ),
+                  )
+                }
+                type="button"
+              >
+                <Plus aria-hidden="true" size={14} /> Weiterer Lagerplatz
+              </button>
+            </fieldset>
+          ))}
+          {sortedTargets.length === 0 ? (
+            <p className="inventory__state inventory__state--error">
+              Es gibt keinen anderen aktiven Lagerplatz, auf den umgebucht
+              werden kann.
+            </p>
           ) : null}
-          {message ? (
-            <div
-              className={`inventory__state${
-                messageKind === "error" ? " inventory__state--error" : ""
-              }`}
-              role={messageKind === "error" ? "alert" : "status"}
+          {error ? (
+            <p
+              className="inventory__state inventory__state--error"
+              role="alert"
             >
-              {messageKind === "error" ? (
-                <AlertTriangle aria-hidden="true" size={18} />
-              ) : (
-                <ShieldCheck aria-hidden="true" size={18} />
-              )}
-              <span>{message}</span>
-            </div>
+              {error}
+            </p>
           ) : null}
-
-          {workspace ? (
-            <div className="inventory__content" role="tabpanel">
-              {activeSection === "Übersicht" ? (
-                <InventoryOverview
-                  onOpen={setActiveSection}
-                  onOpenItem={openItem}
-                  tenantId={tenantId}
-                  workspace={workspace}
-                />
-              ) : null}
-              {activeSection === "Artikel" ? (
-                <InventoryItems
-                  articleQuery={articleQuery}
-                  canIssue={workspace.permissions.canIssue}
-                  canManage={workspace.permissions.canManage}
-                  canMove={workspace.permissions.canMove}
-                  createOpenRequestId={itemCreateRequestId}
-                  departments={workspace.departments}
-                  focused={Boolean(focusId)}
-                  focusedLocationName={focusedLocation?.name}
-                  items={currentItems}
-                  labelBranding={labelBranding}
-                  locations={workspace.locations}
-                  onShowAll={() => {
-                    setFocusId(undefined);
-                    setFocusLocation(undefined);
-                  }}
-                  onArticleQueryChange={setArticleQuery}
-                  onChanged={onChanged}
-                  onImagesChanged={load}
-                  tenantId={tenantId}
-                />
-              ) : null}
-              {activeSection === "Lagerorte" ? (
-                <InventoryLocations
-                  canManage={workspace.permissions.canManage}
-                  labelBranding={labelBranding}
-                  locations={workspace.locations}
-                  onChanged={onChanged}
-                  onShowStock={(locationId) => {
-                    setFocusId(undefined);
-                    setFocusLocation(locationId);
-                    setActiveSection("Artikel");
-                  }}
-                  tenantId={tenantId}
-                  warehouses={workspace.warehouses}
-                />
-              ) : null}
-              {activeSection === "Bewegungen" ? (
-                <InventoryEvents
-                  canAdjust={workspace.permissions.canAdjust}
-                  canIssue={workspace.permissions.canIssue}
-                  canMove={workspace.permissions.canMove}
-                  events={workspace.recentEvents}
-                  hasMore={workspace.recentEventsHasMore}
-                  items={workspace.items}
-                  locations={workspace.locations}
-                  onChanged={onChanged}
-                  onOpenItem={openItem}
-                  tenantId={tenantId}
-                />
-              ) : null}
-              {activeSection === "Reservationen" ? (
-                <InventoryReservations
-                  canMove={workspace.permissions.canMove}
-                  items={workspace.items}
-                  locations={workspace.locations}
-                  onChanged={onChanged}
-                  openReservations={openReservations}
-                  openReservationCount={workspace.summary.openReservationCount}
-                  sourceReservationRules={sourceReservationRules}
-                  tenantId={tenantId}
-                />
-              ) : null}
-              {activeSection === "Beschaffung" &&
-              workspace.permissions.canManage ? (
-                <InventoryProcurement tenantId={tenantId} />
-              ) : null}
-              {activeSection === "Automatik" &&
-              workspace.permissions.canManage ? (
-                <InventoryAutomation tenantId={tenantId} />
-              ) : null}
-              {activeSection === "Inventur" ? (
-                <InventoryCounts
-                  activeCountSessionCount={
-                    workspace.summary.activeCountSessionCount
-                  }
-                  activeCounts={activeCounts}
-                  canClose={workspace.permissions.canCloseInventoryCount}
-                  canManage={workspace.permissions.canManage}
-                  items={workspace.items}
-                  locations={workspace.locations}
-                  onChanged={onChanged}
-                  tenantId={tenantId}
-                />
-              ) : null}
-            </div>
-          ) : null}
-        </section>
-      </LocationOccupantsContext.Provider>
-    </InventoryPurgeContext.Provider>
+        </div>
+        <div className="inventory-booking__actions">
+          <button
+            className="secondary-button"
+            disabled={saving}
+            onClick={onClose}
+            type="button"
+          >
+            Abbrechen
+          </button>
+          <button
+            className="inventory-booking__issue"
+            disabled={saving || sortedTargets.length === 0}
+            type="submit"
+          >
+            {saving ? "Wird umgebucht …" : "Umbuchen und löschen"}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
 
@@ -4162,10 +4597,17 @@ function InventoryLocationRow({
     if (saved) setEditing(false);
   };
 
+  const requestDelete = useContext(LocationDeleteContext);
   const archive = async () => {
+    if (requestDelete) {
+      setSaving(true);
+      await requestDelete(location, boxes);
+      setSaving(false);
+      return;
+    }
     if (
       !(await confirmDialog(
-        `Lagerort «${location.name}» löschen? Er steht danach nicht mehr zur Auswahl. Bisherige Buchungen bleiben erhalten; ein vorhandener Bestand sollte vorher umgebucht werden.`,
+        `Lagerort «${location.name}» löschen? Er steht danach nicht mehr zur Auswahl.`,
       ))
     )
       return;
