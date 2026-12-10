@@ -60,6 +60,17 @@ export function parseSupplierOrders(value: unknown): SupplierOrder[] | null {
   });
 }
 
+/** Link zum Lieferanten (nur http/https), sonst null. */
+export function parseSupplierUrl(value: unknown): string | null {
+  const data =
+    typeof value === "object" && value !== null && "data" in value
+      ? (value as { data: unknown }).data
+      : value;
+  if (typeof data !== "object" || data === null) return null;
+  const url = (data as { supplierUrl?: unknown }).supplierUrl;
+  return typeof url === "string" && /^https?:\/\//i.test(url) ? url : null;
+}
+
 /** Lokales Datum als «JJJJ-MM-TT» (für das Datumsfeld). */
 function today(): string {
   const now = new Date();
@@ -92,13 +103,12 @@ export function InventorySupplierOrdersDialog({
   tenantId: string;
 }) {
   const [orders, setOrders] = useState<SupplierOrder[] | null>(null);
+  const [supplierUrl, setSupplierUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [quantity, setQuantity] = useState("");
   const [orderedOn, setOrderedOn] = useState(today);
   const [supplier, setSupplier] = useState("");
-  const [reference, setReference] = useState("");
-  const [expectedOn, setExpectedOn] = useState("");
   const [note, setNote] = useState("");
 
   const load = useCallback(async () => {
@@ -112,6 +122,7 @@ export function InventorySupplierOrdersDialog({
       const parsed = parseSupplierOrders(data);
       if (!parsed) throw new Error("Die Bestellungen sind unvollständig.");
       setOrders(parsed);
+      setSupplierUrl(parseSupplierUrl(data));
       // Vorschlag: Lieferant der letzten Bestellung.
       setSupplier(
         (current) =>
@@ -159,16 +170,14 @@ export function InventorySupplierOrdersDialog({
             quantity: Math.round(parsedQuantity * 1000) / 1000,
             orderedOn,
             supplier: supplier.trim() || null,
-            reference: reference.trim() || null,
-            expectedOn: expectedOn || null,
+            reference: null,
+            expectedOn: null,
             note: note.trim() || null,
           },
         },
       );
       if (invokeError) throw invokeError;
       setQuantity("");
-      setReference("");
-      setExpectedOn("");
       setNote("");
       await load();
     } catch (saveError) {
@@ -232,6 +241,13 @@ export function InventorySupplierOrdersDialog({
             <p className="eyebrow">BESTELLUNGEN BEIM LIEFERANTEN</p>
             <h2 id="inventory-supplier-orders-title">{item.name}</h2>
             {item.articleNumber ? <p>{item.articleNumber}</p> : null}
+            {supplierUrl ? (
+              <p>
+                <a href={supplierUrl} rel="noopener noreferrer" target="_blank">
+                  Beim Lieferanten ansehen
+                </a>
+              </p>
+            ) : null}
           </div>
           <button
             aria-label="Schliessen"
@@ -331,23 +347,6 @@ export function InventorySupplierOrdersDialog({
                   maxLength={160}
                   onChange={(event) => setSupplier(event.target.value)}
                   value={supplier}
-                />
-              </label>
-              <label>
-                Bestellnummer
-                <input
-                  autoComplete="off"
-                  maxLength={160}
-                  onChange={(event) => setReference(event.target.value)}
-                  value={reference}
-                />
-              </label>
-              <label>
-                Liefertermin
-                <input
-                  onChange={(event) => setExpectedOn(event.target.value)}
-                  type="date"
-                  value={expectedOn}
                 />
               </label>
               <label>

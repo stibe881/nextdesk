@@ -5659,7 +5659,7 @@ async function handleSupplierOrderAction(
     return json(request, { data: { deleted: true } });
   }
   await requireVisibleItem(admin, action.tenantId, action.itemId, scope);
-  const [manualRows, shopRows] = await Promise.all([
+  const [manualRows, shopRows, catalogRows] = await Promise.all([
     serviceRows(
       admin
         .from("inventory_supplier_orders")
@@ -5682,7 +5682,23 @@ async function handleSupplierOrderAction(
         .order("ordered_at", { ascending: false })
         .limit(MAX_SUPPLIER_ORDERS),
     ),
+    // Link zum Lieferanten aus dem Shop-Katalog des Artikels.
+    serviceRows(
+      admin
+        .from("shop_catalog_items")
+        .select("supplier_url,active")
+        .eq("tenant_id", action.tenantId)
+        .eq("inventory_item_id", action.itemId)
+        .not("supplier_url", "is", null)
+        .order("active", { ascending: false })
+        .limit(5),
+    ),
   ]);
+  const supplierUrl =
+    catalogRows
+      .filter(isRecord)
+      .map((row) => optionalString(row.supplier_url))
+      .find((url) => url !== null && /^https?:\/\//i.test(url)) ?? null;
   const records = [...manualRows, ...shopRows].filter(isRecord);
   const peopleIds = [
     ...new Set(
@@ -5739,7 +5755,9 @@ async function handleSupplierOrderAction(
       deletable: false,
     });
   }
-  return json(request, { data: { orders: sortSupplierOrders(entries) } });
+  return json(request, {
+    data: { orders: sortSupplierOrders(entries), supplierUrl },
+  });
 }
 
 const securedHandler = withSupabase(

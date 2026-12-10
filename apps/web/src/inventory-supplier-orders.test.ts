@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { parseSupplierOrders } from "./inventory-supplier-orders";
+import {
+  parseSupplierOrders,
+  parseSupplierUrl,
+} from "./inventory-supplier-orders";
 
 describe("parseSupplierOrders", () => {
   it("liest Bestellungen und überspringt unvollständige", () => {
@@ -42,5 +45,17 @@ describe("parseSupplierOrders", () => {
 
   it("lehnt eine Antwort ohne Liste ab", () => {
     expect(parseSupplierOrders({ data: {} })).toBeNull();
+  });
+});
+
+describe("parseSupplierUrl", () => {
+  it("nimmt nur http- und https-Links", () => {
+    expect(
+      parseSupplierUrl({ data: { supplierUrl: "https://brack.ch/x" } }),
+    ).toBe("https://brack.ch/x");
+    expect(
+      parseSupplierUrl({ data: { supplierUrl: "javascript:alert(1)" } }),
+    ).toBeNull();
+    expect(parseSupplierUrl({ data: {} })).toBeNull();
   });
 });
