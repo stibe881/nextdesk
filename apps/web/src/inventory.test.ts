@@ -7,6 +7,9 @@ import {
   parseMutationReceipt,
   parseLocationCodes,
   parseSourceReservationRules,
+  locationAreaPositions,
+  nextBoxCodes,
+  withBoxesBelowPlaces,
 } from "./inventory";
 
 const tenantId = "00000000-0000-4000-8000-000000000001";
@@ -356,5 +359,72 @@ describe("Bestand auf mehreren Lagerplätzen", () => {
       label: "GL01.01.01–04",
       area: true,
     });
+  });
+});
+
+describe("locationAreaPositions", () => {
+  const occupant = (label: string, area: boolean) => ({
+    area,
+    itemName: "Monitor",
+    label,
+    quantity: "8 stk",
+  });
+  it("verbindet aufeinanderfolgende Plätze desselben Bereichs", () => {
+    const occupants = new Map([
+      ["a", [occupant("G01.01.01–04", true)]],
+      ["b", [occupant("G01.01.01–04", true)]],
+      ["c", [occupant("G01.01.01–04", true)]],
+      ["d", [occupant("G01.02.01–04", true)]],
+      ["e", [occupant("G01.02.01–04", true)]],
+      ["f", [occupant("G01.03.01", false)]],
+    ]);
+    const result = locationAreaPositions(
+      ["a", "b", "c", "d", "e", "f", "g"],
+      occupants,
+    );
+    expect(result.get("a")).toEqual({
+      label: "G01.01.01–04",
+      position: "first",
+      size: 3,
+    });
+    expect(result.get("b")?.position).toBe("middle");
+    expect(result.get("c")?.position).toBe("last");
+    expect(result.get("d")?.position).toBe("first");
+    expect(result.get("e")?.position).toBe("last");
+    expect(result.has("f")).toBe(false);
+    expect(result.has("g")).toBe(false);
+  });
+});
+
+describe("Boxen auf Lagerplätzen", () => {
+  const location = (
+    id: string,
+    name: string,
+    parentLocationId: string | null = null,
+  ) => ({
+    id,
+    name,
+    parentLocationId,
+  });
+  it("stellt die Boxen direkt unter ihren Lagerplatz", () => {
+    const ordered = withBoxesBelowPlaces([
+      location("b2", "G01.01.01.B2", "p1"),
+      location("p2", "G01.01.02"),
+      location("b1", "G01.01.01.B1", "p1"),
+      location("p1", "G01.01.01"),
+      location("x", "X.B1", "unbekannt"),
+    ]);
+    expect(ordered.map((entry) => entry.id)).toEqual([
+      "p1",
+      "b1",
+      "b2",
+      "p2",
+      "x",
+    ]);
+  });
+  it("schlägt fortlaufende freie Codes vor", () => {
+    expect(
+      nextBoxCodes("G01.01.01", ["G01.01.01.B1", "g01.01.01.b3"], 3),
+    ).toEqual(["G01.01.01.B2", "G01.01.01.B4", "G01.01.01.B5"]);
   });
 });

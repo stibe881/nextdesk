@@ -24016,6 +24016,69 @@ button.inventory__metric--link:focus-visible {
   border-top: 0;
 }
 
+/* Lagerplätze eines Bereichs: Klammer links und keine Trennlinie dazwischen. */
+.inventory__places > li {
+  position: relative;
+}
+
+.inventory__places > li.is-area::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 43px;
+  width: 4px;
+  background: var(--primary);
+  content: "";
+  opacity: 0.55;
+}
+
+.inventory__places > li.is-area-first::before {
+  top: 50%;
+  border-radius: 4px 4px 0 0;
+}
+
+.inventory__places > li.is-area-last::before {
+  bottom: 50%;
+  border-radius: 0 0 4px 4px;
+}
+
+.inventory__places > li.is-area-middle,
+.inventory__places > li.is-area-last {
+  border-top-color: transparent;
+}
+
+/* Boxen auf einem Lagerplatz: eingerückt unter ihrem Platz. */
+.inventory__places > li.is-box {
+  padding-left: 56px;
+  background: var(--surface-subtle);
+}
+
+.inventory__place-box {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.inventory__box-codes {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.inventory__place-area {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .inventory__places > li:hover {
   background: var(--surface-subtle);
 }

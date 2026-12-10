@@ -1169,6 +1169,7 @@ Deno.test(
       "id",
       "name",
       "note",
+      "parentLocationId",
       "warehouseId",
     ]);
     assertEquals(workspace.locations[0]?.warehouseId, WAREHOUSE_ID);
@@ -1232,6 +1233,7 @@ Deno.test(
           active: true,
           warehouseId: WAREHOUSE_ID,
           note: "Wandschrank im Flur",
+          parentLocationId: null,
         },
       ],
       recentEvents: [
@@ -2165,3 +2167,37 @@ Deno.test(
     ]);
   },
 );
+
+Deno.test("manageLocation: a box is placed only when it is created", () => {
+  const place = "00000000-0000-4000-8000-0000000000aa";
+  const create = {
+    type: "manageLocation",
+    tenantId: TENANT_ID,
+    operation: "create",
+    clientRequestId: REQUEST_ID,
+    values: { code: "G01.01.01.B1", parentLocationId: place },
+  };
+  const parsed = parseAction(create);
+  assert(parsed?.type === "manageLocation", "box create must parse");
+  assertEquals(
+    (parsed as { values?: { parentLocationId?: string } }).values
+      ?.parentLocationId,
+    place,
+  );
+  assert(
+    parseAction({
+      ...create,
+      values: { ...create.values, warehouseId: place },
+    }) === null,
+    "a box takes the warehouse of its place",
+  );
+  assert(
+    parseAction({
+      ...create,
+      operation: "update",
+      locationId: place,
+      values: { parentLocationId: place },
+    }) === null,
+    "a box cannot be moved to another place",
+  );
+});

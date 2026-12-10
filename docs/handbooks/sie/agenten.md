@@ -1596,10 +1596,22 @@ Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
 Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
 
+### Wie erfasse ich Boxen auf einem Lagerplatz?
+
+1. Öffnen Sie **Lager → Lagerorte** und klappen Sie das Lager auf.
+2. Klicken Sie beim Lagerplatz auf **+ Box**.
+3. Tragen Sie unter **Anzahl Boxen** ein, wie viele Boxen dazukommen (höchstens 20 auf einmal).
+4. Bei einer einzelnen Box können Sie unter **Code der Box** einen eigenen Code eintragen. Lassen Sie das Feld leer, heisst die Box wie der Lagerplatz mit «.B1», «.B2» usw. dahinter, z. B. «G01.01.01.B1».
+5. Tragen Sie bei Bedarf eine **Bemerkung** ein und klicken Sie auf **Box erfassen** bzw. **… Boxen erfassen**.
+
+Die Boxen stehen eingerückt direkt unter ihrem Lagerplatz, beim Lagerplatz steht die Anzahl Boxen. Eine Box ist ein eigener Lagerort: Sie können Bestand darauf buchen, sie zählen und ein Etikett dafür drucken. Die Box gehört immer zum Lager ihres Lagerplatzes. Wird der Lagerplatz gelöscht, werden auch seine Boxen gelöscht.
+
+Mehr dazu unter «Lager: Artikel erfassen und ausleihen».
+
 ### Wie drucke ich Etiketten für Lagerorte?
 
 1. Öffnen Sie **Lager → Lagerorte**.
-2. Wählen Sie die Lagerorte mit dem Kästchen vor dem Lagerplatz aus. **Alle für Etiketten** in der Karte wählt alle Plätze eines Lagers, **Alle sichtbaren** alle Plätze.
+2. Wählen Sie die Lagerorte mit dem Kästchen vor dem Lagerplatz aus. **Alle für Etiketten** in der Karte wählt alle Plätze eines Lagers samt ihren Boxen, **Alle sichtbaren** alle Plätze und Boxen. Für eine einzelne Box setzen Sie das Kästchen vor der Box.
 3. Klicken Sie auf **Etiketten drucken**.
 4. Wählen Sie im Druckdialog Format, QR-Inhalt (**App** oder **Web**) und **Anzahl Etiketten** und drucken Sie.
 
@@ -3303,7 +3315,11 @@ der Übersicht, im Kanban und in der App.
 - **Filter & Sortierung**: Suche, Status (Mehrfachauswahl: mehrere Status
   gleichzeitig ankreuzen), Priorität, Agent (_Mir zugewiesen_,
   _Nicht zugewiesen_), Abteilung, Sortierung. **Filter zurücksetzen** stellt
-  alles zurück.
+  alles zurück. Wählen Sie _Gelöst_ oder _Geschlossen_, während die Kachel
+  **Meine offenen Tickets**, **Nicht zugewiesene Tickets** oder **Offene
+  Tickets** aktiv ist, wechselt die Liste auf alle sichtbaren Tickets, weil
+  diese Kacheln nur offene Tickets zeigen. Bei **Meine offenen Tickets**
+  bleibt der Filter _Mir zugewiesen_ gesetzt.
 - **Gespeicherte Ansichten**: Filter als **Neue Ansicht** speichern und auf
   Wunsch mit der Abteilung teilen («Teilen mit»).
   Gespeicherte Ansichten (auch geteilte) wählen Sie direkt in der Leiste über
@@ -4121,7 +4137,7 @@ Mit **Löschen** im Formular entfernen Sie einen Artikel endgültig (auch aus de
 Shop). Hat er schon Bewegungen oder Reservationen, lässt er sich nicht löschen;
 nextDesk bietet dann an, ihn zu **archivieren**.
 
-Unter **Lagerorte** steht jedes Lager als eigene Karte mit Standort und Anzahl Lagerplätze; darin sind die Lagerplätze als Liste aufgeführt, sortiert nach Code. **Lager erfassen** (oben rechts) legt ein neues Lager an, **Lagerplatz** in der Karte einen neuen Platz in diesem Lager; mit **Mehrere auf einmal** erfassen Sie eine ganze Liste oder einen Bereich wie «WSICT.03.01» bis «WSICT.03.12» in einem Schritt. **Bestand** zeigt die Artikel an einem Lagerplatz. Neben jedem Lagerplatz steht zudem, welcher Artikel dort liegt und wie viel; gehört der Platz zu einem Bereich, steht dahinter «Bereich …» – so erkennen Sie, dass derselbe Bestand auch die anderen Plätze belegt.
+Unter **Lagerorte** steht jedes Lager als eigene Karte mit Standort und Anzahl Lagerplätze; darin sind die Lagerplätze als Liste aufgeführt, sortiert nach Code. **Lager erfassen** (oben rechts) legt ein neues Lager an, **Lagerplatz** in der Karte einen neuen Platz in diesem Lager; mit **Mehrere auf einmal** erfassen Sie eine ganze Liste oder einen Bereich wie «WSICT.03.01» bis «WSICT.03.12» in einem Schritt. **Bestand** zeigt die Artikel an einem Lagerplatz. Neben jedem Lagerplatz steht zudem, welcher Artikel dort liegt und wie viel; gehört der Platz zu einem Bereich, steht dahinter «Bereich …» – so erkennen Sie, dass derselbe Bestand auch die anderen Plätze belegt. Mit **+ Box** erfassen Sie Boxen auf einem Lagerplatz; sie stehen eingerückt darunter, sind eigene Lagerorte mit Bestand und Etikett und gehören zum Lager ihres Platzes. Die Plätze eines Bereichs sind zudem links mit einer blauen Klammer verbunden, und beim ersten Platz steht «Bereich · 4 Plätze».
 
 ![Lagerplätze mit eingelagerten Artikeln und Bereich](images/ag-lagerorte-belegt.jpg)
 
