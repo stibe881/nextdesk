@@ -896,6 +896,12 @@ export function TicketCopyRecipients({
         {selected.length > 0 ? ` (${selected.length})` : ""}
         <ChevronDown aria-hidden="true" size={15} />
       </button>
+      <small className="ticket-workbench__mention-hint">
+        {tn(
+          "Schickt deine Antwort zusätzlich per E-Mail an weitere Adressen, auch ausserhalb von nextDesk.",
+          "Schickt Ihre Antwort zusätzlich per E-Mail an weitere Adressen, auch ausserhalb von nextDesk.",
+        )}
+      </small>
       {selected.length > 0 && (
         <ul className="ticket-workbench__copy-chips">
           {selected.map((entry) => (
@@ -1023,6 +1029,11 @@ export function TicketMentionPicker({
         {selected.size > 0 ? ` (${selected.size})` : ""}
         <ChevronDown aria-hidden="true" size={15} />
       </button>
+      <small className="ticket-workbench__mention-hint">
+        {notifyOnly
+          ? "Kolleginnen und Kollegen erhalten eine Mitteilung in nextDesk, ohne Kopie der Nachricht. Die anfragende Person sieht das nicht."
+          : "Die gewählten Personen erhalten eine Mitteilung in nextDesk und stehen als @Name in der Notiz."}
+      </small>
       {expanded && (
         <div className="ticket-workbench__mention-picker">
           <p>
