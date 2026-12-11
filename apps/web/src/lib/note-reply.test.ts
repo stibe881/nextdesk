@@ -16,3 +16,16 @@ describe("noteReplyExcerpt", () => {
     expect(excerpt.endsWith("…")).toBe(true);
   });
 });
+
+describe("Ticketdetail übernimmt den Verweis", () => {
+  it("toTicketComment behält reply_to_comment_id", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const source = await readFile(
+      new URL("../ticket-detail.tsx", import.meta.url),
+      "utf8",
+    );
+    const start = source.indexOf("function toTicketComment(");
+    const body = source.slice(start, source.indexOf("\nfunction ", start + 10));
+    expect(body).toContain("reply_to_comment_id: comment.reply_to_comment_id");
+  });
+});

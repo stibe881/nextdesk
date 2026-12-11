@@ -3545,6 +3545,8 @@ Beim Schreiben einer externen Antwort kannst du sie unter **Auch antworten an
 E-Mail, als Kopie. Standardmässig ist niemand angekreuzt. Weitere Personen
 fügst du mit **Kopie per E-Mail senden** hinzu.
 
+**Kopie per E-Mail senden** schickt deine Antwort selbst an weitere Adressen, auch ausserhalb von nextDesk. **Weitere Personen benachrichtigen** schickt dagegen keine Kopie: Die gewählten Kolleginnen und Kollegen erhalten nur eine Mitteilung in nextDesk, dass sie im Ticket erwähnt wurden; die anfragende Person sieht davon nichts. Beide Optionen erklären das auch direkt unter dem Knopf.
+
 Hat die anfragende Person genau ein Gerät (zugewiesen oder als primäre Person
 in Intune), verknüpft nextDesk es beim Erstellen des Tickets automatisch. Bei
 mehreren Geräten erscheinen sie unter **Asset / Katalogeintrag verknüpfen**

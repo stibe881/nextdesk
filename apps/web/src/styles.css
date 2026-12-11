@@ -1151,6 +1151,8 @@ time,
 }
 
 .nav-item__badge {
+  flex: 0 0 auto;
+  white-space: nowrap;
   border-radius: 999px;
   padding: 1px 5px;
   color: var(--on-primary);
@@ -8470,6 +8472,10 @@ body:has(.service-assets__dialog-backdrop) {
 
 .navigation-cluster__badge {
   display: inline-flex;
+  /* Zweistellige Zahlen bleiben auf einer Zeile, auch neben zweizeiligen Überschriften. */
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   min-width: 18px;
   min-height: 18px;
   align-items: center;

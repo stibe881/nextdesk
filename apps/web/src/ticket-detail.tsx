@@ -1124,6 +1124,10 @@ function toTicketComment(value: unknown): TicketComment | null {
     ...(authorKind ? { authorKind } : {}),
     ...(channel ? { channel } : {}),
     ...(emailDelivery !== undefined ? { emailDelivery } : {}),
+    // Antwort auf eine interne Notiz: Verweis über der Nachricht.
+    ...(typeof comment?.reply_to_comment_id === "string"
+      ? { reply_to_comment_id: comment.reply_to_comment_id }
+      : {}),
   };
 }
 

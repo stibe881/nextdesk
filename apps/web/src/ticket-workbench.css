@@ -670,3 +670,12 @@
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+
+/* Kurze Erklärung unter «Kopie per E-Mail» und «Personen benachrichtigen». */
+.ticket-workbench__mention-hint {
+  display: block;
+  margin: -2px 0 4px 22px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
