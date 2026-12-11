@@ -140,6 +140,7 @@ const EXACT_PUSH_KINDS: Record<string, string> = {
   "ticket.resolved": "resolved",
   "ticket.kudos": "kudos",
   "ticket.quality_review": "quality_review",
+  "ticket.note_reply": "note_reply",
   "ticket.approval.requested": "approval",
   "ticket.department_question.asked": "department_question_asked",
   "ticket.department_question.answered": "department_question_answered",
@@ -273,6 +274,10 @@ const titles = (): Record<string, [string, InboxIcon]> => ({
   resolved: ["Ticket gelöst", "checkmark-circle-outline"],
   kudos: ["Lob erhalten", "checkmark-circle-outline"],
   quality_review: ["Qualitätsprüfung", "checkmark-circle-outline"],
+  note_reply: [
+    tn("Antwort auf deine Notiz", "Antwort auf Ihre Notiz"),
+    "ticket-outline",
+  ],
   approval: ["Freigabe benötigt", "checkmark-circle-outline"],
   department_question_asked: [
     tn("Rückfrage an dein Team", "Rückfrage an Ihr Team"),
@@ -406,6 +411,15 @@ export function inboxPresentation(
         count ? `${count} Ausfälle in 30 Tagen` : null,
         "Fall eröffnet",
       ]
+        .filter(Boolean)
+        .join(" · ") || null;
+  }
+  if (kind === "note_reply") {
+    // Who answered and a short excerpt first, the ticket after.
+    const author = text(payload.authorName, 80);
+    const excerpt = text(payload.excerpt, 160);
+    detail =
+      [author, excerpt ? `«${excerpt}»` : null, detail]
         .filter(Boolean)
         .join(" · ") || null;
   }

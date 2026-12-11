@@ -43,6 +43,7 @@ export function pushNotificationKindLabel(kind: string): string | null {
   if (kind === "ticket.follow_up_due") return "Erinnerung fällig";
   if (kind === "ticket.kudos") return "Lob von Kund:innen";
   if (kind === "ticket.quality_review") return "Qualitätsprüfung";
+  if (kind === "ticket.note_reply") return "Antwort auf Notiz";
   return null;
 }
 
@@ -367,7 +368,10 @@ async function requestPushPermissionFromPerson(): Promise<void> {
       });
   if (!permission.granted) {
     throw new Error(
-      tn("Mitteilungen sind in iOS deaktiviert. Öffne die iPhone-Einstellungen, um Push-Benachrichtigungen zu erlauben.", "Mitteilungen sind in iOS deaktiviert. Öffnen Sie die iPhone-Einstellungen, um Push-Benachrichtigungen zu erlauben."),
+      tn(
+        "Mitteilungen sind in iOS deaktiviert. Öffne die iPhone-Einstellungen, um Push-Benachrichtigungen zu erlauben.",
+        "Mitteilungen sind in iOS deaktiviert. Öffnen Sie die iPhone-Einstellungen, um Push-Benachrichtigungen zu erlauben.",
+      ),
     );
   }
 }

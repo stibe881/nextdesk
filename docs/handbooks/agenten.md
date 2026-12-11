@@ -2,7 +2,7 @@
 title: Handbuch für Agenten
 description: Tickets annehmen, bearbeiten und lösen – Übersicht, Arbeitsplatz, Personensuche, Ticketliste, Ticketdetail, Phishing-/Junk-Fälle, Störungen, Wissensdatenbank und Stellvertretung.
 audienceLabel: Agenten
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # Handbuch für Agenten
@@ -368,6 +368,14 @@ Mehr dazu unter «Ein Ticket bearbeiten».
 4. Klicke auf **Interne Notiz speichern**. Die Notiz ist nur für berechtigte Mitarbeitende sichtbar.
 
 Mehr dazu unter «Antworten und interne Notizen».
+
+### Wie antworte ich auf eine interne Notiz?
+
+1. Öffne das Ticket und suche die interne Notiz in der Unterhaltung.
+2. Klicke bei der Notiz auf **Antworten** (in der App unter der Notiz). Der Antwortbereich wechselt auf **Interne Notiz** und zeigt «Antwort auf …» mit einem Auszug der Notiz.
+3. Schreibe die Antwort und speichere die Notiz. Mit dem Kreuz im Hinweis hebst du den Bezug wieder auf.
+
+Die Person, die die Notiz geschrieben hat, erhält eine Mitteilung «Antwort auf deine Notiz» (Glocke, Push und Mail je nach Einstellung für Erwähnungen). Über deiner Antwort steht in der Unterhaltung, auf welche Notiz sie sich bezieht; ein Klick darauf springt im Web zur Notiz.
 
 ### Wie erwähne ich Kolleginnen und Kollegen in einer Nachricht?
 

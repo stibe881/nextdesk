@@ -183,6 +183,14 @@ function ticketEvents(
         "Sie wurden in einem Ticket erwähnt. Bitte werfen Sie einen Blick darauf.",
       ),
     ],
+    "ticket.note_reply": [
+      tone(formality, "Antwort auf deine Notiz", "Antwort auf Ihre Notiz"),
+      tone(
+        formality,
+        "Jemand hat auf deine interne Notiz in einem Ticket geantwortet. Die Antwort findest du in nextDesk.",
+        "Jemand hat auf Ihre interne Notiz in einem Ticket geantwortet. Die Antwort finden Sie in nextDesk.",
+      ),
+    ],
     "ticket.supervisor_request": [
       tone(formality, "Anfrage an dich", "Anfrage an Sie"),
       tone(

@@ -144,6 +144,7 @@ import {
 import { NextDeskRequestError } from "@/lib/nextdesk-error-messages";
 import { SLA_BREACH_REASON_REQUIRED } from "@/lib/sla-breach-reasons";
 import { firstResponseOverdue } from "@/lib/ticket-sla-model";
+import { noteReplyExcerpt } from "@/lib/note-reply";
 import { SlaBreachReasonSheet } from "@/components/sla-breach-reason-sheet";
 import { TicketSlaTargets } from "@/components/ticket-sla-targets";
 import {
@@ -366,6 +367,12 @@ export default function TicketDetailScreen() {
   const [priorityKey, setPriorityKey] = useState("");
   const [requester, setRequester] = useState<TicketRequester | null>(null);
   const [comment, setComment] = useState("");
+  // Interne Notiz, auf die geantwortet wird (deren Person wird benachrichtigt).
+  const [replyTo, setReplyTo] = useState<{
+    commentId: string;
+    authorName: string;
+    excerpt: string;
+  } | null>(null);
   const [commentVisibility, setCommentVisibility] =
     useState<TicketCommentVisibility>("internal");
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -2051,7 +2058,12 @@ export default function TicketDetailScreen() {
         mentionedUserIds: ticket.canWriteInternalNotes
           ? mentionedAgentIds(body, mentionCandidates)
           : [],
+        replyToCommentId:
+          commentVisibility === "internal"
+            ? (replyTo?.commentId ?? null)
+            : null,
       });
+      setReplyTo(null);
       setPickedFiles([]);
       setComment("");
       setDraftDirty(false);
@@ -3919,6 +3931,16 @@ export default function TicketDetailScreen() {
               }
               onVisibilityChange={changeCommentVisibility}
               visibility={commentVisibility}
+              replyTo={replyTo}
+              onCancelReply={() => setReplyTo(null)}
+              onReplyToNote={(note) => {
+                setReplyTo({
+                  commentId: note.id,
+                  authorName: note.authorName,
+                  excerpt: noteReplyExcerpt(note.body),
+                });
+                changeCommentVisibility("internal");
+              }}
               attachmentsByComment={messageAttachments}
               onOpenAttachment={(attachment) =>
                 void openTicketAttachment(attachment)
@@ -3997,8 +4019,7 @@ export default function TicketDetailScreen() {
           transparent
           visible={
             followUpSheetOpen &&
-            (scheduleMode ||
-              (!checkingFeatures && Boolean(confirmedTenantId)))
+            (scheduleMode || (!checkingFeatures && Boolean(confirmedTenantId)))
           }
         >
           <KeyboardAvoidingView

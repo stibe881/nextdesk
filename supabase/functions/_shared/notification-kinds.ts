@@ -59,6 +59,8 @@ export function notificationCategory(kind: string): NotificationCategory | null 
   if (kind === "ticket.support_reply") return "support_reply";
   if (kind === "ticket.requester_reminder") return "support_reply";
   if (kind === "ticket.mention") return "mention";
+  // Antwort auf eine eigene interne Notiz.
+  if (kind === "ticket.note_reply") return "mention";
   if (
     kind === "ticket.supervisor_request" ||
     kind === "ticket.supervisor_answer"

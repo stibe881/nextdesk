@@ -1384,6 +1384,15 @@ function baseNotificationPresentation(
         title: tn("Du wurdest erwähnt", "Sie wurden erwähnt"),
       };
     }
+    case "ticket.note_reply": {
+      const author = notificationPayloadText(notification, "authorName", 120);
+      const excerpt = notificationPayloadText(notification, "excerpt", 200);
+      return {
+        description: `${author ?? "Jemand"} hat in ${ticketLabel} auf ${tn("deine", "Ihre")} interne Notiz geantwortet${excerpt ? `: «${excerpt}»` : "."}`,
+        Icon: MessageSquareText,
+        title: tn("Antwort auf deine Notiz", "Antwort auf Ihre Notiz"),
+      };
+    }
     case "ticket.resolved":
       return {
         description: `${ticketLabel} wurde gelöst.`,

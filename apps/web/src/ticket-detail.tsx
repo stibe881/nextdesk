@@ -26,6 +26,7 @@ import {
   BookOpen,
   CircleCheck,
   Forward,
+  Reply,
   Clock,
   ListChecks,
   Paperclip,
@@ -169,6 +170,7 @@ import {
   useTicketReplyDraft,
 } from "./ticket-workbench";
 import { slaPauseEventLabel } from "./lib/sla-pause";
+import { noteReplyExcerpt } from "./lib/note-reply";
 
 import { confirmDialog, promptDialog } from "./app-dialog";
 import { supportLevelLabel } from "./lib/support-levels";
@@ -313,6 +315,8 @@ type AddCommentAction = {
   visibility: CommentVisibility;
   attachmentIds?: string[];
   copyEmails?: string[];
+  /** Antwort auf eine interne Notiz (benachrichtigt deren Person). */
+  replyToCommentId?: string;
 };
 
 type SaveDraftAction = {
@@ -497,6 +501,8 @@ type TicketComment = {
   visibility: CommentVisibility;
   channel?: "portal" | "email";
   emailDelivery?: "pending" | "sent" | "failed" | null;
+  /** Beantwortete interne Notiz (0432). */
+  reply_to_comment_id?: string | null;
 };
 
 type TicketEvent = {
@@ -4352,6 +4358,12 @@ export function TicketDetail({
     commentId: string | null;
     label: string;
   } | null>(null);
+  // Interne Notiz, auf die gerade geantwortet wird.
+  const [replyTo, setReplyTo] = useState<{
+    commentId: string;
+    authorName: string;
+    excerpt: string;
+  } | null>(null);
   const [forwardNotice, setForwardNotice] = useState("");
   // Beschreibung: aufgeklappt, solange die Unterhaltung leer ist; danach
   // eingeklappt. Ein Klick überschreibt das bis zum nächsten Ticket.
@@ -7061,8 +7073,12 @@ export function TicketDetail({
         ...(commentVisibility === "external" && copyRecipients.length > 0
           ? { copyEmails: copyRecipients.map((entry) => entry.email) }
           : {}),
+        ...(commentVisibility === "internal" && replyTo
+          ? { replyToCommentId: replyTo.commentId }
+          : {}),
       });
       commentSaved = true;
+      setReplyTo(null);
       if (
         commentVisibility === "external" &&
         !resolveAfter &&
@@ -7774,6 +7790,10 @@ export function TicketDetail({
   const descriptionExpanded =
     isEditingDescription || (descriptionOpen ?? detail.comments.length === 0);
   const splitNote = parseTicketSplitNote(detail.ticket.description ?? "").note;
+  // Beantwortete Notizen für den Verweis über einer Antwort.
+  const conversationReplyTargets = new Map(
+    detail.comments.map((comment) => [comment.id, comment] as const),
+  );
 
   return (
     <section
@@ -8476,6 +8496,7 @@ export function TicketDetail({
                   return (
                     <li
                       className={`ticket-comment ticket-conversation__message ticket-conversation__message--${direction}`}
+                      id={`ticket-comment-${item.id}`}
                       key={item.id}
                     >
                       <div className="ticket-comment-meta">
@@ -8526,7 +8547,48 @@ export function TicketDetail({
                             Weiterleiten
                           </button>
                         ) : null}
+                        {item.visibility === "internal" &&
+                        detail.canUseInternalNotes &&
+                        !requesterView ? (
+                          <button
+                            aria-label={`Auf die Notiz von ${item.authorName} antworten`}
+                            className="text-button ticket-forward-link"
+                            onClick={() => {
+                              selectCommentMode("internal");
+                              setReplyTo({
+                                commentId: item.id,
+                                authorName: item.authorName,
+                                excerpt: noteReplyExcerpt(item.body),
+                              });
+                              window.requestAnimationFrame(() =>
+                                commentTextareaRef.current?.focus(),
+                              );
+                            }}
+                            type="button"
+                          >
+                            <Reply aria-hidden="true" size={13} />
+                            Antworten
+                          </button>
+                        ) : null}
                       </div>
+                      {item.reply_to_comment_id
+                        ? (() => {
+                            const parent = conversationReplyTargets.get(
+                              item.reply_to_comment_id,
+                            );
+                            return (
+                              <a
+                                className="ticket-note-reply-ref"
+                                href={`#ticket-comment-${item.reply_to_comment_id}`}
+                              >
+                                <Reply aria-hidden="true" size={12} />
+                                {parent
+                                  ? `Antwort auf ${parent.authorName}: «${noteReplyExcerpt(parent.body, 90)}»`
+                                  : "Antwort auf eine interne Notiz"}
+                              </a>
+                            );
+                          })()
+                        : null}
                       <TicketTextWithInlineImages
                         body={item.body}
                         imagesByAttachmentId={inlineImagesByAttachmentId}
@@ -8602,6 +8664,26 @@ export function TicketDetail({
                 <label htmlFor="ticket-comment-text">
                   {commentComposer.bodyLabel}
                 </label>
+                {replyTo && commentVisibility === "internal" ? (
+                  <div className="ticket-note-reply-banner" role="status">
+                    <Reply aria-hidden="true" size={15} />
+                    <span>
+                      <strong>Antwort auf {replyTo.authorName}</strong>
+                      {replyTo.excerpt ? ` «${replyTo.excerpt}»` : null}
+                      <small>
+                        {replyTo.authorName} wird beim Speichern benachrichtigt.
+                      </small>
+                    </span>
+                    <button
+                      aria-label="Antwort aufheben"
+                      className="icon-button"
+                      onClick={() => setReplyTo(null)}
+                      type="button"
+                    >
+                      <X aria-hidden="true" size={15} />
+                    </button>
+                  </div>
+                ) : null}
                 {/*
                   Anhänge gehören wie in Outlook ins Nachrichtenfeld: einfügen
                   (Ctrl+V), hineinziehen oder über die Büroklammer wählen.
@@ -9336,7 +9418,8 @@ export function TicketDetail({
                     {isScheduledStatus(selectedStatus?.key) &&
                     detail.ticket.scheduled_for ? (
                       <span className="ticket-detail-scheduled">
-                        Termin: {formatScheduledFor(detail.ticket.scheduled_for)}
+                        Termin:{" "}
+                        {formatScheduledFor(detail.ticket.scheduled_for)}
                         {detail.canUpdate ? (
                           <button
                             className="ticket-detail-scheduled__change"

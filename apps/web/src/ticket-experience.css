@@ -728,3 +728,41 @@
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* Antwort auf eine interne Notiz: Hinweis im Eingabefeld und Verweis über der Antwort. */
+.ticket-note-reply-banner {
+  align-items: flex-start;
+  background: var(--surface-subtle, #f1f5ff);
+  border-left: 3px solid var(--primary, #2563eb);
+  border-radius: 8px;
+  display: flex;
+  gap: 8px;
+  margin: 6px 0 8px;
+  padding: 8px 10px;
+}
+.ticket-note-reply-banner > span {
+  flex: 1;
+  min-width: 0;
+}
+.ticket-note-reply-banner small {
+  color: var(--muted, #64748b);
+  display: block;
+  margin-top: 2px;
+}
+.ticket-note-reply-ref {
+  align-items: center;
+  border-left: 2px solid var(--border-strong, #cbd5e1);
+  color: var(--muted, #64748b);
+  display: flex;
+  font-size: 0.8rem;
+  gap: 6px;
+  margin: 4px 0 6px;
+  overflow: hidden;
+  padding-left: 8px;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ticket-note-reply-ref:hover {
+  color: var(--primary, #2563eb);
+}

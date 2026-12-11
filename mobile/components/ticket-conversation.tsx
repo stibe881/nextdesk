@@ -9,6 +9,7 @@ import {
 } from "react-native";
 
 import { hapticSelection } from "@/lib/mobile-haptics";
+import { noteReplyExcerpt } from "@/lib/note-reply";
 import {
   type MobileTicketComment,
   type TicketCommentVisibility,
@@ -33,7 +34,18 @@ export type PendingMessageAttachment = {
   size: number;
 };
 
+type NoteReplyTarget = {
+  commentId: string;
+  authorName: string;
+  excerpt: string;
+};
+
 type TicketConversationProps = {
+  /** Interne Notiz, auf die gerade geantwortet wird. */
+  replyTo?: NoteReplyTarget | null | undefined;
+  /** «Antworten» bei internen Notizen; ohne Handler kein Knopf. */
+  onReplyToNote?: ((comment: MobileTicketComment) => void) | undefined;
+  onCancelReply?: (() => void) | undefined;
   body: string;
   canCommentExternal: boolean;
   canWriteInternalNotes: boolean;
@@ -279,6 +291,9 @@ export function TicketConversation({
   pendingAttachments = [],
   onAddAttachments,
   onRemovePendingAttachment,
+  replyTo = null,
+  onReplyToNote,
+  onCancelReply,
 }: TicketConversationProps) {
   const colors = useAppColors();
   const styles = useStyles();
@@ -292,6 +307,7 @@ export function TicketConversation({
     Boolean(onAddAttachments) &&
     pendingAttachments.length < MAX_MESSAGE_ATTACHMENTS;
   const groups = buildGroups(comments);
+  const commentsById = new Map(comments.map((entry) => [entry.id, entry]));
   const countLabel =
     comments.length === 1 ? "1 Nachricht" : `${comments.length} Nachrichten`;
 
@@ -343,8 +359,10 @@ export function TicketConversation({
               {group.direction === "internal" ? (
                 <InternalGroup
                   attachmentsByComment={attachmentsByComment}
+                  commentsById={commentsById}
                   group={group}
                   onOpenAttachment={onOpenAttachment}
+                  onReply={canWriteInternalNotes ? onReplyToNote : undefined}
                 />
               ) : (
                 <BubbleGroup
@@ -442,6 +460,35 @@ export function TicketConversation({
                   Intern
                 </Text>
               </Pressable>
+            </View>
+          ) : null}
+
+          {replyTo && isInternalDraft ? (
+            <View accessibilityLiveRegion="polite" style={styles.replyBanner}>
+              <Ionicons
+                color={colors.primaryText}
+                name="return-down-forward-outline"
+                size={15}
+              />
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={2} style={styles.replyBannerText}>
+                  Antwort auf {replyTo.authorName}
+                  {replyTo.excerpt ? `: «${replyTo.excerpt}»` : ""}
+                </Text>
+                <Text style={styles.replyBannerHint}>
+                  {replyTo.authorName} wird beim Speichern benachrichtigt.
+                </Text>
+              </View>
+              {onCancelReply ? (
+                <Pressable
+                  accessibilityLabel="Antwort aufheben"
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  onPress={onCancelReply}
+                >
+                  <Ionicons color={colors.muted} name="close" size={16} />
+                </Pressable>
+              ) : null}
             </View>
           ) : null}
 
@@ -749,7 +796,13 @@ function InternalGroup({
   group,
   attachmentsByComment,
   onOpenAttachment,
-}: { group: MessageGroup } & AttachmentProps) {
+  commentsById,
+  onReply,
+}: {
+  group: MessageGroup;
+  commentsById: ReadonlyMap<string, MobileTicketComment>;
+  onReply?: ((comment: MobileTicketComment) => void) | undefined;
+} & AttachmentProps) {
   const colors = useAppColors();
   const styles = useStyles();
   return (
@@ -771,6 +824,16 @@ function InternalGroup({
               </Text>
             </View>
           ) : null}
+          {comment.replyToCommentId ? (
+            <Text numberOfLines={1} style={styles.replyRef}>
+              {(() => {
+                const parent = commentsById.get(comment.replyToCommentId);
+                return parent
+                  ? `↩ Antwort auf ${parent.authorName}: «${noteReplyExcerpt(parent.body, 80)}»`
+                  : "↩ Antwort auf eine interne Notiz";
+              })()}
+            </Text>
+          ) : null}
           <Text selectable style={styles.internalBody}>
             {withoutInlineMarkers(comment.body)}
           </Text>
@@ -778,9 +841,30 @@ function InternalGroup({
             attachments={attachmentsByComment[comment.id] ?? []}
             onOpen={onOpenAttachment}
           />
-          <Text style={styles.internalTime}>
-            {messageTime(comment.createdAt)}
-          </Text>
+          <View style={styles.internalFooter}>
+            {onReply ? (
+              <Pressable
+                accessibilityLabel={`Auf die Notiz von ${group.authorName} antworten`}
+                accessibilityRole="button"
+                hitSlop={8}
+                onPress={() => {
+                  hapticSelection();
+                  onReply(comment);
+                }}
+                style={styles.replyButton}
+              >
+                <Ionicons
+                  color={colors.primaryText}
+                  name="return-down-forward-outline"
+                  size={13}
+                />
+                <Text style={styles.replyButtonText}>Antworten</Text>
+              </Pressable>
+            ) : null}
+            <Text style={styles.internalTime}>
+              {messageTime(comment.createdAt)}
+            </Text>
+          </View>
         </View>
       ))}
     </View>
@@ -788,6 +872,26 @@ function InternalGroup({
 }
 
 const useStyles = makeThemedStyles((c) => ({
+  replyBanner: {
+    alignItems: "flex-start",
+    backgroundColor: c.primarySoft,
+    borderRadius: 12,
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  replyBannerText: { color: c.foreground, fontSize: 13, fontWeight: "700" },
+  replyBannerHint: { color: c.muted, fontSize: 11, marginTop: 2 },
+  replyRef: { color: c.muted, fontSize: 11, marginBottom: 4 },
+  internalFooter: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 4,
+  },
+  replyButton: { alignItems: "center", flexDirection: "row", gap: 4 },
+  replyButtonText: { color: c.primaryText, fontSize: 12, fontWeight: "700" },
   chat: {
     backgroundColor: c.surface,
     borderColor: c.border,
