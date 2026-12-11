@@ -115,6 +115,8 @@ type Action =
       visibility: "internal" | "external";
       attachmentIds: string[];
       copyEmails: string[];
+      /** Antwort auf eine interne Notiz desselben Tickets (nur intern). */
+      replyToCommentId: string | null;
     }
   | {
       type: "forwardTicket";
@@ -354,10 +356,20 @@ function parseAction(value: unknown): Action | null {
       "visibility",
       "attachmentIds",
       "copyEmails",
+      "replyToCommentId",
     ]) &&
     typeof value.body === "string" &&
     (value.visibility === "internal" || value.visibility === "external")
   ) {
+    const replyToCommentId =
+      value.replyToCommentId === undefined || value.replyToCommentId === null
+        ? null
+        : value.replyToCommentId;
+    if (
+      replyToCommentId !== null &&
+      (!isUuid(replyToCommentId) || value.visibility !== "internal")
+    )
+      return null;
     const attachmentIds = parseCommentAttachmentIds(value.attachmentIds);
     if (!attachmentIds) return null;
     const rawCopies = value.copyEmails === undefined ? [] : value.copyEmails;
@@ -381,6 +393,7 @@ function parseAction(value: unknown): Action | null {
       visibility: value.visibility,
       attachmentIds,
       copyEmails: rawCopies.map((entry) => entry.trim().toLowerCase()),
+      replyToCommentId,
     };
   }
   if (
@@ -1825,7 +1838,7 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
       context.supabaseAdmin
         .from("ticket_comments")
         .select(
-          "id, author_id, visibility, body, channel, requester_contact_id, created_at, updated_at",
+          "id, author_id, visibility, body, channel, requester_contact_id, reply_to_comment_id, created_at, updated_at",
         )
         .eq("ticket_id", ticket.id)
         .order("created_at"),
@@ -3360,6 +3373,30 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
         },
         403,
       );
+    if (action.replyToCommentId) {
+      // Nur eine interne Notiz desselben Tickets lässt sich beantworten.
+      const { data: replyTarget } = await context.supabaseAdmin
+        .from("ticket_comments")
+        .select("id")
+        .eq("id", action.replyToCommentId)
+        .eq("ticket_id", ticket.id)
+        .eq("visibility", "internal")
+        .maybeSingle();
+      if (!replyTarget)
+        return response(
+          request,
+          {
+            error: {
+              code: "reply_target_unavailable",
+              message: msg(
+                "Die Notiz, auf die du antworten möchtest, ist nicht mehr vorhanden.",
+                "Die Notiz, auf die Sie antworten möchten, ist nicht mehr vorhanden.",
+              ),
+            },
+          },
+          422,
+        );
+    }
     let comment: {
       id: string;
       author_id: string;
@@ -3387,6 +3424,13 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
         author_id: actorId,
         visibility: action.visibility,
       };
+      if (action.replyToCommentId) {
+        // Der Verweis löst die Mitteilung an die Person der Notiz aus (0432).
+        await context.supabaseAdmin
+          .from("ticket_comments")
+          .update({ reply_to_comment_id: action.replyToCommentId })
+          .eq("id", commentId);
+      }
     } else {
       const { data: createdComment, error } = await context.supabaseAdmin
         .from("ticket_comments")
@@ -3395,6 +3439,9 @@ const handler = withSupabase({ auth: "user" }, async (request, context) => {
           author_id: actorId,
           visibility: action.visibility,
           body: action.body,
+          ...(action.replyToCommentId
+            ? { reply_to_comment_id: action.replyToCommentId }
+            : {}),
         })
         .select("id, author_id, visibility")
         .single();

@@ -86,6 +86,7 @@ export function payloadKind(
   | "children_done"
   | "kudos"
   | "quality_review"
+  | "note_reply"
   | "project"
   | "onboarding"
   | "security_report" {
@@ -107,6 +108,7 @@ export function payloadKind(
   if (kind === "ticket.children_done") return "children_done";
   if (kind === "ticket.kudos") return "kudos";
   if (kind === "ticket.quality_review") return "quality_review";
+  if (kind === "ticket.note_reply") return "note_reply";
   if (kind === "ticket.security_report") return "security_report";
   // Phishing-/Junk-Fälle haben eine eigene Einstellung, aber denselben Mitteilungstext.
   if (isSecurityCaseNotificationKind(kind)) return "security_report";
@@ -686,7 +688,7 @@ async function deliverSingle(admin: any, row: ClaimRow): Promise<void> {
     }
     const author = notification?.payload?.authorName;
     if (
-      row.kind === "ticket.mention" &&
+      (row.kind === "ticket.mention" || row.kind === "ticket.note_reply") &&
       typeof author === "string" &&
       author.trim()
     ) {

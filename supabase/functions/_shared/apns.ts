@@ -33,6 +33,7 @@ export type ApnsPayloadKind =
   | "children_done"
   | "kudos"
   | "quality_review"
+  | "note_reply"
   | "security_report"
   | "incident"
   | "ipam"
@@ -334,6 +335,26 @@ function alertFor(
               `Bitte wirf einen Blick auf ${ticketNumber}.`,
               `Bitte werfen Sie einen Blick auf ${ticketNumber}.`,
             ),
+      };
+    }
+    case "note_reply": {
+      // Antwort auf eine eigene interne Notiz; der Text bleibt in nextDesk.
+      const author = input.mentionAuthorName
+        ? truncateSubject(input.mentionAuthorName)
+        : null;
+      return {
+        title: author
+          ? tone(
+              formality,
+              `${author} hat auf deine Notiz geantwortet`,
+              `${author} hat auf Ihre Notiz geantwortet`,
+            )
+          : tone(
+              formality,
+              "Antwort auf deine Notiz",
+              "Antwort auf Ihre Notiz",
+            ),
+        body: subject ? `${ticketNumber}: ${subject}` : ticketNumber,
       };
     }
     case "resolved":

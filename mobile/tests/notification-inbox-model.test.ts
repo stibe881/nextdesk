@@ -368,3 +368,18 @@ describe("Gelöschte Tickets", () => {
     });
   });
 });
+
+describe("Antwort auf eine interne Notiz", () => {
+  it("zeigt, wer geantwortet hat, und einen Auszug", () => {
+    const presentation = inboxPresentation(
+      item("ticket.note_reply", {
+        ticketNumber: "ICT-2026-000408",
+        authorName: "Stefan Gross",
+        excerpt: "Bitte neue Patrone bestellen.",
+      }),
+    );
+    expect(presentation.title).toMatch(/^Antwort auf (deine|Ihre) Notiz$/);
+    expect(presentation.detail).toContain("Stefan Gross");
+    expect(presentation.detail).toContain("«Bitte neue Patrone bestellen.»");
+  });
+});

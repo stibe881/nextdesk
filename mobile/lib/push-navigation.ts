@@ -35,6 +35,8 @@ export const PUSH_PAYLOAD_KINDS = [
   "vendor_reminder",
   "children_done",
   "kudos",
+  "quality_review",
+  "note_reply",
   "security_report",
   "recurring_problem",
   "incident",
@@ -68,6 +70,8 @@ const TICKET_KINDS: ReadonlySet<string> = new Set([
   "vendor_reminder",
   "children_done",
   "kudos",
+  "quality_review",
+  "note_reply",
 ]);
 
 export type PushNavigationData = {

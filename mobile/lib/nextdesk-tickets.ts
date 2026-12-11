@@ -112,6 +112,8 @@ export type MobileTicketComment = {
   visibility: TicketCommentVisibility;
   channel?: "portal" | "email";
   emailDelivery?: "pending" | "sent" | "failed" | null;
+  /** Beantwortete interne Notiz (Antwort auf eine Notiz). */
+  replyToCommentId?: string | null;
 };
 
 export type MobileTicketDraft = {
@@ -266,6 +268,9 @@ function ticketComment(value: unknown): MobileTicketComment | null {
     body: record.body,
     createdAt: record.created_at,
     visibility: record.visibility,
+    ...(typeof record.reply_to_comment_id === "string"
+      ? { replyToCommentId: record.reply_to_comment_id }
+      : {}),
     ...(record.channel === "portal" || record.channel === "email"
       ? { channel: record.channel }
       : {}),
@@ -936,6 +941,8 @@ export async function addMobileTicketComment(input: {
   attachmentIds?: string[];
   /** Mit «@Name» erwähnte Agenten: sie erhalten eine Mitteilung. */
   mentionedUserIds?: string[];
+  /** Antwort auf eine interne Notiz: deren Person erhält eine Mitteilung. */
+  replyToCommentId?: string | null;
 }): Promise<void> {
   const attachmentIds = input.attachmentIds ?? [];
   const body = messageBodyWithAttachments(input.body, attachmentIds.length);
@@ -953,6 +960,9 @@ export async function addMobileTicketComment(input: {
       body,
       visibility: input.visibility,
       ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
+      ...(input.visibility === "internal" && input.replyToCommentId
+        ? { replyToCommentId: input.replyToCommentId }
+        : {}),
     },
   );
   const commentId = response?.data?.commentId;

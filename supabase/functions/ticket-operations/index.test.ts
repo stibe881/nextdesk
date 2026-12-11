@@ -70,3 +70,37 @@ Deno.test(
     }
   },
 );
+
+Deno.test(
+  "Antworten auf interne Notizen verweisen auf die Notiz und benachrichtigen deren Person",
+  async () => {
+    const [operations, migration] = await Promise.all([
+      Deno.readTextFile(new URL("./index.ts", import.meta.url)),
+      Deno.readTextFile(
+        new URL("../../migrations/0432_ticket_note_replies.sql", import.meta.url),
+      ),
+    ]);
+    for (const required of [
+      "replyToCommentId: string | null",
+      'value.visibility !== "internal"',
+      "reply_target_unavailable",
+      'eq("visibility", "internal")',
+      "reply_to_comment_id: action.replyToCommentId",
+    ]) {
+      if (!operations.includes(required)) {
+        throw new Error(`ticket-operations verlor: ${required}`);
+      }
+    }
+    for (const required of [
+      "reply_to_comment_id uuid",
+      "parent.ticket_id = new.ticket_id",
+      "parent.visibility = 'internal'",
+      "'ticket.note_reply'",
+      "when p_kind = 'ticket.note_reply' then 'mention'",
+    ]) {
+      if (!migration.includes(required)) {
+        throw new Error(`Migration 0432 verlor: ${required}`);
+      }
+    }
+  },
+);

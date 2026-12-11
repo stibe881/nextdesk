@@ -35,6 +35,7 @@ const EXPECTED: Record<string, string | null> = {
   "project.member_added": "assigned",
   "project.task_assigned": "assigned",
   "ticket.sla.breached": "sla",
+  "ticket.note_reply": "mention",
   "ipam.unknown": null,
   "security.unknown": null,
 };
