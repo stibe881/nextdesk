@@ -537,3 +537,33 @@ Deno.test("onboarding assignment pushes name the person and carry the entry id",
     body: "Der Austritt von Lea Brunner wurde Ihnen als Stellvertretung für Mara Keller zugewiesen.",
   });
 });
+
+Deno.test("abacus import errors are not announced as an assignment", () => {
+  const base = {
+    kind: "onboarding" as const,
+    tenantId: "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+    notificationId: "9b2e4f1a-6c3d-4e5f-8a7b-1c2d3e4f5a6b",
+  };
+  const one = buildApnsPayload({
+    ...base,
+    notificationKind: "onboarding.abacus_errors",
+    onboardingErrorNames: ["Kenkatharan Birashaan"],
+    onboardingErrorCount: 1,
+  });
+  assertEquals((one.aps as Record<string, unknown>).alert, {
+    title: "Abacus-Import: Fehler",
+    body: "Kenkatharan Birashaan konnte nicht übernommen werden.",
+  });
+  const many = buildApnsPayload({
+    ...base,
+    notificationKind: "onboarding.abacus_errors",
+    onboardingErrorNames: ["A B", "C D", "E F", "G H"],
+    onboardingErrorCount: 6,
+  });
+  assertEquals((many.aps as Record<string, unknown>).alert, {
+    title: "Abacus-Import: Fehler",
+    body: "A B, C D, E F und 3 weitere konnten nicht übernommen werden.",
+  });
+  const missing = buildApnsPayload({ ...base, notificationKind: "onboarding.abacus_report_missing" });
+  assertEquals(((missing.aps as Record<string, unknown>).alert as Record<string, string>).title, "Abacus-Report fehlt");
+});

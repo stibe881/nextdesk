@@ -487,7 +487,7 @@ async function deliverSingle(admin: any, row: ClaimRow): Promise<void> {
       project.projectTaskCount = payload.taskCount;
     }
   }
-  let onboarding: Record<string, string> = {};
+  let onboarding: Record<string, string | string[] | number> = {};
   if (row.kind.startsWith("onboarding.") && row.notification_id) {
     const { data: notification } = await admin
       .from("ticket_notifications")
@@ -503,6 +503,12 @@ async function deliverSingle(admin: any, row: ClaimRow): Promise<void> {
     ]) {
       if (typeof payload[from] === "string") onboarding[to] = payload[from];
     }
+    if (Array.isArray(payload.names)) {
+      onboarding.onboardingErrorNames = payload.names
+        .filter((name: unknown): name is string => typeof name === "string")
+        .slice(0, 5);
+    }
+    if (Number.isInteger(payload.count)) onboarding.onboardingErrorCount = payload.count;
   }
   let infrastructure: Record<string, string> = {};
   if (preferenceCategory === "infrastructure" && row.notification_id) {

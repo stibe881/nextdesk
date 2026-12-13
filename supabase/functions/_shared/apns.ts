@@ -81,6 +81,9 @@ export type ApnsPayloadInput = {
   onboardingEmployeeName?: string;
   onboardingEntryKind?: string;
   onboardingDelegatedFor?: string;
+  /** Abacus-Import: Personen, die nicht übernommen werden konnten. */
+  onboardingErrorNames?: string[];
+  onboardingErrorCount?: number;
   /** Infrastructure reminder: device, reason and due date (YYYY-MM-DD). */
   assetId?: string;
   assetName?: string;
@@ -728,6 +731,27 @@ function alertFor(
       }
     }
     case "onboarding": {
+      if (input.notificationKind === "onboarding.abacus_errors") {
+        const names = (input.onboardingErrorNames ?? [])
+          .map((name) => name.trim().slice(0, 80))
+          .filter(Boolean)
+          .slice(0, 3);
+        const count = Math.max(input.onboardingErrorCount ?? names.length, names.length, 1);
+        const more = count - names.length;
+        const who = names.length
+          ? `${names.join(", ")}${more > 0 ? ` und ${more} weitere` : ""}`
+          : `${count} ${count === 1 ? "Person" : "Personen"}`;
+        return {
+          title: "Abacus-Import: Fehler",
+          body: `${who} ${count === 1 ? "konnte" : "konnten"} nicht übernommen werden.`,
+        };
+      }
+      if (input.notificationKind === "onboarding.abacus_report_missing") {
+        return {
+          title: "Abacus-Report fehlt",
+          body: "Heute ist bis 08:00 kein Adaxes-Report eingegangen.",
+        };
+      }
       const person = input.onboardingEmployeeName?.trim().slice(0, 80);
       const label =
         input.onboardingEntryKind === "offboarding"
