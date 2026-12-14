@@ -17514,4 +17514,73 @@ $$;
 rollback;
 SQL
 
+# 0434: «Team: Ticket ohne Antwort» erst nach 3 Arbeitstagen.
+psql -v ON_ERROR_STOP=1 <<'SQL'
+begin;
+do $$
+declare
+  v_mon_fri integer[] := array[1, 2, 3, 4, 5];
+begin
+  -- Freitag 10:00 Zürich -> Mittwoch 10:00.
+  if public.add_working_days('2026-12-11 10:00 Europe/Zurich', 3, v_mon_fri, 'Europe/Zurich')
+     <> '2026-12-16 10:00 Europe/Zurich'::timestamptz then
+    raise exception '0434: Friday + 3 working days is not Wednesday';
+  end if;
+  -- Montag 09:00 -> Donnerstag 09:00.
+  if public.add_working_days('2026-12-14 09:00 Europe/Zurich', 3, v_mon_fri, 'Europe/Zurich')
+     <> '2026-12-17 09:00 Europe/Zurich'::timestamptz then
+    raise exception '0434: Monday + 3 working days is not Thursday';
+  end if;
+  -- Samstag -> zählt ab Montag 00:00 -> Donnerstag 00:00.
+  if public.add_working_days('2026-12-12 15:00 Europe/Zurich', 3, v_mon_fri, 'Europe/Zurich')
+     <> '2026-12-17 00:00 Europe/Zurich'::timestamptz then
+    raise exception '0434: Saturday start not moved to Monday';
+  end if;
+  -- Ohne Wochentage gilt Montag bis Freitag.
+  if public.add_working_days('2026-12-11 10:00 Europe/Zurich', 3, '{}', null)
+     <> '2026-12-16 10:00 Europe/Zurich'::timestamptz then
+    raise exception '0434: default weekdays are not Monday to Friday';
+  end if;
+end;
+$$;
+
+do $$
+declare
+  v_ticket record;
+begin
+  select ticket.* into v_ticket
+  from public.tickets ticket
+  join public.ticket_statuses status on status.id = ticket.status_id
+  where not status.is_closed and ticket.deleted_at is null
+  limit 1;
+  if v_ticket.id is null then
+    raise notice '0434: no open ticket in fixtures, alert check skipped';
+    return;
+  end if;
+  delete from public.supervisor_ticket_alerts where ticket_id = v_ticket.id;
+  -- Reaktionszeit längst abgelaufen, aber erst 1 Tag alt: kein Hinweis.
+  update public.tickets
+     set created_at = timezone('utc', now()) - interval '1 day',
+         response_due_at = timezone('utc', now()) - interval '20 hours',
+         resolution_due_at = null, first_responded_at = null,
+         sla_paused_at = null, merged_into_ticket_id = null
+   where id = v_ticket.id;
+  perform public.supervisor_send_ticket_alerts();
+  if exists (select 1 from public.supervisor_ticket_alerts
+              where ticket_id = v_ticket.id and kind = 'no_first_response') then
+    raise exception '0434: no-response alert before 3 working days';
+  end if;
+  -- 6 Kalendertage ohne Antwort: mindestens 3 Arbeitstage, Hinweis kommt.
+  update public.tickets set created_at = timezone('utc', now()) - interval '6 days'
+   where id = v_ticket.id;
+  perform public.supervisor_send_ticket_alerts();
+  if not exists (select 1 from public.supervisor_ticket_alerts
+                  where ticket_id = v_ticket.id and kind = 'no_first_response') then
+    raise exception '0434: no-response alert missing after 3 working days';
+  end if;
+end;
+$$;
+rollback;
+SQL
+
 echo "PostgreSQL 16 migration and RLS integration checks passed."

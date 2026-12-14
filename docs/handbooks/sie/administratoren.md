@@ -2,7 +2,7 @@
 title: Handbuch für Administratoren
 description: Mandant einrichten – Design, Funktionen, SLA, Abteilungen, Personen, Rollen, Datenschutz und Protokoll.
 audienceLabel: Administratoren
-updated: 2026-12-09
+updated: 2026-12-14
 ---
 
 # Handbuch für Administratoren
@@ -928,10 +928,12 @@ Mit **Neue SLA-Regel** legen Sie fest:
 - **Regel aktiv**
 
 Die Fristen zählen nur innerhalb der **Servicezeit**: Ein Ticket, das am Abend
-eingeht, verbraucht bis zum nächsten Morgen keine Zeit. Auch die Hinweise an
-Leitungen richten sich danach: «Team: Ticket ohne Antwort» kommt, sobald die
-**Reaktionszeit** in Servicezeit abgelaufen ist (ohne SLA nach 24 Stunden
-Servicezeit), «Team: SLA in Gefahr» eine Stunde vor Ablauf der Lösungszeit.
+eingeht, verbraucht bis zum nächsten Morgen keine Zeit. «Team: SLA in Gefahr»
+kommt eine Stunde vor Ablauf der Lösungszeit. «Team: Ticket ohne Antwort» kommt
+erst, wenn ein Ticket **3 Arbeitstage** lang keine erste Antwort hat, unabhängig
+von der Reaktionszeit. Als Arbeitstage gelten die Wochentage der Servicezeit
+(ohne SLA-Regel Montag bis Freitag): Ein Ticket vom Freitag 10:00 löst den
+Hinweis am Mittwoch 10:00 aus.
 
 Unter **Aktuelle Eskalationen** sehen Sie Tickets, deren SLA gefährdet oder
 verletzt ist. Nicht mehr benötigte Regeln **archivieren** Sie, statt sie zu
